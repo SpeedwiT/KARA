@@ -52,7 +52,10 @@ export LC_ALL=C
 umask 022
 
 readonly KARA_REPO="https://github.com/SpeedwiT/SpeedVipBot.git"
-readonly KARA_BRANCH="${VIPBOT_BRANCH:-claude/telegram-smart-bot-8sgqi7}"
+readonly KARA_BRANCH="${VIPBOT_BRANCH:-kara}"
+# The branch the project had before it was renamed. An installation that was
+# set up back then still has it checked out, so it is fetched as a fallback.
+readonly KARA_OLD_BRANCH="claude/telegram-smart-bot-8sgqi7"
 readonly KARA_APP_RELEASE="https://github.com/SpeedwiT/KARA/releases/latest/download/KARA.apk"
 readonly KARA_RAW="https://raw.githubusercontent.com/SpeedwiT/KARA/main"
 readonly SUPPORTED_UBUNTU="22.04 24.04 26.04"
@@ -339,7 +342,13 @@ fetch_code() {
     git -C "$INSTALL_DIR" fetch --depth=1 origin "$KARA_BRANCH" </dev/null \
       || git -C "$INSTALL_DIR" fetch origin </dev/null \
       || die "Could not reach GitHub from this server."
-    git -C "$INSTALL_DIR" checkout "$KARA_BRANCH" </dev/null 2>&1 || true
+    # An installation that predates the rename sits on the old branch name; the
+    # branch is switched, not merged, so the customer's own commits are kept.
+    if [[ $(git -C "$INSTALL_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null) != "$KARA_BRANCH" ]]; then
+      git -C "$INSTALL_DIR" checkout "$KARA_BRANCH" </dev/null 2>&1 \
+        || git -C "$INSTALL_DIR" checkout -B "$KARA_BRANCH" "origin/$KARA_BRANCH" </dev/null 2>&1 \
+        || die "Could not switch to the branch $KARA_BRANCH."
+    fi
     git -C "$INSTALL_DIR" pull --ff-only origin "$KARA_BRANCH" </dev/null \
       || git -C "$INSTALL_DIR" reset --hard "origin/$KARA_BRANCH" </dev/null \
       || die "Could not update the server code."
@@ -541,11 +550,45 @@ wait_for_api() {
   return 1
 }
 
+remove_orphan_containers() {
+  # A container from an older version of this project can keep the host port
+  # (usually 8080) busy, and then the new one cannot bind it. Only the
+  # containers of THIS project that are no longer in the compose file are
+  # removed — the running bot, worker and database are never touched.
+  local known name service
+  known=$(web_compose config --services 2>/dev/null </dev/null | tr '\n' ' ')
+  [[ -n $known ]] || return 0
+  # The service name is stored as a label on every container of the project.
+  while read -r name; do
+    [[ -n $name ]] || continue
+    service=$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.service" }}' \
+      "$name" 2>/dev/null </dev/null) || continue
+    [[ -n $service ]] || continue
+    case " $known " in
+      *" $service "*) continue ;;
+    esac
+    info "Removing an old container that is no longer part of the setup: $name"
+    docker rm --force "$name" >/dev/null 2>&1 </dev/null || true
+  done <<<"$(docker ps --all --filter 'label=com.docker.compose.project=speedvipbot' \
+    --format '{{.Names}}' 2>/dev/null </dev/null)"
+}
+
 start_web() {
   local url="$1"
   step "Starting the KARA API and the website"
+  remove_orphan_containers
   web_compose build web </dev/null || die "The website image could not be built."
-  web_compose up -d web </dev/null || die "The website could not be started."
+  if ! web_compose up -d web </dev/null; then
+    # The usual cause: something else on the host already uses the port.
+    local port
+    port=$(env_get WEB_PORT 8080)
+    if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | grep -q ":$port "; then
+      die "Port $port is already in use by another program on this server."
+      info "Find it with: ss -ltnp | grep $port"
+      info "Free the port, or choose another one and run the installer again."
+    fi
+    die "The website could not be started."
+  fi
   if [[ $(env_get WEB_TLS_MODE none) == tls ]]; then
     info "Requesting the HTTPS certificate for $(env_get SITE_DOMAIN) ..."
     web_compose up -d caddy </dev/null || warn "Caddy did not start (check: kara web logs caddy)."
