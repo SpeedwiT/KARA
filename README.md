@@ -1,0 +1,146 @@
+# KARA SuperApp
+
+<div dir="rtl">
+
+**اپلیکیشن کارا** — یک اپ سوپر برای خرید VPN، کیف پول، آگهی‌های دست‌دوم، اقامتگاه و پشتیبانی هوشمند.
+
+اپ کارا به **ربات SpeedVipBot** وصل می‌شود: همان دیتابیس، همان کیف پول، همان سرویس‌ها. هر چیزی که در تلگرام می‌خرید، در اپ هم هست و برعکس.
+
+</div>
+
+---
+
+## نصب در یک دستور
+
+<div dir="rtl">
+
+اگر تازه‌کار هستید، فقط همین یک خط را روی سرور (با دسترسی root) اجرا کنید. همه‌چیز — پیش‌نیازها، داکر، ربات، دیتابیس، API و HTTPS — خودکار نصب می‌شود:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/SpeedwiT/KARA/main/install.sh)
+```
+
+نصب‌کننده از شما فقط دو چیز می‌پرسد:
+
+1. **توکن ربات** (از [@BotFather](https://t.me/BotFather))
+2. **آیدی عددی تلگرام** خودتان (از [@userinfobot](https://t.me/userinfobot))
+
+بقیه‌چیز (پیش‌نیازها، دیتابیس، رمزها، گواهی HTTPS) خودکار ساخته می‌شود.
+
+</div>
+
+## چه چیزی نصب می‌شود
+
+| بخش | توضیح |
+|---|---|
+| **Docker Engine + Compose** | خودکار نصب و پیکربندی می‌شود (با mirror برای شبکه‌هایی که Docker Hub را بسته‌اند) |
+| **SpeedVipBot** | ربات تلگرام + worker + وب‌سایت فروشگاهی، روی پورت داخلی |
+| **PostgreSQL 16 + Redis 7** | دیتابیس مشترک بین ربات، وب‌سایت و اپ کارا |
+| **KARA API** | همان API که اپ کارا با آن حرف می‌زند (مسیر `/api`) |
+| **HTTPS** | گواهی خودکار Let's Encrypt برای دامنهٔ شما (یا بدون دامنه، روی IP و پورت) |
+| **دستور `vipbot`** | مدیریت سرور: وضعیت، لاگ، بکاپ، آپدیت، تنظیمات |
+
+<div dir="rtl">
+
+> **مهم:** نصب‌کننده هیچ‌چیز موجودی را پاک نمی‌کند. اگر ربات از قبل روی این سرور نصب است، کد به‌روزرسانی می‌شود و **دیتابیس و تنظیمات شما دست‌نخورده می‌ماند** — فقط جدول‌های جدید اپ کارا به آن اضافه می‌شود.
+
+</div>
+
+## گزینه‌های نصب
+
+```bash
+# نصب معمولی (پیشنهادی)
+bash <(curl -fsSL https://raw.githubusercontent.com/SpeedwiT/KARA/main/install.sh)
+
+# نصب با دامنه و گواهی HTTPS
+bash <(curl -fsSL https://raw.githubusercontent.com/SpeedwiT/KARA/main/install.sh) \
+  --domain app.example.com --email you@example.com
+
+# نصب روی پورت دلخواه، بدون گواهی
+bash <(curl -fsSL https://raw.githubusercontent.com/SpeedwiT/KARA/main/install.sh) \
+  --no-https --port 8080
+
+# سرور از قبل نصب است: فقط API و اپ را راه‌اندازی کن
+bash <(curl -fsSL https://raw.githubusercontent.com/SpeedwiT/KARA/main/install.sh) --app-only
+```
+
+| گزینه | کار |
+|---|---|
+| `--dir PATH` | مسیر نصب (پیش‌فرض `/opt/SpeedVipBot`) |
+| `--domain NAME` | دامنهٔ اپ؛ گواهی SSL خودکار صادر می‌شود |
+| `--email ADDRESS` | ایمیل برای گواهی |
+| `--port NUMBER` | پورت API وقتی دامنه ندارید (پیش‌فرض `8080`) |
+| `--no-https` | بدون گواهی؛ روی `http://IP:PORT` |
+| `--app-only` | سرور نصب است؛ فقط API و اپ |
+| `--non-interactive` | بدون سؤال (مقادیر از متغیرهای محیطی) |
+
+## نصب اپ روی گوشی
+
+<div dir="rtl">
+
+1. فایل **KARA.apk** را از [صفحهٔ انتشار‌ها](https://github.com/SpeedwiT/KARA/releases/latest) بگیرید
+2. آن را روی گوشی باز کنید (اولین بار، اندروید اجازهٔ نصب از این منبع را می‌پرسد)
+3. اولین بار که اپ را باز می‌کنید، **آدرس سرور** را می‌پرسد — همان آدرسی که نصب‌کننده در انتها چاپ کرد:
+
+```text
+https://app.example.com
+```
+
+یا بدون دامنه:
+
+```text
+http://203.0.113.5:8080
+```
+
+4. بعد با **شمارهٔ موبایل** (کد پیامکی) یا **گوگل** وارد شوید
+
+> شمارهٔ موبایلی که در اپ وارد می‌کنید به همان حساب تلگرام شما وصل می‌شود؛ کیف پول و سرویس‌ها یکی هستند.
+
+</div>
+
+## مدیریت سرور
+
+```bash
+vipbot                 # منوی کامل (وضعیت، بکاپ، آپدیت، لاگ، تنظیمات)
+vipbot status          # وضعیت سرور، کانتینرها و دیتابیس
+vipbot logs bot        # لاگ زندهٔ ربات
+vipbot update          # آپدیت به آخرین نسخه (با بکاپ خودکار)
+vipbot backup send     # بکاپ کامل + ارسال به تلگرام
+vipbot web status      # وضعیت وب‌سایت و گواهی
+vipbot web logs web    # لاگ وب‌سایت
+vipbot restart         # ری‌استارت ربات و worker (بعد از تغییر .env)
+```
+
+## ساختار نصب
+
+```text
+/opt/SpeedVipBot/
+├── .env                 # تنظیمات و رمزها (هرگز commit نشود)
+├── docker-compose.yml   # ربات، worker، دیتابیس، Redis
+├── docker-compose.web.yml
+├── app/  web/  migrations/
+├── backups/             # بکاپ‌ها
+└── scripts/vipbot       # دستور مدیریت
+```
+
+## مستندات
+
+- [راهنمای نصب کامل (فارسی)](docs/INSTALL-FA.md)
+- [نصب اپ روی گوشی](docs/APP-INSTALL-FA.md)
+- [عیب‌یابی](docs/TROUBLESHOOTING-FA.md)
+
+## لایسنس
+
+<div dir="rtl">
+
+اپ کارا و ربات SpeedVipBot یک محصول جدا هستند: **اپ بدون لایسنس سایت هم کار می‌کند**. اگر ربات شما لایسنس ندارد، پنل مدیریت اپ با این اطلاعات باز می‌شود:
+
+- **نام کاربری**: آیدی عددی تلگرام شما (همان `ADMIN_IDS`)
+- **رمز عبور**: با `vipbot` → Settings → رمز پنل کارا تنظیم می‌شود
+- **کلید مالکیت**: `kara_admin_key` در جدول `settings`
+
+</div>
+
+## License
+
+MIT
