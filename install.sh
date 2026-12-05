@@ -548,7 +548,7 @@ start_web() {
   web_compose up -d web </dev/null || die "The website could not be started."
   if [[ $(env_get WEB_TLS_MODE none) == tls ]]; then
     info "Requesting the HTTPS certificate for $(env_get SITE_DOMAIN) ..."
-    web_compose up -d caddy </dev/null || warn "Caddy did not start (check: vipbot web logs caddy)."
+    web_compose up -d caddy </dev/null || warn "Caddy did not start (check: kara web logs caddy)."
   fi
   wait_for_api "$url" || true
 }
@@ -623,7 +623,7 @@ write_kara_settings() {
     ok "The settings were saved (they can be changed later in the app's admin panel)."
   else
     warn "The settings could not be written automatically."
-    info "Write them by hand with: vipbot kara-setup --api-base $base"
+    info "Write them by hand with: kara kara-setup --api-base $base"
   fi
 }
 
@@ -678,7 +678,7 @@ main() {
   step "Done"
   ok "The KARA server is installed in $INSTALL_DIR"
   info "The KARA API address is: $url"
-  info "Manage the server with: vipbot status | vipbot web status | vipbot logs bot"
+  info "Manage the server with: kara status | kara web status | kara logs bot"
   info "The customer's app: https://github.com/SpeedwiT/KARA/releases/latest"
   printf '\n'
 }
