@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="docs/logo-light.svg" width="360" alt="KARA">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/logo-light.svg">
+    <img src="docs/logo.png" width="360" alt="KARA">
+  </picture>
 </p>
 
 <div dir="rtl" style="text-align:center">
