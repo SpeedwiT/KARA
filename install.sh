@@ -28,7 +28,7 @@
 #   VIPBOT_ALLOW_UNLICENSED=1     do not require a license code (the seller only)
 #   VIPBOT_LICENSE_CODE            the customer's license code (SVL-...)
 #   VIPBOT_SKIP_AGENT=1            do not install the in-bot updater agent
-#   KARA_SMS_PROVIDER              kavenegar | niazpak | melipayamak | console (default: console)
+#   KARA_SMS_PROVIDER              kavenegar | niazpak | melipayamak | smsir | console (default: console)
 #   KARA_SMS_API_KEY               the API key of the SMS panel
 #   KARA_SMS_SENDER                the sender number or id
 #   KARA_SMS_ENABLED=1             turn the SMS service on
@@ -479,17 +479,22 @@ configure_env() {
     info ""
     info "The SMS panel is optional — without it the codes are only written to the server log."
     local choice=""
-    printf 'SMS panel: [1] kavenegar  [2] niazpak  [3] melipayamak  [4] none (log only): ' >&2
+    printf 'SMS panel: [1] kavenegar  [2] niazpak  [3] melipayamak  [4] sms.ir  [5] none (log only): ' >&2
     IFS= read -r choice || choice=""
     case "$choice" in
       1) KARA_SMS_PROVIDER=kavenegar ;;
       2) KARA_SMS_PROVIDER=niazpak ;;
       3) KARA_SMS_PROVIDER=mendipayamak ;;
+      4) KARA_SMS_PROVIDER=smsir ;;
       *) KARA_SMS_PROVIDER=console ;;
     esac
     if [[ $KARA_SMS_PROVIDER != console ]]; then
       ask KARA_SMS_API_KEY "The API key of the panel: "
-      ask KARA_SMS_SENDER "The sender number or id: "
+      if [[ $KARA_SMS_PROVIDER == smsir ]]; then
+        ask KARA_SMS_SENDER "The line number of your panel (for example 30004505000017): "
+      else
+        ask KARA_SMS_SENDER "The sender number or id: "
+      fi
       KARA_SMS_ENABLED=1
     fi
   fi
@@ -524,6 +529,35 @@ web_compose() {
     docker compose "${files[@]}" "$@"
   else
     docker-compose "${files[@]}" "$@"
+  fi
+}
+
+# The `kara` command that manages this server. It lives in the repository, so
+# it is symlinked into a directory that is on the PATH of the customer.
+install_cli() {
+  local bin_dir="/usr/local/bin"
+  step "Installing the kara command"
+  if [[ ! -f $INSTALL_DIR/scripts/kara ]]; then
+    die "scripts/kara is missing from the downloaded code."
+  fi
+  chmod +x -- "$INSTALL_DIR/scripts/kara"
+  mkdir -p -- "$bin_dir"
+  ln -sfn -- "$INSTALL_DIR/scripts/kara" "$bin_dir/kara"
+  # The command used to be called `vipbot`. Keep it working as an alias so the
+  # habits of an existing install do not break.
+  ln -sfn -- "$INSTALL_DIR/scripts/kara" "$bin_dir/vipbot"
+  ok "Installed $bin_dir/kara"
+}
+
+# Bring the database schema up to date. The bot and the app share the tables, so a
+# missing migration shows up as an error in the app (for example a sign-in that
+# fails because a column does not exist yet).
+run_migrations() {
+  step "Updating the database"
+  if compose run --rm -T migrate </dev/null; then
+    ok "The database is up to date."
+  else
+    die "The database could not be updated. Check: docker compose -f $INSTALL_DIR/docker-compose.yml logs migrate"
   fi
 }
 
@@ -662,11 +696,15 @@ write_kara_settings() {
   fi
 
   info "Writing the settings into the database ..."
-  if compose run --rm -T --entrypoint python bot -m app.tools.kara_setup "${args[@]}" </dev/null >/dev/null 2>&1; then
+  local out
+  out=$(compose run --rm --no-deps -T --entrypoint python migrate -m app.tools.kara_setup "${args[@]}" </dev/null 2>&1)
+  if [[ $? -eq 0 ]]; then
     ok "The settings were saved (they can be changed later in the app's admin panel)."
   else
     warn "The settings could not be written automatically."
-    info "Write them by hand with: kara kara-setup --api-base $base"
+    # Show why: a silent failure here is impossible to act on.
+    printf '%s\n' "$out" | tail -n 12 | sed 's/^/    /'
+    info "Write them by hand with: kara setup --api-base $base"
   fi
 }
 
@@ -696,12 +734,15 @@ main() {
     install_docker
     fetch_code
     configure_env
+    install_cli
     start_stack
+    run_migrations
   else
     step "The server is already installed"
     [[ -d $INSTALL_DIR ]] || die "$INSTALL_DIR does not exist. Run without --app-only first."
     ENV_FILE="$INSTALL_DIR/.env"
     ok "Using the existing installation in $INSTALL_DIR."
+    install_cli
   fi
 
   local url=""
