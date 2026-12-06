@@ -63,6 +63,9 @@ readonly KARA_OLD_BRANCH="claude/telegram-smart-bot-8sgqi7"
 readonly KARA_APP_REPO="${KARA_APP_RELEASE_REPO:-SpeedwiT/KARA}"
 readonly KARA_APP_RELEASE="https://github.com/$KARA_APP_REPO/releases/latest/download/KARA.apk"
 readonly KARA_RAW="https://raw.githubusercontent.com/SpeedwiT/KARA/main"
+# The `kara` command lives in the server repository, next to the code it manages.
+# It is fetched from here when an installation predates the command.
+readonly KARA_CLI_RAW="$(printf '%s' "$KARA_REPO" | sed -E 's#\.git$##; s#^https://github\.com/#https://raw.githubusercontent.com/#; s#^git@github\.com:#https://raw.githubusercontent.com/#')/$KARA_BRANCH"
 readonly SUPPORTED_UBUNTU="22.04 24.04 26.04"
 
 INSTALL_DIR=${VIPBOT_DIR:-/opt/SpeedVipBot}
@@ -544,13 +547,24 @@ web_compose() {
 
 # The `kara` command that manages this server. It lives in the repository, so
 # it is symlinked into a directory that is on the PATH of the customer.
+#
+# An installation that predates the command has no `scripts/kara` yet. Rather than
+# stopping there, the file is fetched on its own: the customer asked for the app,
+# and the command is what the app's update notice and the rest of the server are
+# managed with.
 install_cli() {
   local bin_dir="/usr/local/bin"
   step "Installing the kara command"
   if [[ ! -f $INSTALL_DIR/scripts/kara ]]; then
-    die "scripts/kara is missing from the downloaded code."
+    info "The kara command is missing from this installation; downloading it ..."
+    mkdir -p -- "$INSTALL_DIR/scripts"
+    if ! curl -fL --max-time 120 -o "$INSTALL_DIR/scripts/kara" \
+      "$KARA_CLI_RAW/scripts/kara" 2>/dev/null; then
+      rm -f -- "$INSTALL_DIR/scripts/kara"
+      die "The kara command could not be downloaded from $KARA_CLI_RAW."
+    fi
   fi
-  chmod +x -- "$INSTALL_DIR/scripts/kara"
+  chmod +x "$INSTALL_DIR/scripts/kara"
   mkdir -p -- "$bin_dir"
   ln -sfn -- "$INSTALL_DIR/scripts/kara" "$bin_dir/kara"
   # The command used to be called `vipbot`. Keep it working as an alias so the
