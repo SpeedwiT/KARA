@@ -55,9 +55,6 @@ umask 022
 # points this at their own repository before running the installer.
 readonly KARA_REPO="${KARA_SERVER_REPO:-https://github.com/SpeedwiT/SpeedVipBot.git}"
 readonly KARA_BRANCH="${VIPBOT_BRANCH:-kara}"
-# The branch the project had before it was renamed. An installation that was
-# set up back then still has it checked out, so it is fetched as a fallback.
-readonly KARA_OLD_BRANCH="claude/telegram-smart-bot-8sgqi7"
 # Where the app's builds are published. The installer downloads the newest one for the
 # customer to put on their phone.
 readonly KARA_APP_REPO="${KARA_APP_RELEASE_REPO:-SpeedwiT/KARA}"
