@@ -51,12 +51,17 @@ set -Eeuo pipefail
 export LC_ALL=C
 umask 022
 
-readonly KARA_REPO="https://github.com/SpeedwiT/SpeedVipBot.git"
+# The repository the server code is taken from. A customer who forked the project
+# points this at their own repository before running the installer.
+readonly KARA_REPO="${KARA_SERVER_REPO:-https://github.com/SpeedwiT/SpeedVipBot.git}"
 readonly KARA_BRANCH="${VIPBOT_BRANCH:-kara}"
 # The branch the project had before it was renamed. An installation that was
 # set up back then still has it checked out, so it is fetched as a fallback.
 readonly KARA_OLD_BRANCH="claude/telegram-smart-bot-8sgqi7"
-readonly KARA_APP_RELEASE="https://github.com/SpeedwiT/KARA/releases/latest/download/KARA.apk"
+# Where the app's builds are published. The installer downloads the newest one for the
+# customer to put on their phone.
+readonly KARA_APP_REPO="${KARA_APP_RELEASE_REPO:-SpeedwiT/KARA}"
+readonly KARA_APP_RELEASE="https://github.com/$KARA_APP_REPO/releases/latest/download/KARA.apk"
 readonly KARA_RAW="https://raw.githubusercontent.com/SpeedwiT/KARA/main"
 readonly SUPPORTED_UBUNTU="22.04 24.04 26.04"
 
@@ -471,6 +476,11 @@ configure_env() {
   fi
   if [[ -n $OPENROUTER_API_KEY ]] && [[ -z $(env_get OPENROUTER_API_KEY) ]]; then
     env_set OPENROUTER_API_KEY "$OPENROUTER_API_KEY"
+  fi
+  # Where the app's builds live. A customer who forked the app sets their own
+  # repository here, and `kara app` follows it.
+  if [[ -z $(env_get KARA_APP_RELEASE_REPO) ]]; then
+    env_set KARA_APP_RELEASE_REPO "$KARA_APP_REPO"
   fi
 
   # The SMS panel. It is optional: with `console` the codes are only written to the server log,

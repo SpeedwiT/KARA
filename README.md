@@ -1,3 +1,19 @@
+<p align="center">
+  <img src="docs/logo-light.svg" width="360" alt="KARA">
+</p>
+
+<div dir="rtl" style="text-align:center">
+
+**کارا** — اپ سوپر خرید VPN، کیف پول و خدمات دیجیتال، با سرور اختصاصی خودتان.
+
+</div>
+
+<p align="center">
+  <em>KARA SuperApp — a self-hosted VPN, wallet and services super-app for Persian users.</em>
+</p>
+
+---
+
 # KARA SuperApp
 
 <div dir="rtl">
@@ -121,7 +137,32 @@ kara backup send     # بکاپ کامل + ارسال به تلگرام
 kara web status      # وضعیت وب‌سایت و گواهی
 kara web logs web    # لاگ وب‌سایت
 kara restart         # ری‌استارت ربات و worker (بعد از تغییر .env)
+kara app             # آخرین نسخهٔ اپ کارا و لینک دانلود آن
+kara app download    # دانلود مستقیم آخرین APK روی سرور
+kara setup           # تنظیم آدرس API، پنل پیامکی، لایسنس و کلید مدیریت
+kara uninstall       # حذف کامل نصب (با --yes و بدون --keep-data)
 ```
+
+<details>
+<summary>پنل پیامکی (SMS)</summary>
+
+<div dir="rtl">
+
+موقع نصب، یا بعداً با `kara setup --sms-provider <name>`:
+
+| پنل | نام |
+|---|---|
+| کاوه‌نگار | `kavenegar` |
+| نیازپک | `niazpak` |
+| ملی‌پیامک | `melipayamak` |
+| اس‌ام‌اس‌ایر | `smsir` |
+| بدون ارسال (فقط لاگ) | `console` |
+
+برای `smsir` کلید API و شمارهٔ خط پنل را وارد کنید. هر پیامک ارسال‌شده در پنل کارا (بخش پیامک‌ها) ثبت می‌شود.
+
+</div>
+
+</details>
 
 ## ساختار نصب
 
@@ -141,7 +182,7 @@ kara restart         # ری‌استارت ربات و worker (بعد از تغ�
 - [نصب اپ روی گوشی](docs/APP-INSTALL-FA.md)
 - [عیب‌یابی](docs/TROUBLESHOOTING-FA.md)
 
-## لایسنس
+## لایسنس ربات (دسترسی پنل مدیریت)
 
 <div dir="rtl">
 
@@ -153,6 +194,10 @@ kara restart         # ری‌استارت ربات و worker (بعد از تغ�
 
 </div>
 
-## License
+## لایسنس
 
-MIT
+<div dir="rtl">
+
+این پروژه تحت **لایسنس MIT** منتشر شده است — متن کامل در [LICENSE](LICENSE) و توضیح حق استفاده (از جمله امکان fork کردن، تغییر نام برند و رنگ‌ها، و انتشار نسخهٔ اختصاصی) در [NOTICE.md](NOTICE.md).
+
+</div>
