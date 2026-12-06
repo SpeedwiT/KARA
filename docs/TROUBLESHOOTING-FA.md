@@ -233,7 +233,7 @@ https://app.example.com/api/status
 ### کد پیامک نمی‌رسد
 
 ```bash
-kara kara-setup --sms-provider console --sms-enabled yes
+kara setup --sms-provider console --sms-enabled yes
 ```
 
 
@@ -270,7 +270,7 @@ kara kara-setup --sms-provider console --sms-enabled yes
 
 
 ```bash
-kara kara-setup --seller-telegram @yourchannel --seller-phone 09120000000 --license-price 500000 --license-days 30
+kara setup --seller-telegram @yourchannel --seller-phone 09120000000 --license-price 500000 --license-days 30
 ```
 
 
@@ -294,6 +294,42 @@ kara kara-setup --seller-telegram @yourchannel --seller-phone 09120000000 --lice
 ```bash
 adb uninstall com.speedwit.speeditvpn   # نصب تازه
 ```
+
+
+
+
+### نوار «نسخه جدید کارا منتشر شد» ظاهر نمی‌شود
+
+
+
+
+اپ هنگام اجرا از سرور می‌پرسد آیا نسخه‌ی تازه‌ای منتشر شده است. اگر نوار ظاهر
+نمی‌شود، اول ببینید سرور چه می‌گوید:
+
+```bash
+kara app              # آخرین نسخهٔ منتشرشده و لینک دانلود
+```
+
+
+
+
+اگر این فرمان خطا داد، یعنی سرور به گیت‌هاب دسترسی ندارد. بعد از آن، اپ در
+/home screen خود نوار را نشان می‌دهد و با زدن دکمهٔ دانلود، مرورگر باز می‌شود و
+فایل را دانلود می‌کند.
+
+اگر نسخه‌ی تازه منتشر شده ولی نوار نمی‌آید، مطمئن شوید نسخه‌ی نصب‌شده روی گوشی
+همان نسخه‌ی قدیمی است:
+
+```bash
+adb shell dumpsys package com.speedwit.speeditvpn | grep versionName
+```
+
+
+
+
+اگر نسخه‌ی نصب‌شده از نسخه‌ی سرور بالاتر است، شمارهٔ نسخه در
+<span dir="ltr">pubspec.yaml</span> باید بزرگ‌تر شود تا اپ خودش را از قبل به‌روز
+بداند.
 
 ## بکاپ و بازگردانی
 

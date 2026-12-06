@@ -112,6 +112,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/SpeedwiT/KARA/main/install.s
 | کاوه‌نگار (Kavenegar) | ✅ |
 | نیازپک (NiazPak) | ✅ |
 | ملی‌پیامک (MeliPayamak) | ✅ |
+| اس‌ام‌اس‌ایر (sms.ir) | ✅ |
 | فقط در لاگ سرور (آزمایشی) | ✅ بدون هزینه |
 
 ```bash
@@ -120,7 +121,7 @@ KARA_SMS_PROVIDER=kavenegar KARA_SMS_API_KEY=YOUR_KEY KARA_SMS_SENDER=10008566 \
   bash <(curl -fsSL https://raw.githubusercontent.com/SpeedwiT/KARA/main/install.sh))
 
 # بعداً، دستی
-kara kara-setup --sms-provider kavenegar --sms-api-key YOUR_KEY --sms-sender 10008566
+kara setup --sms-provider kavenegar --sms-api-key YOUR_KEY --sms-sender 10008566
 ```
 
 
@@ -150,6 +151,10 @@ kara update       # به‌روزرسانی
 kara logs bot     # لاگ زندهٔ ربات
 kara web status   # وضعیت وب‌سایت
 kara agent setup  # نصب دستیار به‌روزرسانی
+kara app          # آخرین نسخهٔ اپ کارا و لینک دانلودش
+kara app download # دانلود مستقیم آخرین APK روی سرور
+kara setup        # نوشتن آدرس API، پنل پیامکی، لایسنس و کلید مدیریت
+kara uninstall    # حذف کامل نصب
 ```
 
 
@@ -171,6 +176,12 @@ kara agent setup  # نصب دستیار به‌روزرسانی
 
 
 **الف) با لینک مستقیم (روی خود سرور):**
+
+```bash
+kara app download
+```
+
+این فرمان فایل را در `/tmp/KARA.apk` دانلود می‌کند. اگر می‌خواهید خودتان لینک را داشته باشید:
 
 ```bash
 curl -fsSL -o KARA.apk https://github.com/SpeedwiT/KARA/releases/latest/download/KARA.apk
