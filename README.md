@@ -201,3 +201,127 @@ kara uninstall       # حذف کامل نصب (با --yes و بدون --keep-dat
 این پروژه تحت **لایسنس MIT** منتشر شده است — متن کامل در [LICENSE](LICENSE) و توضیح حق استفاده (از جمله امکان fork کردن، تغییر نام برند و رنگ‌ها، و انتشار نسخهٔ اختصاصی) در [NOTICE.md](NOTICE.md).
 
 </div>
+
+## فورک کردن و برند اختصاصی
+
+<div dir="rtl">
+
+اگر اپ را خریده‌اید و می‌خواهید نسخهٔ خودتان را با نام و رنگ خودتان منتشر کنید،
+این کار عمداً ساده نگه داشته شده. لایسنس MIT اجازهٔ کامل می‌دهد.
+
+</div>
+
+### گام ۱ — فورک کنید
+
+دکمهٔ **Fork** بالای صفحهٔ ریپازیتوری را بزنید. بعد یک کلون بگیرید:
+
+```bash
+git clone https://github.com/<نام-کاربری-شما>/KARA.git
+cd KARA
+```
+
+### گام ۲ — رنگ برند را عوض کنید
+
+<div dir="rtl">
+
+همهٔ رنگ‌های برند در **یک فایل** جمع شده‌اند. فقط همین فایل را باز کنید و چهار
+مقدار را عوض کنید:
+
+</div>
+
+```dart
+// lib/theme/kara/kara_brand.dart
+static const Color primary      = Color(0xFFFF6B00);  // رنگ اصلی
+static const Color primaryLight = Color(0xFFFF8833);  // رنگ روشن‌تر
+static const Color secondary    = Color(0xFFFFB800);  // رنگ مکمل
+static const Color primaryDeep  = Color(0xFFD94E04);  // رنگ سایه‌دار
+```
+
+### گام ۳ — لوگو و آیکون را عوض کنید
+
+<div dir="rtl">
+
+لوگو یک نقاشی ساده است که در `lib/theme/kara/kara_logo.dart` کشیده می‌شود
+(سه چندضلعی، بدون تصویر). آیکون گوشی هم با یک اسکریپت پایتون ساخته می‌شود.
+
+</div>
+
+```bash
+# رنگ‌های آیکون را در همین فایل عوض کنید:
+#   tools/make_launcher_icons.py → ORANGE_TOP, ORANGE_BOTTOM, ICON_BACKGROUND_HEX
+python3 tools/make_launcher_icons.py
+```
+
+<div dir="rtl">
+
+اگر لوگوی دلخواه خودتان را دارید، جایگزینی‌اش ساده است: همان سه چندضلعی را با
+شکل خودتان عوض کنید، یا فایل `lib/theme/kara/kara_logo.dart` را کامل با نسخهٔ
+خودتان عوض کنید.
+
+</div>
+
+### گام ۴ — نام اپ
+
+<div dir="rtl">
+
+نام «کارا» در متن‌های روی گوشی، در `lib/l10n/strings.dart` و چند صفحهٔ دیگر آمده
+است. پرکاربردترین‌ها:
+
+</div>
+
+```bash
+grep -rn "کارا\|KARA" lib/l10n/strings.dart lib/screens/about_screen.dart \
+  lib/screens/server_setup_screen.dart lib/screens/wallet/wallet_screen.dart
+```
+
+<div dir="rtl">
+
+نام بستهٔ اندروید (applicationId) و برچسب اپ روی صفحهٔ گوشی اینجاست:
+`applicationId` در `tool/apply_overlay.sh` و برچسب در
+`tool/overlay/android/AndroidManifest.xml`.
+
+</div>
+
+### گام ۵ — نسخهٔ خودتان را منتشر کنید
+
+<div dir="rtl">
+
+تا وقتی خودتان نسخه‌ای منتشر نکنید، سرور مشتری شما همچنان آخرین نسخهٔ رسمی را
+نشان می‌دهد. برای اینکه سرور به ریپازیتوری خودتان نگاه کند:
+
+</div>
+
+```bash
+# در فایل .env سرور:
+KARA_APP_RELEASE_REPO=<نام-کاربری-شما>/KARA
+```
+
+<div dir="rtl">
+
+بعد در ریپازیتوری خودتان یک ریلیز بسازید و فایل `KARA.apk` را به آن اضافه کنید
+(همان نامی که سرور دنبالش می‌گردد). اگر ترجیح می‌دهید ریپازیتوری اصلی دست‌نخورده
+بماند، نام فایل را در `app/services/kara/app_release.py` (`APK_ASSET`) عوض کنید.
+
+</div>
+
+### گام ۶ — لینک‌ها را عوض کنید
+
+<div dir="rtl">
+
+در `install.sh` و `docs/` آدرس‌های `SpeedwiT/KARA` و `SpeedwiT/SpeedVipBot` به
+ریپازیتوری خودتان اشاره می‌کنند.
+
+</div>
+
+```bash
+grep -rl "SpeedwiT" . --exclude-dir=.git | xargs sed -i '' 's/SpeedwiT/<نام-کاربری-شما>/g'
+```
+
+---
+
+<div dir="rtl">
+
+**نکته:** اگر فقط می‌خواهید اپ را با نام و رنگ خودتان روی سرور خودتان اجرا کنید
+و لازم نیست نسخهٔ عمومی منتشر کنید، گام‌های ۱، ۲ و ۴ کافی است.
+
+</div>
