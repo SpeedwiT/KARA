@@ -182,6 +182,23 @@ kara uninstall       # حذف کامل نصب (با --yes و بدون --keep-dat
 - [نصب اپ روی گوشی](docs/APP-INSTALL-FA.md)
 - [عیب‌یابی](docs/TROUBLESHOOTING-FA.md)
 
+### راهنماهای PDF
+
+<div dir="rtl">
+
+دو راهنمای PDF آمادهٔ چاپ و ارسال به مشتری:
+
+</div>
+
+- [راهنمای کامل — ۲۲ صفحه](docs/pdf/KARA-SpeediT-Guide.pdf)
+- [شروع سریع — ۱۵ صفحه](docs/pdf/KARA-SpeediT-Quickstart.pdf)
+
+<div dir="rtl">
+
+هر دو با [ساختِ PDF در همین ریپازیتوری](docs/pdf/README.md) دوباره ساخته می‌شوند.
+
+</div>
+
 ## لایسنس ربات (دسترسی پنل مدیریت)
 
 <div dir="rtl">
