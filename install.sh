@@ -362,20 +362,33 @@ fetch_code() {
     if [[ -e $INSTALL_DIR && ! -d $INSTALL_DIR ]]; then
       die "$INSTALL_DIR exists and is not a directory."
     fi
-    if [[ -d $INSTALL_DIR && -n $(ls -A -- "$INSTALL_DIR" 2>/dev/null) ]] && ! looks_like_server; then
-      warn "$INSTALL_DIR already exists and does not look like a SpeedVipBot installation."
-      if ! confirm "Move its contents aside and continue?" "yes" "no"; then
-        die "Installation aborted. Choose another directory with --dir."
+    if [[ -d $INSTALL_DIR && -n $(ls -A -- "$INSTALL_DIR" 2>/dev/null) ]]; then
+      if ! looks_like_server; then
+        warn "$INSTALL_DIR already exists and does not look like a SpeedVipBot installation."
+        if ! confirm "Move its contents aside and continue?" "yes" "no"; then
+          die "Installation aborted. Choose another directory with --dir."
+        fi
+        local stamp
+        stamp=$(date +%Y%m%d-%H%M%S)
+        mv -- "$INSTALL_DIR" "${INSTALL_DIR}.old.$stamp"
+        ok "The old directory was moved to ${INSTALL_DIR}.old.$stamp"
+      else
+        info "$INSTALL_DIR already exists without .git; updating files while keeping .env ..."
+        local tmp_clone
+        tmp_clone=$(mktemp -d)
+        git clone --depth=1 --branch "$KARA_BRANCH" "$KARA_REPO" "$tmp_clone" </dev/null \
+          || { rm -rf -- "$tmp_clone"; die "Could not download the server code from $KARA_REPO."; }
+        cp -a "$tmp_clone/." "$INSTALL_DIR/"
+        rm -rf -- "$tmp_clone"
+        ok "Updated $INSTALL_DIR (commit $(git -C "$INSTALL_DIR" rev-parse --short HEAD))."
       fi
-      local stamp
-      stamp=$(date +%Y%m%d-%H%M%S)
-      mv -- "$INSTALL_DIR" "${INSTALL_DIR}.old.$stamp"
-      ok "The old directory was moved to ${INSTALL_DIR}.old.$stamp"
     fi
-    info "Cloning the repository ..."
-    git clone --depth=1 --branch "$KARA_BRANCH" "$KARA_REPO" "$INSTALL_DIR" </dev/null \
-      || die "Could not download the server code from $KARA_REPO."
-    ok "Downloaded into $INSTALL_DIR (commit $(git -C "$INSTALL_DIR" rev-parse --short HEAD))."
+    if [[ ! -d $INSTALL_DIR/.git ]]; then
+      info "Cloning the repository ..."
+      git clone --depth=1 --branch "$KARA_BRANCH" "$KARA_REPO" "$INSTALL_DIR" </dev/null \
+        || die "Could not download the server code from $KARA_REPO."
+      ok "Downloaded into $INSTALL_DIR (commit $(git -C "$INSTALL_DIR" rev-parse --short HEAD))."
+    fi
   fi
   if [[ ! -f $INSTALL_DIR/docker-compose.yml || ! -f $INSTALL_DIR/.env.example ]]; then
     die "The downloaded code is incomplete (docker-compose.yml or .env.example is missing)."
