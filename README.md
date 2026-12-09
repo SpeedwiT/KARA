@@ -335,6 +335,9 @@ KARA_APP_RELEASE_REPO=<نام-کاربری-شما>/KARA
 </div>
 
 ```bash
+# در لینوکس:
+grep -rl "SpeedwiT" . --exclude-dir=.git | xargs sed -i 's/SpeedwiT/<نام-کاربری-شما>/g'
+# در macOS:
 grep -rl "SpeedwiT" . --exclude-dir=.git | xargs sed -i '' 's/SpeedwiT/<نام-کاربری-شما>/g'
 ```
 

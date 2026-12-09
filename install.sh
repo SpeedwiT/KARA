@@ -218,7 +218,7 @@ check_root() {
   if [[ ${EUID:-$(id -u)} -ne 0 && ${VIPBOT_ALLOW_NONROOT:-0} != 1 ]]; then
     err "The installer must run as root."
     info "Use 'sudo -i' and run the command again, or:"
-    info "  curl -fsSL $KARA_RAW/install.sh | sudo bash"
+    info "  curl -fsSL $KARA_RAW/install.sh -o /tmp/kara-install.sh && sudo bash /tmp/kara-install.sh"
     exit 1
   fi
 }
@@ -494,7 +494,7 @@ configure_env() {
     case "$choice" in
       1) KARA_SMS_PROVIDER=kavenegar ;;
       2) KARA_SMS_PROVIDER=niazpak ;;
-      3) KARA_SMS_PROVIDER=mendipayamak ;;
+      3) KARA_SMS_PROVIDER=melipayamak ;;
       4) KARA_SMS_PROVIDER=smsir ;;
       *) KARA_SMS_PROVIDER=console ;;
     esac
@@ -638,9 +638,10 @@ start_web() {
     local port
     port=$(env_get WEB_PORT 8080)
     if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | grep -q ":$port "; then
-      die "Port $port is already in use by another program on this server."
+      err "Port $port is already in use by another program on this server."
       info "Find it with: ss -ltnp | grep $port"
       info "Free the port, or choose another one and run the installer again."
+      exit 1
     fi
     die "The website could not be started."
   fi
@@ -717,9 +718,9 @@ write_kara_settings() {
   fi
 
   info "Writing the settings into the database ..."
-  local out
-  out=$(compose run --rm --no-deps -T --entrypoint python migrate -m app.tools.kara_setup "${args[@]}" </dev/null 2>&1)
-  if [[ $? -eq 0 ]]; then
+  local out rc=0
+  out=$(compose run --rm --no-deps -T --entrypoint python migrate -m app.tools.kara_setup "${args[@]}" </dev/null 2>&1) || rc=$?
+  if [[ $rc -eq 0 ]]; then
     ok "The settings were saved (they can be changed later in the app's admin panel)."
   else
     warn "The settings could not be written automatically."
