@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_update_banner.dart';
 import '../shop/my_shop_screen.dart';
@@ -572,9 +574,9 @@ class _AdminDashboardHome extends StatelessWidget {
             ],
           ),
         ),
-        // Live KPI Stats
-        const SizedBox(height: 250, child: _StatsTab()),
-        const SizedBox(height: 16),
+        // Live KPI Summary (2x2 clean cards, no clipping)
+        const _DashboardSummaryGrid(),
+        const SizedBox(height: 18),
         Padding(
           padding: const EdgeInsets.only(bottom: 12, right: 4),
           child: Text('بخش‌های مدیریت', style: TextStyle(fontFamily: 'Estedad', fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
@@ -643,6 +645,142 @@ class _AdminDashboardHome extends StatelessWidget {
   }
 }
 
+class _DashboardSummaryGrid extends StatefulWidget {
+  const _DashboardSummaryGrid();
+
+  @override
+  State<_DashboardSummaryGrid> createState() => _DashboardSummaryGridState();
+}
+
+class _DashboardSummaryGridState extends State<_DashboardSummaryGrid> {
+  Map<String, dynamic>? _stats;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await context.read<AppProvider>().api.adminStats();
+      if (mounted) setState(() => _stats = data);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final s = _stats ?? const {};
+    final items = [
+      (
+        label: 'کل کاربران',
+        value: faFormatInt(num.tryParse('${s['users'] ?? 0}') ?? 0),
+        sub: '${faFormatInt(num.tryParse('${s['active_users'] ?? 0}') ?? 0)} فعال این هفته',
+        icon: Icons.people_rounded,
+        color: const Color(0xFF3B82F6),
+      ),
+      (
+        label: 'درآمد ۳۰ روز',
+        value: faFormatInt(num.tryParse('${s['revenue_30d'] ?? 0}') ?? 0),
+        sub: 'تومان',
+        icon: Icons.trending_up_rounded,
+        color: c.success,
+      ),
+      (
+        label: 'درآمد امروز',
+        value: faFormatInt(num.tryParse('${s['revenue_today'] ?? 0}') ?? 0),
+        sub: 'تومان',
+        icon: Icons.today_rounded,
+        color: c.primary,
+      ),
+      (
+        label: 'تیکت‌های باز',
+        value: faFormatInt(num.tryParse('${s['open_tickets'] ?? 0}') ?? 0),
+        sub: '${faFormatInt(num.tryParse('${s['services'] ?? 0}') ?? 0)} سرویس فعال',
+        icon: Icons.support_agent_rounded,
+        color: const Color(0xFFF59E0B),
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10, right: 4),
+          child: Text('نمای کلی', style: TextStyle(fontFamily: 'Estedad', fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+        ),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: items.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 1.55,
+          ),
+          itemBuilder: (context, i) {
+            final it = items[i];
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: c.cardBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          it.label,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: it.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(it.icon, size: 16, color: it.color),
+                      ),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        it.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 17, fontWeight: FontWeight.w900, color: c.textPrimary),
+                      ),
+                      Text(
+                        it.sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 10.5, color: it.color),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
 class _AdminTab {
   final String label;
   final IconData icon;
@@ -694,57 +832,54 @@ class _StatsTabState extends State<_StatsTab> {
     }
     final s = _stats ?? {};
     final tiles = <Widget>[
-      const KaraUpdateBanner(
-        subtitle: 'نسخه جدید کارا برای مشتری‌ها منتشر شد. با دکمه کنارش فایل APK را بگیرید و برایشان بفرستید.',
-      ),
       KaraStatTile(
         label: 'کل کاربران',
-        value: '${s['users'] ?? 0}',
+        value: faFormatInt(num.tryParse('${s['users'] ?? 0}') ?? 0),
         icon: Icons.people_rounded,
         color: const Color(0xFF3B82F6),
-        hint: '${s['active_users'] ?? 0} فعال این هفته',
+        hint: '${faFormatInt(num.tryParse('${s['active_users'] ?? 0}') ?? 0)} فعال این هفته',
       ),
       KaraStatTile(
         label: 'درآمد ۳۰ روز',
-        value: karaDigits(karaMoney(num.tryParse('${s['revenue_30d'] ?? 0}') ?? 0)),
+        value: faFormatInt(num.tryParse('${s['revenue_30d'] ?? 0}') ?? 0),
         icon: Icons.trending_up_rounded,
         color: c.success,
         hint: 'تومان',
       ),
       KaraStatTile(
         label: 'درآمد امروز',
-        value: karaDigits(karaMoney(num.tryParse('${s['revenue_today'] ?? 0}') ?? 0)),
+        value: faFormatInt(num.tryParse('${s['revenue_today'] ?? 0}') ?? 0),
         icon: Icons.today_rounded,
         color: c.primary,
         hint: 'تومان',
       ),
       KaraStatTile(
         label: 'تیکت‌های باز',
-        value: '${s['open_tickets'] ?? 0}',
+        value: faFormatInt(num.tryParse('${s['open_tickets'] ?? 0}') ?? 0),
         icon: Icons.support_agent_rounded,
         color: const Color(0xFFF59E0B),
       ),
       KaraStatTile(
         label: 'آگهی‌های در انتظار',
-        value: '${s['pending_ads'] ?? 0}',
+        value: faFormatInt(num.tryParse('${s['pending_ads'] ?? 0}') ?? 0),
         icon: Icons.storefront_rounded,
         color: const Color(0xFF8B5CF6),
       ),
       KaraStatTile(
         label: 'سرویس‌های فعال',
-        value: '${s['services'] ?? 0}',
+        value: faFormatInt(num.tryParse('${s['services'] ?? 0}') ?? 0),
         icon: Icons.shield_rounded,
         color: const Color(0xFF06B6D4),
       ),
       KaraStatTile(
         label: 'رزروها',
-        value: '${s['bookings'] ?? 0}',
+        value: faFormatInt(num.tryParse('${s['bookings'] ?? 0}') ?? 0),
         icon: Icons.hotel_rounded,
         color: const Color(0xFFEC4899),
       ),
       KaraStatTile(
         label: 'کاربران مسدود',
-        value: '${s['banned_users'] ?? 0}',
+        value: faFormatInt(num.tryParse('${s['banned_users'] ?? 0}') ?? 0),
         icon: Icons.block_rounded,
         color: c.danger,
       ),
@@ -758,6 +893,10 @@ class _StatsTabState extends State<_StatsTab> {
         padding: const EdgeInsets.all(16),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          const KaraUpdateBanner(
+            subtitle: 'نسخه جدید کارا برای مشتری‌ها منتشر شد. با دکمه کنارش فایل APK را بگیرید و برایشان بفرستید.',
+          ),
+          const SizedBox(height: 12),
           const KaraSectionTitle(
             title: 'نمای کلی',
             subtitle: 'آمار لحظه‌ای کاربران و درآمد',
@@ -767,7 +906,7 @@ class _StatsTabState extends State<_StatsTab> {
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.02,
+            childAspectRatio: 1.25,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             children: tiles,
@@ -892,7 +1031,11 @@ class _UsersTabState extends State<_UsersTab> {
   List<Map<String, dynamic>> _users = [];
   bool _loading = true;
   String _query = '';
+  String _source = 'all';
   int _page = 1;
+  int _total = 0;
+  int _botTotal = 0;
+  int _appTotal = 0;
 
   @override
   void initState() {
@@ -903,10 +1046,17 @@ class _UsersTabState extends State<_UsersTab> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final data = await context.read<AppProvider>().api.adminUsers(page: _page, query: _query);
+      final data = await context.read<AppProvider>().api.adminUsers(
+        page: _page,
+        query: _query,
+        source: _source,
+      );
       if (!mounted) return;
       setState(() {
         _users = _list(data['items']);
+        _total = int.tryParse('${data['total'] ?? _users.length}') ?? _users.length;
+        _botTotal = int.tryParse('${data['bot_total'] ?? 0}') ?? 0;
+        _appTotal = int.tryParse('${data['app_total'] ?? 0}') ?? 0;
         _loading = false;
       });
     } catch (_) {
@@ -914,9 +1064,57 @@ class _UsersTabState extends State<_UsersTab> {
     }
   }
 
+  String _initialChar(Map<String, dynamic> u) {
+    final name = stripEmojis('${u['full_name'] ?? ''}').trim();
+    if (name.isNotEmpty) return name.characters.first;
+    final uname = '${u['username'] ?? ''}'.trim();
+    if (uname.isNotEmpty) return uname.characters.first;
+    return 'ک';
+  }
+
+  String _sourceLabel(String src) {
+    switch (src) {
+      case 'app':
+        return 'اپلیکیشن';
+      case 'both':
+        return 'ربات + اپ';
+      default:
+        return 'ربات تلگرام';
+    }
+  }
+
+  Color _sourceColor(String src, KaraColors c) {
+    switch (src) {
+      case 'app':
+        return const Color(0xFF8B5CF6);
+      case 'both':
+        return const Color(0xFF10B981);
+      default:
+        return const Color(0xFF3B82F6);
+    }
+  }
+
+  void _openUserProfile(Map<String, dynamic> u) {
+    final id = int.tryParse('${u['id']}') ?? 0;
+    if (id == 0) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: KaraColors.of(context).card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _UserProfileSheet(
+        userId: id,
+        initialUser: u,
+        onStatusChanged: _load,
+      ),
+    );
+  }
+
   Future<void> _toggleStatus(Map<String, dynamic> user) async {
     final id = int.tryParse('${user['id']}') ?? 0;
-    final active = !(user['is_banned'] == true);
+    final active = user['is_banned'] == true;
     try {
       await context.read<AppProvider>().api.adminSetUserStatus(id, active);
       if (!mounted) return;
@@ -930,6 +1128,11 @@ class _UsersTabState extends State<_UsersTab> {
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    final filters = [
+      (id: 'all', label: 'همه (${faFormatInt(_total)})'),
+      (id: 'bot', label: 'ربات (${faFormatInt(_botTotal)})'),
+      (id: 'app', label: 'اپلیکیشن (${faFormatInt(_appTotal)})'),
+    ];
     return Column(
       children: [
         Padding(
@@ -945,7 +1148,7 @@ class _UsersTabState extends State<_UsersTab> {
               hintText: 'جست‌وجوی کاربر با شناسه یا نام…',
               prefixIcon: Icon(Icons.search_rounded, color: c.textSecondary),
               suffixIcon: IconButton(
-                icon: Icon(Icons.arrow_back_rounded, color: c.primary),
+                icon: Icon(Icons.refresh_rounded, color: c.primary),
                 onPressed: () {
                   _query = '';
                   _page = 1;
@@ -955,6 +1158,42 @@ class _UsersTabState extends State<_UsersTab> {
             ),
           ),
         ),
+        SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: filters.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, i) {
+              final f = filters[i];
+              final selected = _source == f.id;
+              return ChoiceChip(
+                label: Text(
+                  f.label,
+                  style: TextStyle(
+                    fontFamily: 'Estedad',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : c.textSecondary,
+                  ),
+                ),
+                selected: selected,
+                selectedColor: c.primary,
+                backgroundColor: c.card,
+                side: BorderSide(color: selected ? c.primary : c.cardBorder),
+                onSelected: (_) {
+                  setState(() {
+                    _source = f.id;
+                    _page = 1;
+                  });
+                  _load();
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
         Expanded(
           child: _loading
               ? Center(child: CircularProgressIndicator(color: c.primary))
@@ -964,64 +1203,316 @@ class _UsersTabState extends State<_UsersTab> {
                       title: 'کاربری یافت نشد',
                       message: 'با عبارت دیگری جست‌وجو کنید.',
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                      itemCount: _users.length,
-                      itemBuilder: (context, i) {
-                        final u = _users[i];
-                        final banned = u['is_banned'] == true;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: KaraCard(
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 20,
-                                  backgroundColor: (banned ? c.danger : c.primary).withValues(alpha: 0.15),
-                                  child: Text(
-                                    '${u['full_name'] ?? u['username'] ?? '؟'}'.characters.first,
-                                    style: TextStyle(color: banned ? c.danger : c.primary, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${u['full_name'] ?? 'بدون نام'}',
-                                        style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      color: c.primary,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        itemCount: _users.length,
+                        itemBuilder: (context, i) {
+                          final u = _users[i];
+                          final banned = u['is_banned'] == true;
+                          final src = '${u['source'] ?? 'bot'}';
+                          final srcColor = _sourceColor(src, c);
+                          final displayName = stripEmojis('${u['full_name'] ?? ''}').trim();
+                          final title = displayName.isNotEmpty
+                              ? displayName
+                              : (u['phone'] ?? u['email'] ?? u['username'] ?? 'کاربر ${faDigits('${u['id']}')}').toString();
+                          final subId = u['username'] != null && '${u['username']}'.isNotEmpty
+                              ? '@${u['username']} • ${faDigits('${u['id']}')}'
+                              : faDigits('${u['phone'] ?? u['email'] ?? u['id']}');
+                          final svcCount = int.tryParse('${u['services_count'] ?? 0}') ?? 0;
+
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(18),
+                              onTap: () => _openUserProfile(u),
+                              child: KaraCard(
+                                child: Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 21,
+                                      backgroundColor: (banned ? c.danger : srcColor).withValues(alpha: 0.15),
+                                      child: Text(
+                                        _initialChar(u),
+                                        style: TextStyle(color: banned ? c.danger : srcColor, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
                                       ),
-                                      Text(
-                                        '${u['username'] ?? ''} • ${u['id']}',
-                                        style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
-                                      ),
-                                      Text(
-                                        'موجودی: ${karaDigits(karaMoney(num.tryParse('${u['balance'] ?? 0}') ?? 0))} تومان',
-                                        style: TextStyle(color: c.success, fontSize: 11.5, fontFamily: 'Estedad'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () => _toggleStatus(u),
-                                  child: Text(
-                                    banned ? 'رفع مسدودی' : 'مسدود',
-                                    style: TextStyle(
-                                      color: banned ? c.success : c.danger,
-                                      fontWeight: FontWeight.bold,
-                                      fontFamily: 'Estedad',
                                     ),
-                                  ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  title,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: srcColor.withValues(alpha: 0.14),
+                                                  borderRadius: BorderRadius.circular(99),
+                                                ),
+                                                child: Text(
+                                                  _sourceLabel(src),
+                                                  style: TextStyle(fontFamily: 'Estedad', fontSize: 9.5, fontWeight: FontWeight.w700, color: srcColor),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            subId,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            'موجودی: ${faFormatInt(num.tryParse('${u['balance'] ?? 0}') ?? 0)} تومان • ${faFormatInt(svcCount)} سرویس',
+                                            style: TextStyle(color: c.success, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'Estedad'),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: banned ? 'رفع مسدودی' : 'مسدود',
+                                      onPressed: () => _toggleStatus(u),
+                                      icon: Icon(
+                                        banned ? Icons.lock_open_rounded : Icons.block_rounded,
+                                        size: 19,
+                                        color: banned ? c.success : c.danger,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
         ),
       ],
+    );
+  }
+}
+
+class _UserProfileSheet extends StatefulWidget {
+  final int userId;
+  final Map<String, dynamic> initialUser;
+  final VoidCallback onStatusChanged;
+
+  const _UserProfileSheet({
+    required this.userId,
+    required this.initialUser,
+    required this.onStatusChanged,
+  });
+
+  @override
+  State<_UserProfileSheet> createState() => _UserProfileSheetState();
+}
+
+class _UserProfileSheetState extends State<_UserProfileSheet> {
+  Map<String, dynamic>? _detail;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = await context.read<AppProvider>().api.adminUserDetail(widget.userId);
+      if (mounted) setState(() { _detail = d; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final u = (_detail?['user'] as Map<String, dynamic>?) ?? widget.initialUser;
+    final services = _list(_detail?['services']);
+    final orders = _list(_detail?['orders']);
+    final banned = u['is_banned'] == true;
+    final name = stripEmojis('${u['full_name'] ?? ''}').trim();
+    final title = name.isNotEmpty ? name : 'کاربر ${faDigits('${u['id']}')}';
+    final src = '${u['source'] ?? 'bot'}';
+    final srcText = src == 'app' ? 'اپلیکیشن کارا' : (src == 'both' ? 'ربات تلگرام + اپلیکیشن' : 'ربات تلگرام');
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.78,
+      minChildSize: 0.45,
+      maxChildSize: 0.94,
+      expand: false,
+      builder: (context, scrollCtrl) => ListView(
+        controller: scrollCtrl,
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+        children: [
+          Center(
+            child: Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: c.primary.withValues(alpha: 0.16),
+                child: Icon(Icons.person_rounded, color: c.primary, size: 28),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(fontFamily: 'Estedad', fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$srcText • شناسه: ${faDigits('${u['id']}')}',
+                      style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              KaraChip(
+                label: banned ? 'مسدود' : 'فعال',
+                color: banned ? c.danger : c.success,
+                filled: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          KaraCard(
+            child: Column(
+              children: [
+                _profileRow(c, 'موجودی کیف‌پول', '${faFormatInt(num.tryParse('${u['balance'] ?? 0}') ?? 0)} تومان', valueColor: c.success),
+                if (u['username'] != null && '${u['username']}'.isNotEmpty)
+                  _profileRow(c, 'نام کاربری', '@${u['username']}'),
+                if (u['phone'] != null)
+                  _profileRow(c, 'شماره موبایل', faDigits('${u['phone']}')),
+                if (u['email'] != null)
+                  _profileRow(c, 'ایمیل', '${u['email']}'),
+                if (u['created_jalali'] != null)
+                  _profileRow(c, 'تاریخ عضویت', faDigits('${u['created_jalali']}')),
+                if (u['last_seen_jalali'] != null)
+                  _profileRow(c, 'آخرین بازدید', faDigits('${u['last_seen_jalali']}')),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (_loading)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator(color: c.primary)),
+            )
+          else ...[
+            Text('سرویس‌های کاربر (${faFormatInt(services.length)})', style: TextStyle(fontFamily: 'Estedad', fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+            const SizedBox(height: 8),
+            if (services.isEmpty)
+              KaraCard(child: Text('سرویسی برای این کاربر ثبت نشده است.', style: TextStyle(fontFamily: 'Estedad', fontSize: 12, color: c.textSecondary)))
+            else
+              ...services.map((s) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: KaraCard(
+                      child: Row(
+                        children: [
+                          Icon(Icons.shield_rounded, color: c.primary, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(faDigits(stripEmojis('${s['label'] ?? 'سرویس'}')), style: TextStyle(fontFamily: 'Estedad', fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                                if (s['expires_jalali'] != null)
+                                  Text('انقضا: ${faDigits('${s['expires_jalali']}')}', style: TextStyle(fontFamily: 'Estedad', fontSize: 11, color: c.textSecondary)),
+                              ],
+                            ),
+                          ),
+                          KaraChip(
+                            label: '${s['status'] ?? ''}' == 'active' ? 'فعال' : '${s['status'] ?? 'نامشخص'}',
+                            color: '${s['status'] ?? ''}' == 'active' ? c.success : c.warning,
+                            filled: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )),
+            const SizedBox(height: 12),
+            Text('پرداخت‌ها و سفارش‌ها (${faFormatInt(orders.length)})', style: TextStyle(fontFamily: 'Estedad', fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+            const SizedBox(height: 8),
+            if (orders.isEmpty)
+              KaraCard(child: Text('پرداختی ثبت نشده است.', style: TextStyle(fontFamily: 'Estedad', fontSize: 12, color: c.textSecondary)))
+            else
+              ...orders.take(15).map((o) {
+                final st = '${o['status'] ?? ''}';
+                final stLabel = st == 'paid'
+                    ? 'خرید'
+                    : (st == 'cancelled' ? 'لغو شده' : (st == 'rejected' ? 'رد شده' : (st == 'review' ? 'در انتظار تأیید' : 'در انتظار')));
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: KaraCard(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(faDigits(stripEmojis('${o['description'] ?? o['code'] ?? ''}')), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                              const SizedBox(height: 2),
+                              Text('${faDigits('${o['created_jalali'] ?? ''}')} • ${faFormatInt(num.tryParse('${o['amount'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Estedad', fontSize: 11, color: c.textSecondary)),
+                            ],
+                          ),
+                        ),
+                        KaraChip(
+                          label: stLabel,
+                          color: st == 'paid' ? c.success : (st == 'rejected' || st == 'cancelled' ? c.danger : c.warning),
+                          filled: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _profileRow(KaraColors c, String label, String value, {Color? valueColor}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(fontFamily: 'Estedad', fontSize: 12, color: c.textSecondary)),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.left,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, fontWeight: FontWeight.bold, color: valueColor ?? c.textPrimary),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1634,6 +2125,7 @@ class _PaymentsTab extends StatefulWidget {
 class _PaymentsTabState extends State<_PaymentsTab> {
   List<Map<String, dynamic>> _payments = [];
   bool _loading = true;
+  String _category = 'all';
 
   @override
   void initState() {
@@ -1671,91 +2163,192 @@ class _PaymentsTabState extends State<_PaymentsTab> {
     }
   }
 
+  String _statusFa(String status) {
+    switch (status.toLowerCase()) {
+      case 'paid':
+        return 'خرید';
+      case 'cancelled':
+        return 'لغو شده';
+      case 'rejected':
+        return 'رد شده';
+      case 'review':
+        return 'در انتظار تأیید';
+      case 'pending':
+        return 'در انتظار پرداخت';
+      default:
+        return status.isEmpty ? 'نامشخص' : status;
+    }
+  }
+
+  String _methodFa(String method) {
+    switch (method.toLowerCase()) {
+      case 'wallet':
+        return 'کیف‌پول';
+      case 'card':
+        return 'کارت‌به‌کارت';
+      case 'zarinpal':
+        return 'زرین‌پال';
+      case 'cubepay':
+      case 'cubipal':
+        return 'کیوبی‌پال';
+      case 'crypto':
+      case 'nowpayments':
+        return 'ارز دیجیتال';
+      default:
+        return method;
+    }
+  }
+
+  String _kindKey(Map<String, dynamic> p) {
+    final kind = '${p['kind'] ?? ''}'.toLowerCase();
+    final desc = '${p['description'] ?? ''}'.toLowerCase();
+    if (kind.contains('topup') || desc.contains('شارژ کیف')) return 'topup';
+    if (kind.contains('vpn') || desc.contains('گیگ') || desc.contains('قندشکن')) return 'vpn';
+    if (kind.contains('ad') || kind.contains('classified') || desc.contains('آگهی')) return 'classified';
+    if (kind.contains('stay') || kind.contains('book') || desc.contains('اقامت')) return 'stay';
+    if (kind.contains('media') || desc.contains('اشتراک')) return 'media';
+    return 'other';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     if (_loading) return Center(child: CircularProgressIndicator(color: c.primary));
-    if (_payments.isEmpty) {
-      return const KaraEmpty(
-        icon: Icons.receipt_long_rounded,
-        title: 'پرداختی ثبت نشده است',
-        message: 'صورتحساب‌های کاربران در این فهرست نمایش داده می‌شوند.',
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: _load,
-      color: c.primary,
-      backgroundColor: c.card,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: _payments.length,
-        itemBuilder: (context, i) {
-          final p = _payments[i];
-          final status = '${p['status'] ?? ''}';
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: KaraCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${p['description'] ?? p['code'] ?? ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
-                        ),
-                      ),
-                      KaraChip(
-                        label: status,
-                        color: status == 'paid' ? c.success : (status == 'rejected' ? c.danger : c.warning),
-                        filled: true,
-                      ),
-                    ],
+    const cats = [
+      (id: 'all', label: 'همه'),
+      (id: 'vpn', label: 'قندشکن'),
+      (id: 'topup', label: 'شارژ کیف‌پول'),
+      (id: 'classified', label: 'آگهی‌ها'),
+      (id: 'stay', label: 'اقامتگاه'),
+      (id: 'media', label: 'مولتی‌مدیا'),
+    ];
+    final items = _category == 'all'
+        ? _payments
+        : _payments.where((p) => _kindKey(p) == _category).toList();
+
+    return Column(
+      children: [
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 38,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: cats.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, i) {
+              final cat = cats[i];
+              final selected = _category == cat.id;
+              return ChoiceChip(
+                label: Text(
+                  cat.label,
+                  style: TextStyle(
+                    fontFamily: 'Estedad',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : c.textSecondary,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${p['code'] ?? ''} • ${p['method'] ?? ''} • ${p['created_jalali'] ?? ''}',
-                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${karaDigits(karaMoney(num.tryParse('${p['amount'] ?? 0}') ?? 0))} تومان',
-                    style: TextStyle(color: c.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
-                  ),
-                  if (status == 'review') ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: KaraGhostButton(
-                            label: 'تأیید',
-                            icon: Icons.check_rounded,
-                            color: c.success,
-                            onPressed: () => _confirm(p, true),
+                ),
+                selected: selected,
+                selectedColor: c.primary,
+                backgroundColor: c.card,
+                side: BorderSide(color: selected ? c.primary : c.cardBorder),
+                onSelected: (_) => setState(() => _category = cat.id),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: items.isEmpty
+              ? const KaraEmpty(
+                  icon: Icons.receipt_long_rounded,
+                  title: 'پرداختی در این بخش نیست',
+                  message: 'صورتحساب‌های این دسته‌بندی در این فهرست نمایش داده می‌شوند.',
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  color: c.primary,
+                  backgroundColor: c.card,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: items.length,
+                    itemBuilder: (context, i) {
+                      final p = items[i];
+                      final status = '${p['status'] ?? ''}';
+                      final cleanTitle = faDigits(stripEmojis('${p['description'] ?? p['code'] ?? ''}')).trim();
+                      final method = _methodFa('${p['method'] ?? ''}');
+                      final dateStr = faDigits('${p['created_jalali'] ?? ''}');
+                      final codeStr = faDigits('${p['code'] ?? ''}');
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: KaraCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      cleanTitle.isEmpty ? codeStr : cleanTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  KaraChip(
+                                    label: _statusFa(status),
+                                    color: status == 'paid' ? c.success : (status == 'rejected' || status == 'cancelled' ? c.danger : c.warning),
+                                    filled: true,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '$codeStr • $method • $dateStr',
+                                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '${faFormatInt(num.tryParse('${p['amount'] ?? 0}') ?? 0)} تومان',
+                                style: TextStyle(color: c.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                              ),
+                              if (status == 'review') ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: KaraGhostButton(
+                                        label: 'تأیید',
+                                        icon: Icons.check_rounded,
+                                        color: c.success,
+                                        onPressed: () => _confirm(p, true),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: KaraGhostButton(
+                                        label: 'رد کردن',
+                                        icon: Icons.close_rounded,
+                                        color: c.danger,
+                                        onPressed: () => _confirm(p, false),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: KaraGhostButton(
-                            label: 'رد کردن',
-                            icon: Icons.close_rounded,
-                            color: c.danger,
-                            onPressed: () => _confirm(p, false),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -1875,6 +2468,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   final _events = <String, bool>{};
   bool _loading = true;
   bool _saving = false;
+  String? _activeSection;
 
   @override
   void initState() {
@@ -1882,49 +2476,97 @@ class _SettingsTabState extends State<_SettingsTab> {
     _load();
   }
 
-  /// The settings the panel exposes, with their Persian labels and the kind of
-  /// control they use. Keys are the shared settings keys, so the app and the
-  /// Telegram bot always stay in sync.
+  static const _sections = <({String id, String title, String subtitle, IconData icon, Color color})>[
+    (
+      id: 'auth',
+      title: 'احراز هویت و دسترسی',
+      subtitle: 'ورود پیامکی، گوگل، مدیران و نشست ادمین',
+      icon: Icons.verified_user_rounded,
+      color: Color(0xFF3B82F6),
+    ),
+    (
+      id: 'wallet',
+      title: 'کیف‌پول، درگاه‌ها و نرخ ارز',
+      subtitle: 'سقف شارژ، زرین‌پال، کوبی‌پی، کریپتو، کارت‌به‌کارت و دلار',
+      icon: Icons.account_balance_wallet_rounded,
+      color: Color(0xFF10B981),
+    ),
+    (
+      id: 'classifieds',
+      title: 'بخش آگهی‌ها (دیوار)',
+      subtitle: 'فعال‌سازی، هزینه ثبت آگهی و آگهی ویژه',
+      icon: Icons.storefront_rounded,
+      color: Color(0xFFF59E0B),
+    ),
+    (
+      id: 'stay',
+      title: 'بخش رزرو اقامتگاه',
+      subtitle: 'فعال‌سازی و درصد کارمزد اقامت',
+      icon: Icons.hotel_rounded,
+      color: Color(0xFFEC4899),
+    ),
+    (
+      id: 'ai',
+      title: 'دستیار هوشمند (AI)',
+      subtitle: 'مدل، آدرس سرویس و دستورالعمل هوشمند',
+      icon: Icons.auto_awesome_rounded,
+      color: Color(0xFF8B5CF6),
+    ),
+    (
+      id: 'general',
+      title: 'عمومی، برند و پیامک',
+      subtitle: 'اطلاعات تماس، پیامک، رویدادها، تعمیرات و نسخه اپ',
+      icon: Icons.tune_rounded,
+      color: Color(0xFF06B6D4),
+    ),
+  ];
+
+  /// The settings the panel exposes, grouped by section.
   static const _fields = <_Field>[
-    _Field('kara_brand', 'نام برند (انگلیسی)', _Kind.text),
-    _Field('kara_brand_fa', 'نام برند (فارسی)', _Kind.text),
-    _Field('kara_api_base', 'آدرس API', _Kind.text),
-    _Field('kara_support_phone', 'تلفن پشتیبانی', _Kind.text),
-    _Field('kara_support_email', 'ایمیل پشتیبانی', _Kind.text),
-    _Field('kara_telegram', 'کانال تلگرام', _Kind.text),
-    _Field('kara_instagram', 'اینستاگرام', _Kind.text),
-    _Field('kara_otp_enabled', 'ورود با کد یک‌بار مصرف', _Kind.bool),
-    _Field('kara_google_enabled', 'ورود با گوگل', _Kind.bool),
-    _Field('kara_admin_users', 'کاربران مدیر (جداشده با کاما)', _Kind.text),
-    _Field('kara_admin_session_hours', 'مدت نشست ادمین (ساعت)', _Kind.number),
-    _Field('kara_classifieds_enabled', 'آگهی‌ها فعال باشد', _Kind.bool),
-    _Field('kara_classified_fee', 'هزینه ثبت آگهی (تومان)', _Kind.number),
-    _Field('kara_classified_vip_fee', 'هزینه آگهی ویژه', _Kind.number),
-    _Field('kara_classified_min_photos', 'حداقل عکس آگهی', _Kind.number),
-    _Field('kara_stay_enabled', 'رزرو اقامت فعال باشد', _Kind.bool),
-    _Field('kara_stay_service_fee', 'درصد کارمزد اقامت', _Kind.number),
-    _Field('kara_sms_enabled', 'پیامک فعال باشد', _Kind.bool),
-    _Field('kara_sms_provider', 'سرویس پیامک', _Kind.text),
-    _Field('kara_sms_sender', 'شماره فرستنده', _Kind.text),
-    _Field('kara_push_enabled', 'اعلان درون‌برنامه‌ای', _Kind.bool),
-    _Field('kara_ai_chat_enabled', 'دستیار هوشمند فعال باشد', _Kind.bool),
-    _Field('kara_ai_system_prompt', 'دستورالعمل دستیار هوشمند', _Kind.text),
-    _Field('kara_wallet_min', 'حداقل شارژ', _Kind.number),
-    _Field('kara_wallet_max', 'حداکثر شارژ', _Kind.number),
-    _Field('kara_wallet_presets', 'مقادیر پیشنهادی شارژ', _Kind.list),
-    _Field('kara_maintenance', 'حالت تعمیرات', _Kind.bool),
-    _Field('kara_app_version', 'نسخه اپلیکیشن', _Kind.text),
-    _Field('kara_server_version', 'نسخه سرور', _Kind.text),
-    _Field('zarinpal_enabled', 'درگاه زرین‌پال', _Kind.bool),
-    _Field('zarinpal_sandbox', 'زرین‌پال آزمایشی', _Kind.bool),
-    _Field('cubepay_enabled', 'درگاه کوبی‌پی', _Kind.bool),
-    _Field('nowpayments_enabled', 'درگاه کریپتو', _Kind.bool),
-    _Field('nowpayments_currencies', 'ارزهای کریپتو', _Kind.list),
-    _Field('card_enabled', 'پرداخت کارت‌به‌کارت', _Kind.bool),
-    _Field('ai_enabled', 'هوش مصنوعی فعال باشد', _Kind.bool),
-    _Field('ai_model', 'مدل هوش مصنوعی', _Kind.text),
-    _Field('ai_base_url', 'آدرس سرویس هوش مصنوعی', _Kind.text),
-    _Field('usd_rate', 'نرخ دلار (تومان)', _Kind.number),
+    _Field('kara_otp_enabled', 'ورود با کد یک‌بار مصرف', _Kind.bool, 'auth'),
+    _Field('kara_google_enabled', 'ورود با گوگل', _Kind.bool, 'auth'),
+    _Field('kara_admin_users', 'کاربران مدیر (جداشده با کاما)', _Kind.text, 'auth'),
+    _Field('kara_admin_session_hours', 'مدت نشست ادمین (ساعت)', _Kind.number, 'auth'),
+
+    _Field('kara_wallet_min', 'حداقل شارژ (تومان)', _Kind.number, 'wallet'),
+    _Field('kara_wallet_max', 'حداکثر شارژ (تومان)', _Kind.number, 'wallet'),
+    _Field('kara_wallet_presets', 'مقادیر پیشنهادی شارژ (تومان)', _Kind.list, 'wallet'),
+    _Field('usd_rate', 'نرخ دلار (تومان)', _Kind.number, 'wallet'),
+    _Field('card_enabled', 'پرداخت کارت‌به‌کارت', _Kind.bool, 'wallet'),
+    _Field('zarinpal_enabled', 'درگاه زرین‌پال', _Kind.bool, 'wallet'),
+    _Field('zarinpal_sandbox', 'زرین‌پال آزمایشی', _Kind.bool, 'wallet'),
+    _Field('cubepay_enabled', 'درگاه کوبی‌پی', _Kind.bool, 'wallet'),
+    _Field('nowpayments_enabled', 'درگاه کریپتو', _Kind.bool, 'wallet'),
+    _Field('nowpayments_currencies', 'ارزهای کریپتو', _Kind.list, 'wallet'),
+
+    _Field('kara_classifieds_enabled', 'آگهی‌ها فعال باشد', _Kind.bool, 'classifieds'),
+    _Field('kara_classified_fee', 'هزینه ثبت آگهی (تومان)', _Kind.number, 'classifieds'),
+    _Field('kara_classified_vip_fee', 'هزینه آگهی ویژه (تومان)', _Kind.number, 'classifieds'),
+    _Field('kara_classified_min_photos', 'حداقل عکس آگهی', _Kind.number, 'classifieds'),
+
+    _Field('kara_stay_enabled', 'رزرو اقامت فعال باشد', _Kind.bool, 'stay'),
+    _Field('kara_stay_service_fee', 'درصد کارمزد اقامت', _Kind.number, 'stay'),
+
+    _Field('kara_ai_chat_enabled', 'دستیار هوشمند فعال باشد', _Kind.bool, 'ai'),
+    _Field('kara_ai_system_prompt', 'دستورالعمل دستیار هوشمند', _Kind.text, 'ai'),
+    _Field('ai_enabled', 'هوش مصنوعی فعال باشد', _Kind.bool, 'ai'),
+    _Field('ai_model', 'مدل هوش مصنوعی', _Kind.text, 'ai'),
+    _Field('ai_base_url', 'آدرس سرویس هوش مصنوعی', _Kind.text, 'ai'),
+
+    _Field('kara_brand', 'نام برند (انگلیسی)', _Kind.text, 'general'),
+    _Field('kara_brand_fa', 'نام برند (فارسی)', _Kind.text, 'general'),
+    _Field('kara_api_base', 'آدرس API', _Kind.text, 'general'),
+    _Field('kara_support_phone', 'تلفن پشتیبانی', _Kind.text, 'general'),
+    _Field('kara_support_email', 'ایمیل پشتیبانی', _Kind.text, 'general'),
+    _Field('kara_telegram', 'کانال تلگرام', _Kind.text, 'general'),
+    _Field('kara_instagram', 'اینستاگرام', _Kind.text, 'general'),
+    _Field('kara_sms_enabled', 'پیامک فعال باشد', _Kind.bool, 'general'),
+    _Field('kara_sms_provider', 'سرویس پیامک', _Kind.text, 'general'),
+    _Field('kara_sms_sender', 'شماره فرستنده', _Kind.text, 'general'),
+    _Field('kara_push_enabled', 'اعلان درون‌برنامه‌ای', _Kind.bool, 'general'),
+    _Field('kara_maintenance', 'حالت تعمیرات', _Kind.bool, 'general'),
+    _Field('kara_app_version', 'نسخه اپلیکیشن', _Kind.text, 'general'),
+    _Field('kara_server_version', 'نسخه سرور', _Kind.text, 'general'),
   ];
 
   /// The SMS events are a map on the server, so they get their own switches
@@ -1971,12 +2613,39 @@ class _SettingsTabState extends State<_SettingsTab> {
     }
   }
 
-  /// Renders a server value for editing: scalars as text, lists as a
-  /// comma-separated list.
+  static String _asciiDigits(String s) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final buf = StringBuffer();
+    for (final r in s.runes) {
+      final ch = String.fromCharCode(r);
+      final iFa = fa.indexOf(ch);
+      final iAr = ar.indexOf(ch);
+      if (iFa >= 0) {
+        buf.write(iFa);
+      } else if (iAr >= 0) {
+        buf.write(iAr);
+      } else {
+        buf.write(ch);
+      }
+    }
+    return buf.toString();
+  }
+
+  /// Renders a server value for editing: numbers formatted with Persian digits + commas.
   static String _display(_Kind kind, Object? value) {
     if (value == null) return '';
+    if (kind == _Kind.number) {
+      final n = num.tryParse('$value');
+      return n == null ? '$value' : faFormatInt(n);
+    }
     if (kind == _Kind.list) {
-      if (value is List) return value.map((e) => '$e').join('، ');
+      if (value is List) {
+        return value.map((e) {
+          final n = num.tryParse('$e');
+          return n != null ? faFormatInt(n) : '$e';
+        }).join('، ');
+      }
       return '$value';
     }
     return '$value';
@@ -1993,13 +2662,18 @@ class _SettingsTabState extends State<_SettingsTab> {
           payload[f.key] = ctrl.text.trim().toLowerCase() == 'true' || ctrl.text.trim() == '1';
           break;
         case _Kind.number:
-          payload[f.key] = int.tryParse(ctrl.text.trim()) ?? 0;
+          final clean = _asciiDigits(ctrl.text).replaceAll(RegExp(r'[^0-9\-]'), '');
+          payload[f.key] = int.tryParse(clean) ?? 0;
           break;
         case _Kind.list:
           payload[f.key] = ctrl.text
               .split(RegExp(r'[،,]'))
               .map((e) => e.trim())
               .where((e) => e.isNotEmpty)
+              .map((e) {
+                final clean = _asciiDigits(e).replaceAll(RegExp(r'[^0-9]'), '');
+                return clean.isNotEmpty && RegExp(r'^[0-9]+$').hasMatch(clean) ? int.parse(clean) : e;
+              })
               .toList();
           break;
         case _Kind.text:
@@ -2023,6 +2697,57 @@ class _SettingsTabState extends State<_SettingsTab> {
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     if (_loading) return Center(child: CircularProgressIndicator(color: c.primary));
+
+    if (_activeSection == null) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        children: [
+          const KaraSectionTitle(
+            title: 'مدیریت تنظیمات اپلیکیشن',
+            subtitle: 'برای ویرایش، بخش مورد نظر را انتخاب کنید',
+            icon: Icons.tune_rounded,
+          ),
+          ..._sections.map((sec) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => setState(() => _activeSection = sec.id),
+                  child: KaraCard(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: sec.color.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Icon(sec.icon, color: sec.color, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(sec.title, style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                              const SizedBox(height: 2),
+                              Text(sec.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Estedad', fontSize: 11, color: c.textSecondary)),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_left_rounded, color: c.textSecondary),
+                      ],
+                    ),
+                  ),
+                ),
+              )),
+        ],
+      );
+    }
+
+    final sec = _sections.firstWhere((s) => s.id == _activeSection);
+    final sectionFields = _fields.where((f) => f.section == _activeSection).toList();
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
@@ -2035,14 +2760,24 @@ class _SettingsTabState extends State<_SettingsTab> {
         label: const Text('ذخیره تنظیمات', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
         children: [
-          const KaraSectionTitle(
-            title: 'تنظیمات کامل',
-            subtitle: 'این مقادیر بین اپلیکیشن، وب‌سایت و ربات مشترک هستند',
-            icon: Icons.tune_rounded,
+          Row(
+            children: [
+              TextButton.icon(
+                onPressed: () => setState(() => _activeSection = null),
+                icon: Icon(Icons.arrow_forward_rounded, size: 18, color: c.primary),
+                label: Text('بازگشت به بخش‌ها', style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, fontWeight: FontWeight.w700, color: c.primary)),
+              ),
+            ],
           ),
-          ..._fields.map((f) {
+          const SizedBox(height: 4),
+          KaraSectionTitle(
+            title: sec.title,
+            subtitle: sec.subtitle,
+            icon: sec.icon,
+          ),
+          ...sectionFields.map((f) {
             final ctrl = _values[f.key];
             if (ctrl == null) return const SizedBox.shrink();
             final isBool = f.kind == _Kind.bool;
@@ -2077,6 +2812,7 @@ class _SettingsTabState extends State<_SettingsTab> {
                           TextField(
                             controller: ctrl,
                             keyboardType: f.kind == _Kind.number ? TextInputType.number : TextInputType.text,
+                            inputFormatters: f.kind == _Kind.number ? [_PersianCommaFormatter()] : null,
                             style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Estedad'),
                             decoration: InputDecoration(
                               isDense: true,
@@ -2089,39 +2825,56 @@ class _SettingsTabState extends State<_SettingsTab> {
               ),
             );
           }),
-          const SizedBox(height: 8),
-          const KaraSectionTitle(
-            title: 'رویدادهای پیامک',
-            subtitle: 'تعیین کنید کدام رویدادها برای کاربر پیامک بفرستند',
-            icon: Icons.sms_outlined,
-          ),
-          KaraCard(
-            child: Column(
-              children: _smsEvents.entries.map((e) {
-                final on = _events[e.key] ?? false;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          e.value,
-                          style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Estedad'),
-                        ),
-                      ),
-                      Switch(
-                        value: on,
-                        onChanged: (v) => setState(() => _events[e.key] = v),
-                        activeColor: c.primary,
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+          if (_activeSection == 'general') ...[
+            const SizedBox(height: 8),
+            const KaraSectionTitle(
+              title: 'رویدادهای پیامک',
+              subtitle: 'تعیین کنید کدام رویدادها برای کاربر پیامک بفرستند',
+              icon: Icons.sms_outlined,
             ),
-          ),
+            KaraCard(
+              child: Column(
+                children: _smsEvents.entries.map((e) {
+                  final on = _events[e.key] ?? false;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            e.value,
+                            style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Estedad'),
+                          ),
+                        ),
+                        Switch(
+                          value: on,
+                          onChanged: (v) => setState(() => _events[e.key] = v),
+                          activeColor: c.primary,
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _PersianCommaFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final ascii = _SettingsTabState._asciiDigits(newValue.text).replaceAll(RegExp(r'[^0-9]'), '');
+    if (ascii.isEmpty) {
+      return const TextEditingValue(text: '', selection: TextSelection.collapsed(offset: 0));
+    }
+    final formatted = faFormatInt(int.parse(ascii));
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }
@@ -2132,7 +2885,8 @@ class _Field {
   final String key;
   final String label;
   final _Kind kind;
-  const _Field(this.key, this.label, this.kind);
+  final String section;
+  const _Field(this.key, this.label, this.kind, this.section);
 }
 
 // =====================================================================================

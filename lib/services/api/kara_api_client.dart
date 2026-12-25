@@ -420,8 +420,15 @@ class KaraApiClient {
 
   Future<Map<String, dynamic>> adminStats() async => _get('/api/admin/stats');
 
-  Future<Map<String, dynamic>> adminUsers({int page = 1, String? query}) async =>
-      _get('/api/admin/users', {'page': '$page', if (query != null && query.isNotEmpty) 'q': query});
+  Future<Map<String, dynamic>> adminUsers({int page = 1, String? query, String? source}) async =>
+      _get('/api/admin/users', {
+        'page': '$page',
+        if (query != null && query.isNotEmpty) 'q': query,
+        if (source != null && source.isNotEmpty && source != 'all') 'source': source,
+      });
+
+  Future<Map<String, dynamic>> adminUserDetail(int id) async =>
+      _get('/api/admin/users/$id');
 
   Future<Map<String, dynamic>> adminSetUserStatus(int id, bool active) async =>
       _post('/api/admin/users/$id/status', {'active': active});
