@@ -68,10 +68,6 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
 
   Future<void> _loadData({bool silent = false}) async {
     final app = context.read<AppProvider>();
-    if (!app.isLoggedIn) {
-      setState(() { _loading = false; _plans = _demoPlans(); _subscription = _demoSubscription(); });
-      return;
-    }
     try {
       final data = await app.api.getVpnPlans();
       if (mounted) {
@@ -82,7 +78,13 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
         });
       }
     } catch (_) {
-      if (mounted && !silent) setState(() { _plans = _demoPlans(); _subscription = _demoSubscription(); _loading = false; });
+      if (mounted && !silent) {
+        setState(() {
+          _plans = [];
+          _subscription = null;
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -188,7 +190,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       appBar: AppBar(
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
-        title: Text('VPN', style: TextStyle(color: c.textPrimary, fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+        title: Text('قندشکن', style: TextStyle(color: c.textPrimary, fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
         centerTitle: true,
         actions: [
           if (_subscription != null)
@@ -211,16 +213,6 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  _ConnectCard(
-                    c: c,
-                    connected: _connected,
-                    connecting: _connecting,
-                    protocol: _selectedProtocol,
-                    subscription: _subscription,
-                    pulseCtrl: _pulseCtrl,
-                    onToggle: _toggleConnect,
-                  ),
-                  const SizedBox(height: 16),
                   if (_subscription != null) ...[
                     _SubscriptionCard(
                       c: c,
@@ -236,17 +228,38 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('پلن‌های VPN', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                      Text('پلن‌های قندشکن', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
                       Text('انتخاب پلن مناسب', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  ..._plans.asMap().entries.map((e) => _PlanCard(
-                    c: c,
-                    plan: e.value,
-                    index: e.key,
-                    onBuy: () => _showPlanPurchase(e.value),
-                  ).animate().fadeIn(delay: (e.key * 100).ms).slideY(begin: 0.1, end: 0)),
+                  if (_plans.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(Icons.shield_outlined, size: 42, color: c.textSecondary),
+                          const SizedBox(height: 10),
+                          Text(
+                            'در حال حاضر پلنی روی ربات ثبت نشده است.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: c.textSecondary, fontFamily: 'Estedad', fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ..._plans.asMap().entries.map((e) => _PlanCard(
+                      c: c,
+                      plan: e.value,
+                      index: e.key,
+                      onBuy: () => _showPlanPurchase(e.value),
+                    ).animate().fadeIn(delay: (e.key * 60).ms).slideY(begin: 0.08, end: 0)),
                 ],
               ),
             ),

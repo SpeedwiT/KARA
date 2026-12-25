@@ -29,18 +29,21 @@ class ProfileScreen extends StatelessWidget {
               value: app.isDark,
               onChanged: (_) => app.toggleTheme(),
             ),
-            _Divider(c: c),
-            _ActionTile(
-              c: c,
-              icon: Icons.dns_rounded,
-              label: 'آدرس سرور API',
-              trailing: Text(
-                app.baseUrl.isEmpty ? 'تنظیم نشده' : app.baseUrl,
-                style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+            if (app.isAdmin) ...[
+              _Divider(c: c),
+              _ActionTile(
+                c: c,
+                icon: Icons.dns_rounded,
+                label: 'آدرس سرور API',
+                trailing: Text(
+                  app.baseUrl.isEmpty ? 'تنظیم نشده' : app.baseUrl,
+                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ServerSetupScreen(isEditing: true)),
+                ),
               ),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ServerSetupScreen(isEditing: true)),
-              ),            ),
+            ],
           ]),
           const SizedBox(height: 16),
           _Section(c: c, title: 'فروشگاه من', children: [
@@ -58,22 +61,26 @@ class ProfileScreen extends StatelessWidget {
               label: 'فروشگاه کارا',
               onTap: () => Navigator.of(context).pushNamed('/shop'),
             ),
-            _Divider(c: c),
-            _ActionTile(
-              c: c,
-              icon: Icons.vpn_key_rounded,
-              label: 'لایسنس ربات',
-              subtitle: 'وضعیت، تمدید و فعال‌سازی',
-              onTap: () => Navigator.of(context).pushNamed('/license'),
-            ),
+            if (app.isAdmin) ...[
+              _Divider(c: c),
+              _ActionTile(
+                c: c,
+                icon: Icons.vpn_key_rounded,
+                label: 'لایسنس ربات',
+                subtitle: 'وضعیت، تمدید و فعال‌سازی',
+                onTap: () => Navigator.of(context).pushNamed('/license'),
+              ),
+            ],
           ]),
           const SizedBox(height: 16),
           _Section(c: c, title: 'حساب کاربری', children: [
             _ActionTile(c: c, icon: Icons.notifications_active_rounded, label: 'اعلان‌ها', onTap: () => Navigator.of(context).pushNamed('/notifications')),
             _Divider(c: c),
             _ActionTile(c: c, icon: Icons.confirmation_number_rounded, label: 'تیکت‌های پشتیبانی', onTap: () => Navigator.of(context).pushNamed('/tickets')),
-            _Divider(c: c),
-            _ActionTile(c: c, icon: Icons.admin_panel_settings_rounded, label: 'پنل مدیریت', onTap: () => Navigator.of(context).pushNamed('/admin')),
+            if (app.isAdmin) ...[
+              _Divider(c: c),
+              _ActionTile(c: c, icon: Icons.admin_panel_settings_rounded, label: 'پنل مدیریت', onTap: () => Navigator.of(context).pushNamed('/admin')),
+            ],
           ]),
           const SizedBox(height: 16),
           if (app.isLoggedIn)
@@ -102,7 +109,14 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 24),
-          Text('نسخه ۲.۰.۰', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onLongPress: () => Navigator.of(context).pushNamed('/admin'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('نسخه ۲.۱.۰', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+            ),
+          ),
         ],
       ),
     );

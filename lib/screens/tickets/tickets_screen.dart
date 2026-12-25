@@ -70,8 +70,8 @@ class _TicketsScreenState extends State<TicketsScreen> with WidgetsBindingObserv
 
   Future<void> _load({bool silent = false}) async {
     final app = context.read<AppProvider>();
-    if (!app.isLoggedIn) {
-      if (mounted) setState(() { _loading = false; _error = 'برای دیدن تیکت‌ها ابتدا وارد حساب خود شوید.'; });
+    if (!app.isLoggedIn || app.isGuest) {
+      if (mounted) setState(() { _loading = false; _error = 'برای دیدن و ثبت تیکت‌ها ابتدا وارد حساب خود شوید.'; });
       return;
     }
     try {

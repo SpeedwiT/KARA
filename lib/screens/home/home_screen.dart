@@ -30,7 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const _banners = [
     _PromoBanner(
-      title: 'اشتراک ویژه VPN پرسرعت',
+      title: 'اشتراک ویژه قندشکن پرسرعت',
       subtitle: 'اتصال پایدار و بدون قطعی در تمام اپراتورها',
       cta: 'مشاهده پلن‌ها',
       colors: [Color(0xFF4C1D95), Color(0xFF7C3AED)],
@@ -207,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: () => _openRoute('/shop'),
       ),
       _ServiceTileData(
-        label: 'سرویس‌های VPN',
+        label: 'سرویس‌های قندشکن',
         icon: Icons.shield_rounded,
         color: const Color(0xFF6366F1),
         onTap: () => _goTab(1),
@@ -311,7 +311,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _QuickPill(
-                          label: 'VPN سریع',
+                          label: 'قندشکن',
                           icon: Icons.shield_rounded,
                           iconColor: const Color(0xFF3B82F6),
                           bg: tileBg,
@@ -446,7 +446,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         _DockAction(
                           icon: Icons.wifi_tethering_rounded,
-                          label: 'اتصال VPN',
+                          label: 'قندشکن',
                           color: const Color(0xFF3B82F6),
                           textColor: c.textPrimary,
                           onTap: () => _goTab(1),

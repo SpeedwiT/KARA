@@ -92,11 +92,11 @@ class KaraRootShell extends StatefulWidget {
 
 class _KaraRootShellState extends State<KaraRootShell> {
   static const _tabs = [
-    _Tab(icon: Icons.home_rounded, label: 'خانه'),
-    _Tab(icon: Icons.shield_rounded, label: 'VPN'),
-    _Tab(icon: Icons.account_balance_wallet_rounded, label: 'کیف‌پول'),
-    _Tab(icon: Icons.storefront_rounded, label: 'آگهی‌ها'),
-    _Tab(icon: Icons.person_rounded, label: 'پروفایل'),
+    _Tab(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'خانه'),
+    _Tab(icon: Icons.shield_outlined, activeIcon: Icons.shield_rounded, label: 'قندشکن'),
+    _Tab(icon: Icons.account_balance_wallet_outlined, activeIcon: Icons.account_balance_wallet_rounded, label: 'کیف‌پول'),
+    _Tab(icon: Icons.storefront_outlined, activeIcon: Icons.storefront_rounded, label: 'آگهی‌ها'),
+    _Tab(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'پروفایل'),
   ];
 
   final _screens = const [
@@ -109,7 +109,7 @@ class _KaraRootShellState extends State<KaraRootShell> {
 
   /// The tabs that a guest can open. The rest need an account, so they send the
   /// visitor to the sign-in screen when they are tapped.
-  static const _guestTabs = {0, 3};
+  static const _guestTabs = {0, 1, 3};
 
   @override
   Widget build(BuildContext context) {
@@ -124,9 +124,21 @@ class _KaraRootShellState extends State<KaraRootShell> {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: c.cardBorder)),
+          color: c.isDark ? const Color(0xFF14171D) : Colors.white,
+          border: Border(top: BorderSide(color: c.cardBorder.withValues(alpha: 0.7))),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: c.isDark ? 0.35 : 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
         ),
         child: NavigationBar(
+          height: 68,
+          elevation: 0,
+          backgroundColor: Colors.transparent,
+          indicatorColor: const Color(0xFFFF6B00).withValues(alpha: 0.14),
           selectedIndex: index,
           onDestinationSelected: (i) {
             if (isGuest && !_guestTabs.contains(i)) {
@@ -137,8 +149,8 @@ class _KaraRootShellState extends State<KaraRootShell> {
           },
           destinations: _tabs
               .map((t) => NavigationDestination(
-                    icon: Icon(t.icon),
-                    selectedIcon: Icon(t.icon, color: c.primary),
+                    icon: Icon(t.icon, size: 23, color: c.textSecondary),
+                    selectedIcon: Icon(t.activeIcon, size: 24, color: const Color(0xFFFF6B00)),
                     label: t.label,
                   ))
               .toList(),
@@ -161,6 +173,7 @@ class _KaraRootShellState extends State<KaraRootShell> {
 
 class _Tab {
   final IconData icon;
+  final IconData activeIcon;
   final String label;
-  const _Tab({required this.icon, required this.label});
+  const _Tab({required this.icon, required this.activeIcon, required this.label});
 }
