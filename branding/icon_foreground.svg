@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bolt" x1="360" y1="150" x2="680" y2="880" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c6c6cf"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(512,512) scale(0.66) translate(-512,-512)">
+    <g stroke="#ffffff" stroke-opacity="0.18" stroke-linecap="round" fill="none">
+      <path d="M150 470 H360" stroke-width="28"/>
+      <path d="M150 560 H300" stroke-width="28"/>
+      <path d="M150 650 H360" stroke-width="28"/>
+    </g>
+    <path d="M612 150 L372 548 H506 L452 874 L724 452 H566 Z" fill="url(#bolt)"/>
+  </g>
+</svg>
