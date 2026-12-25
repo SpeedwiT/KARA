@@ -910,7 +910,13 @@ class _KaraDrawer extends StatelessWidget {
                     icon: Icons.receipt_long_rounded,
                     label: 'فهرست تراکنش‌ها',
                     textColor: c.textPrimary,
-                    onTap: () => onGoTab(2),
+                    onTap: () {
+                      if (!app.isLoggedIn || app.isGuest) {
+                        onOpenRoute('/login');
+                      } else {
+                        onGoTab(2);
+                      }
+                    },
                   ),
                   _DrawerTile(
                     icon: Icons.notifications_none_rounded,

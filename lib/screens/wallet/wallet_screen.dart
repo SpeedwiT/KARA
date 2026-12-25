@@ -26,8 +26,8 @@ String _fa(String input) {
   return input.replaceAllMapped(RegExp(r'[0-9]'), (m) => _faDigits[int.parse(m.group(0)!)]);
 }
 
-/// Formats a Toman amount with thousands separators.
-String _toman(num value) => _nf.format(value.round());
+/// Formats a Toman amount with thousands separators and Persian digits.
+String _toman(num value) => _fa(_nf.format(value.round()));
 
 /// Parses a user typed amount (may contain Persian/Arabic digits or commas).
 int? _parseAmount(String raw) {
@@ -197,6 +197,8 @@ class WalletScreen extends StatefulWidget {
 class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver {
   int _balance = 0;
   List<Map<String, dynamic>> _transactions = [];
+  List<Map<String, dynamic>> _serverCards = [];
+  List<_Gateway> _activeGateways = [];
   bool _loading = true;
   String _filter = 'all';
 
@@ -240,11 +242,11 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
 
   Future<void> _loadWallet({bool silent = false}) async {
     final app = context.read<AppProvider>();
-    if (!app.isLoggedIn) {
+    if (!app.isLoggedIn || app.isGuest) {
       if (!mounted) return;
       setState(() {
-        _transactions = _demoTransactions();
-        _balance = 1250000;
+        _transactions = [];
+        _balance = 0;
         _loading = false;
       });
       return;
@@ -260,26 +262,118 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       }
       if (!mounted) return;
       final balance = (data['balance'] as num?)?.round() ?? 0;
+      final cards = List<Map<String, dynamic>>.from(
+        (data['cards'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+      );
+      final coins = List<Map<String, dynamic>>.from(
+        (data['coins'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+      );
+      final rawMethods = (data['methods'] as List? ?? const []);
+      final synced = _buildSyncedGateways(rawMethods, cards, coins);
       setState(() {
         // A silent poll must not wipe the screen while the user is reading it.
         if (silent) {
           _balance = balance;
           if (txs.isNotEmpty) _transactions = txs;
+          _serverCards = cards;
+          _activeGateways = synced;
           return;
         }
         _balance = balance;
         _transactions = txs;
+        _serverCards = cards;
+        _activeGateways = synced;
         _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
       if (silent) return;
       setState(() {
-        _balance = 1250000;
-        _transactions = _demoTransactions();
+        _balance = 0;
+        _transactions = [];
+        _activeGateways = [];
         _loading = false;
       });
     }
+  }
+
+  List<_Gateway> _buildSyncedGateways(
+    List<dynamic> rawMethods,
+    List<Map<String, dynamic>> cards,
+    List<Map<String, dynamic>> coins,
+  ) {
+    final result = <_Gateway>[];
+    final seen = <String>{};
+
+    void addById(String id, {String? name, String? caption}) {
+      final key = id.toLowerCase().trim();
+      if (key.isEmpty || seen.contains(key)) return;
+      seen.add(key);
+      if (key == 'card' || key == 'card_to_card' || key == 'c2c') {
+        final bank = cards.isNotEmpty ? (cards.first['bank_name']?.toString() ?? '') : '';
+        result.add(_Gateway(
+          id: 'card',
+          name: name?.isNotEmpty == true ? name! : 'کارت به کارت',
+          caption: caption?.isNotEmpty == true
+              ? caption!
+              : (bank.isNotEmpty ? bank : 'واریز و ارسال رسید'),
+          color: const Color(0xFF10B981),
+          icon: Icons.payments_rounded,
+        ));
+      } else if (key == 'zarinpal') {
+        result.add(_Gateway(
+          id: 'zarinpal',
+          name: name?.isNotEmpty == true ? name! : 'زرین‌پال',
+          caption: caption?.isNotEmpty == true ? caption! : 'پرداخت آنلاین و امن',
+          color: const Color(0xFFDDAA33),
+          icon: Icons.account_balance_wallet_rounded,
+        ));
+      } else if (key == 'cubipal' || key == 'aqayepardakht' || key == 'zibal') {
+        result.add(_Gateway(
+          id: key,
+          name: name?.isNotEmpty == true ? name! : (key == 'cubipal' ? 'کیوبی‌پال' : key),
+          caption: caption?.isNotEmpty == true ? caption! : 'کارت‌های عضو شتاب',
+          color: const Color(0xFF06B6D4),
+          icon: Icons.credit_card_rounded,
+        ));
+      } else if (key == 'crypto' || key == 'nowpayments' || key == 'oxapay' || key == 'usdt') {
+        result.add(_Gateway(
+          id: 'crypto',
+          name: name?.isNotEmpty == true ? name! : 'ارز دیجیتال',
+          caption: caption?.isNotEmpty == true ? caption! : 'پرداخت رمزارزی',
+          color: const Color(0xFFF59E0B),
+          icon: Icons.currency_bitcoin_rounded,
+        ));
+      } else {
+        result.add(_Gateway(
+          id: key,
+          name: name?.isNotEmpty == true ? name! : key,
+          caption: caption?.isNotEmpty == true ? caption! : 'درگاه پرداخت',
+          color: const Color(0xFF6366F1),
+          icon: Icons.account_balance_rounded,
+        ));
+      }
+    }
+
+    for (final m in rawMethods) {
+      if (m is Map) {
+        final id = (m['id'] ?? m['key'] ?? m['method'] ?? m['code'] ?? '').toString();
+        final name = (m['title'] ?? m['name'] ?? '').toString();
+        final caption = (m['caption'] ?? m['subtitle'] ?? m['description'] ?? '').toString();
+        addById(id, name: name, caption: caption);
+      } else if (m is String) {
+        addById(m);
+      }
+    }
+
+    if (cards.isNotEmpty) {
+      addById('card');
+    }
+    if (coins.isNotEmpty) {
+      addById('crypto');
+    }
+
+    return result;
   }
 
   List<Map<String, dynamic>> _demoTransactions() {
@@ -331,13 +425,25 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
     return '—';
   }
 
-  void _openDeposit({String method = 'zarinpal'}) {
+  void _openDeposit({String? method}) {
+    final available = _activeGateways.isNotEmpty ? _activeGateways : _gateways;
+    final initial = method ?? available.first.id;
+    final card = _serverCards.isNotEmpty ? _serverCards.first : null;
+    final cardNumber = card != null ? (card['card_number']?.toString() ?? '') : '';
+    final bankName = card != null ? (card['bank_name']?.toString() ?? '') : '';
+    final holderName = card != null ? (card['holder_name']?.toString() ?? '') : '';
+    final bankLabel = [bankName, holderName].where((s) => s.isNotEmpty).join(' — ');
     showModalBottomSheet(
       context: context,
       backgroundColor: KaraColors.of(context).card,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => _DepositSheet(initialMethod: method),
+      builder: (ctx) => _DepositSheet(
+        initialMethod: initial,
+        gateways: available,
+        cardNumber: cardNumber.isNotEmpty ? cardNumber : _destinationCard,
+        bankLabel: bankLabel.isNotEmpty ? bankLabel : _destinationBank,
+      ),
     ).then((_) {
       if (mounted) _loadWallet();
     });
@@ -397,7 +503,61 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
         title: Text('کیف‌پول', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
         centerTitle: true,
       ),
-      body: _loading
+      body: (!context.watch<AppProvider>().isLoggedIn || context.watch<AppProvider>().isGuest)
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: c.cardBorder),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF6B00).withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.lock_outline_rounded, size: 32, color: Color(0xFFFF6B00)),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'ورود به کیف پول',
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 17, fontWeight: FontWeight.w800, color: c.textPrimary),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'برای مشاهده موجودی، تراکنش‌ها و استفاده از درگاه‌های پرداخت ابتدا وارد حساب کاربری خود شوید یا ثبت‌نام کنید.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, height: 1.7, color: c.textSecondary),
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFF6B00),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          onPressed: () => Navigator.of(context).pushNamed('/login'),
+                          icon: const Icon(Icons.login_rounded),
+                          label: const Text('ورود / ثبت‌نام', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          : _loading
           ? Center(child: CircularProgressIndicator(color: c.primary))
           : RefreshIndicator(
               onRefresh: _loadWallet,
@@ -427,25 +587,40 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('درگاه‌های پرداخت', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
-                      Text('۴ روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+                      Text('${_fa(_activeGateways.length.toString())} روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    childAspectRatio: 1.4,
-                    children: _gateways.asMap().entries.map((e) {
-                      return _GatewayTile(
-                        c: c,
-                        gateway: e.value,
-                        onTap: () => _openDeposit(method: e.value.id),
-                      ).animate().fadeIn(delay: (200 + e.key * 80).ms).scale(begin: const Offset(0.94, 0.94));
-                    }).toList(),
-                  ),
+                  if (_activeGateways.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Text(
+                        'در حال حاضر درگاه فعالی روی ربات ثبت نشده است.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Estedad'),
+                      ),
+                    )
+                  else
+                    GridView.count(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      childAspectRatio: 1.4,
+                      children: _activeGateways.asMap().entries.map((e) {
+                        return _GatewayTile(
+                          c: c,
+                          gateway: e.value,
+                          onTap: () => _openDeposit(method: e.value.id),
+                        ).animate().fadeIn(delay: (200 + e.key * 80).ms).scale(begin: const Offset(0.94, 0.94));
+                      }).toList(),
+                    ),
                   const SizedBox(height: 24),
                   KeyedSubtree(
                     key: _historyKey,
@@ -916,32 +1091,28 @@ class _GatewayTile extends StatelessWidget {
           boxShadow: [BoxShadow(color: gateway.color.withValues(alpha: 0.12), blurRadius: 14, offset: const Offset(0, 4))],
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: gateway.color.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(gateway.icon, size: 20, color: gateway.color),
-                ),
-                Icon(Icons.arrow_back_rounded, size: 16, color: gateway.color.withValues(alpha: 0.7)),
-              ],
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: gateway.color.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(gateway.icon, size: 22, color: gateway.color),
             ),
             const SizedBox(height: 10),
             Text(
               gateway.name,
+              textAlign: TextAlign.center,
               style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
             ),
             const SizedBox(height: 2),
             Text(
               gateway.caption,
+              textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Estedad'),
@@ -1113,8 +1284,16 @@ class _TxRow extends StatelessWidget {
 
 class _DepositSheet extends StatefulWidget {
   final String initialMethod;
+  final List<_Gateway> gateways;
+  final String cardNumber;
+  final String bankLabel;
 
-  const _DepositSheet({required this.initialMethod});
+  const _DepositSheet({
+    required this.initialMethod,
+    required this.gateways,
+    required this.cardNumber,
+    required this.bankLabel,
+  });
 
   @override
   State<_DepositSheet> createState() => _DepositSheetState();
@@ -1499,7 +1678,7 @@ class _DepositSheetState extends State<_DepositSheet> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: _gateways.map((g) {
+                children: widget.gateways.map((g) {
                   final active = _method == g.id;
                   return GestureDetector(
                     onTap: () => _selectMethod(g.id),
@@ -1686,12 +1865,12 @@ class _DepositSheetState extends State<_DepositSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      _fa(_destinationCard),
+                      _fa(widget.cardNumber),
                       style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
                     ),
                   ),
                   GestureDetector(
-                    onTap: () => _copy(_destinationCard, 'شماره کارت'),
+                    onTap: () => _copy(widget.cardNumber, 'شماره کارت'),
                     child: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
@@ -1705,7 +1884,7 @@ class _DepositSheetState extends State<_DepositSheet> {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(_destinationBank, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad')),
+              Text(widget.bankLabel, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad')),
               const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
