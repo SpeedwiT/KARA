@@ -199,12 +199,13 @@ class _KaraFormsAdminPanelState extends State<KaraFormsAdminPanel> {
       children: [
         DropdownButtonFormField<String>(
           value: _scope,
+          isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'انتخاب بخش فرم',
             border: OutlineInputBorder(),
           ),
           items: _scopes
-              .map((s) => DropdownMenuItem(value: s['id'], child: Text(s['label']!)))
+              .map((s) => DropdownMenuItem(value: s['id'], child: Text(s['label']!, overflow: TextOverflow.ellipsis)))
               .toList(),
           onChanged: (v) {
             if (v == null) return;
@@ -216,18 +217,31 @@ class _KaraFormsAdminPanelState extends State<KaraFormsAdminPanel> {
         Row(
           children: [
             Expanded(
+              flex: 3,
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6B00), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF6B00),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
                 onPressed: () => _editField(),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('افزودن فیلد', style: TextStyle(fontFamily: 'Estedad')),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('افزودن فیلد', style: TextStyle(fontFamily: 'Estedad', fontSize: 13)),
               ),
             ),
             const SizedBox(width: 10),
-            ElevatedButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.save_rounded),
-              label: const Text('ذخیره', style: TextStyle(fontFamily: 'Estedad')),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+                onPressed: _saving ? null : _save,
+                icon: const Icon(Icons.save_rounded, size: 18),
+                label: const Text('ذخیره', style: TextStyle(fontFamily: 'Estedad', fontSize: 13)),
+              ),
             ),
           ],
         ),

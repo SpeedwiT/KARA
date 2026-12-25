@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 
 /// The customer's own shop: the products they registered themselves (a VPN config, a subscription…)
 /// and the orders waiting for delivery.
-///
-/// This path works without a bot license: the products live in the shared database, so the app
-/// alone is enough to sell and deliver them.
 class MyShopScreen extends StatefulWidget {
-  const MyShopScreen({super.key});
+  final bool embedded;
+  const MyShopScreen({super.key, this.embedded = false});
 
   @override
   State<MyShopScreen> createState() => _MyShopScreenState();
@@ -23,6 +23,8 @@ class _MyShopScreenState extends State<MyShopScreen> {
   Map<String, dynamic>? _orders;
   bool _loading = true;
   String? _error;
+  String _orderFilter = 'all';
+  String _selectedCat = 'همه';
 
   @override
   void initState() {
@@ -68,11 +70,173 @@ class _MyShopScreenState extends State<MyShopScreen> {
     return const [];
   }
 
+  String _catOf(Map<String, dynamic> p) {
+    final c = stripEmojis('${p['category_name'] ?? p['category'] ?? ''}').trim();
+    if (c.isNotEmpty) return c;
+    final kind = '${p['kind'] ?? ''}'.toLowerCase();
+    if (kind == 'vpn') return 'قندشکن';
+    if (kind == 'virtual') return 'محصولات مجازی';
+    return 'سایر محصولات';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     final products = _list(_products?['products'] ?? _products);
     final orders = _list(_orders);
+
+    final catNames = <String>{'همه', ...products.map(_catOf)}.toList();
+    if (!catNames.contains(_selectedCat)) _selectedCat = 'همه';
+    final filteredProducts = _selectedCat == 'همه'
+        ? products
+        : products.where((p) => _catOf(p) == _selectedCat).toList();
+
+    final groupedProducts = <String, List<Map<String, dynamic>>>{};
+    for (final p in filteredProducts) {
+      groupedProducts.putIfAbsent(_catOf(p), () => []).add(p);
+    }
+
+    final filteredOrders = _orderFilter == 'all'
+        ? orders
+        : orders.where((o) => '${o['status'] ?? ''}' == _orderFilter).toList();
+
+    final body = _loading
+        ? Center(child: CircularProgressIndicator(color: c.primary))
+        : (_error != null)
+            ? Padding(
+                padding: const EdgeInsets.all(16),
+                child: KaraErrorBanner(message: _error!, onRetry: _load),
+              )
+            : RefreshIndicator(
+                color: c.primary,
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  children: [
+                    KaraSectionTitle(
+                      title: 'محصولات من (${faFormatInt(products.length)})',
+                      subtitle: 'دسته‌بندی‌شده و آماده فروش در اپلیکیشن و ربات',
+                      icon: Icons.inventory_2_rounded,
+                      trailing: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: c.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: () => _openProductEditor(context),
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('افزودن', style: TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                    if (catNames.length > 2) ...[
+                      SizedBox(
+                        height: 36,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: catNames.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          itemBuilder: (_, i) {
+                            final name = catNames[i];
+                            final selected = _selectedCat == name;
+                            return ChoiceChip(
+                              label: Text(
+                                name,
+                                style: TextStyle(
+                                  fontFamily: 'Estedad',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: selected ? Colors.white : c.textSecondary,
+                                ),
+                              ),
+                              selected: selected,
+                              selectedColor: c.primary,
+                              backgroundColor: c.card,
+                              side: BorderSide(color: selected ? c.primary : c.cardBorder),
+                              onSelected: (_) => setState(() => _selectedCat = name),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (filteredProducts.isEmpty)
+                      const KaraEmpty(
+                        icon: Icons.add_shopping_cart_rounded,
+                        title: 'هنوز محصولی ثبت نکرده‌اید',
+                        message: 'با دکمهٔ افزودن یک محصول بسازید و در فروشگاه کارا بفروشید.',
+                      )
+                    else
+                      for (final entry in groupedProducts.entries) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, bottom: 8, right: 4),
+                          child: Row(
+                            children: [
+                              Icon(Icons.folder_outlined, size: 16, color: c.primary),
+                              const SizedBox(width: 6),
+                              Text(
+                                '${entry.key} (${faFormatInt(entry.value.length)})',
+                                style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ...entry.value.map((p) => _ProductCard(product: p)),
+                      ],
+                    const SizedBox(height: 20),
+                    KaraSectionTitle(
+                      title: 'سفارش‌ها (${faFormatInt(orders.length)})',
+                      subtitle: 'سفارش‌هایی که باید تحویل دهید یا تحویل شده‌اند.',
+                      icon: Icons.receipt_long_rounded,
+                    ),
+                    SizedBox(
+                      height: 36,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          for (final f in const [
+                            (id: 'all', label: 'همه'),
+                            (id: 'pending', label: 'در انتظار تحویل'),
+                            (id: 'active', label: 'تحویل شده'),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                  f.label,
+                                  style: TextStyle(
+                                    fontFamily: 'Estedad',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _orderFilter == f.id ? Colors.white : c.textSecondary,
+                                  ),
+                                ),
+                                selected: _orderFilter == f.id,
+                                selectedColor: c.primary,
+                                backgroundColor: c.card,
+                                side: BorderSide(color: _orderFilter == f.id ? c.primary : c.cardBorder),
+                                onSelected: (_) => setState(() => _orderFilter = f.id),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (filteredOrders.isEmpty)
+                      const KaraEmpty(
+                        icon: Icons.inbox_rounded,
+                        title: 'سفارشی وجود ندارد',
+                        message: 'سفارش‌های خریداران اینجا نمایش داده می‌شود.',
+                      )
+                    else
+                      ...filteredOrders.map((o) => _OrderCard(order: o, onChanged: _load)),
+                  ],
+                ),
+              );
+
+    if (widget.embedded) {
+      return body;
+    }
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -90,53 +254,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Colors.white24))
-          : (_error != null)
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: KaraErrorBanner(message: _error!, onRetry: _load),
-                )
-              : RefreshIndicator(
-                  color: c.primary,
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                    children: [
-                      KaraSectionTitle(
-                        title: 'محصولات من',
-                        subtitle: 'محصولی که خودتان ثبت کرده‌اید؛ مثلاً کانفیگ VPN.',
-                        icon: Icons.inventory_2_rounded,
-                        trailing: IconButton(
-                          onPressed: () => _openProductEditor(context),
-                          icon: Icon(Icons.add_rounded, color: c.primary, size: 20),
-                        ),
-                      ),
-                      if (products.isEmpty)
-                        const KaraEmpty(
-                          icon: Icons.add_shopping_cart_rounded,
-                          title: 'هنوز محصولی ثبت نکرده‌اید',
-                          message: 'با دکمهٔ + یک محصول (مثلاً کانفیگ VPN) بسازید و در فروشگاه کارا بفروشید.',
-                        )
-                      else
-                        ...products.map((p) => _ProductCard(product: p)),
-                      const SizedBox(height: 20),
-                      KaraSectionTitle(
-                        title: 'سفارش‌ها',
-                        subtitle: 'سفارش‌هایی که باید تحویل دهید.',
-                        icon: Icons.receipt_long_rounded,
-                      ),
-                      if (orders.isEmpty)
-                        const KaraEmpty(
-                          icon: Icons.inbox_rounded,
-                          title: 'سفارشی وجود ندارد',
-                          message: 'سفارش‌های خریداران اینجا نمایش داده می‌شود.',
-                        )
-                      else
-                        ...orders.map((o) => _OrderCard(order: o, onChanged: _load)),
-                    ],
-                  ),
-                ),
+      body: body,
     );
   }
 
@@ -236,15 +354,18 @@ class _OrderCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '#${order['id']} • ${order['title'] ?? ''}',
+                  '${faDigits('#${order['id']}')} • ${faDigits(stripEmojis('${order['title'] ?? ''}'))}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: c.textPrimary,
-                    fontSize: 14,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'Estedad',
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               KaraChip(
                 label: _statusLabel(status),
                 color: pending ? c.primary : (status == 'active' ? c.success : c.textSecondary),
@@ -254,24 +375,51 @@ class _OrderCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'خریدار: ${order['buyer'] ?? '—'}'
+            'خریدار: ${stripEmojis('${order['buyer'] ?? '—'}')}'
             '${order['buyer_username'] != null ? ' (@${order['buyer_username']})' : ''}',
-            style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad'),
+            style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
           ),
           if (input.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'نیاز خریدار: $input',
-                style: TextStyle(color: c.textPrimary, fontSize: 12, height: 1.7, fontFamily: 'Estedad'),
+                'نیاز خریدار: ${faDigits(stripEmojis(input))}',
+                style: TextStyle(color: c.textPrimary, fontSize: 12, height: 1.6, fontFamily: 'Estedad'),
               ),
             ),
           if (delivery.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'تحویل‌شده: $delivery',
-                style: TextStyle(color: c.success, fontSize: 12, height: 1.7, fontFamily: 'Estedad'),
+              padding: const EdgeInsets.only(top: 8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: delivery));
+                  karaToast(context, 'متن/لینک تحویل کپی شد.');
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: c.success.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: c.success.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle_outline_rounded, size: 16, color: c.success),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          faDigits(stripEmojis(delivery)),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: c.success, fontSize: 11.5, fontFamily: 'Estedad'),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(Icons.copy_rounded, size: 15, color: c.success),
+                    ],
+                  ),
+                ),
               ),
             ),
           if (pending)

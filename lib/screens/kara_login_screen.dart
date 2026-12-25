@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -116,7 +117,7 @@ String _friendlyError(Object error) {
     });
     final app = context.read<AppProvider>();
     try {
-      await app.api.loginWithPhone(phone);
+      final res = await app.api.loginWithPhone(phone);
       if (!mounted) return;
       setState(() {
         _stage = _Stage.otp;
@@ -124,12 +125,25 @@ String _friendlyError(Object error) {
         _resendSeconds = 90;
       });
       _startResendTimer();
+      final devCode = '${res['dev_code'] ?? ''}'.trim();
+      if (devCode.length == 5) {
+        _animateOtpAutoFill(devCode);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error = _friendlyError(e);
       });
+    }
+  }
+
+  Future<void> _animateOtpAutoFill(String code) async {
+    _otpCtrl.clear();
+    for (var i = 1; i <= code.length; i++) {
+      await Future.delayed(const Duration(milliseconds: 90));
+      if (!mounted || _stage != _Stage.otp) return;
+      _otpCtrl.text = code.substring(0, i);
     }
   }
 
@@ -249,9 +263,17 @@ String _friendlyError(Object error) {
       // with --dart-define=GOOGLE_SERVER_CLIENT_ID=... overrides it, which is
       // handy for staging builds that use a different OAuth client.
       const override = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+      String? adminCid;
+      try {
+        final cfg = await app.api.get('/api/auth/google/config');
+        final cid = '${cfg['client_id'] ?? ''}'.trim();
+        if (cid.isNotEmpty) adminCid = cid;
+      } catch (_) {}
+      final effectiveCid = override.isNotEmpty ? override : adminCid;
       final google = GoogleSignIn(
         scopes: <String>['email', 'profile'],
-        serverClientId: override.isEmpty ? null : override,
+        clientId: kIsWeb ? effectiveCid : null,
+        serverClientId: kIsWeb ? null : effectiveCid,
       );
       GoogleSignInAccount? account;
       try {
@@ -855,6 +877,9 @@ class _OtpPanel extends StatelessWidget {
               length: 5,
               appContext: context,
               autoFocus: true,
+              enableActiveFill: true,
+              animationType: AnimationType.scale,
+              animationDuration: const Duration(milliseconds: 140),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               pinTheme: PinTheme(
@@ -863,11 +888,11 @@ class _OtpPanel extends StatelessWidget {
                 fieldHeight: 56,
                 fieldWidth: 50,
                 activeColor: const Color(0xFFFF6B00),
-                inactiveColor: Colors.white.withValues(alpha: 0.10),
+                inactiveColor: Colors.white.withValues(alpha: 0.14),
                 selectedColor: const Color(0xFFFF6B00),
-                activeFillColor: Colors.black.withValues(alpha: 0.30),
-                inactiveFillColor: Colors.black.withValues(alpha: 0.30),
-                selectedFillColor: Colors.black.withValues(alpha: 0.30),
+                activeFillColor: const Color(0xFFFF6B00).withValues(alpha: 0.14),
+                inactiveFillColor: Colors.black.withValues(alpha: 0.28),
+                selectedFillColor: const Color(0xFFFF6B00).withValues(alpha: 0.10),
               ),
               textStyle: const TextStyle(
                 fontFamily: 'Estedad',

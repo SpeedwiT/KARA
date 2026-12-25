@@ -1427,32 +1427,57 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
             if (services.isEmpty)
               KaraCard(child: Text('سرویسی برای این کاربر ثبت نشده است.', style: TextStyle(fontFamily: 'Estedad', fontSize: 12, color: c.textSecondary)))
             else
-              ...services.map((s) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: KaraCard(
-                      child: Row(
-                        children: [
-                          Icon(Icons.shield_rounded, color: c.primary, size: 20),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(faDigits(stripEmojis('${s['label'] ?? 'سرویس'}')), style: TextStyle(fontFamily: 'Estedad', fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                                if (s['expires_jalali'] != null)
-                                  Text('انقضا: ${faDigits('${s['expires_jalali']}')}', style: TextStyle(fontFamily: 'Estedad', fontSize: 11, color: c.textSecondary)),
-                              ],
-                            ),
+              ...services.map((s) {
+                final titleStr = faDigits(stripEmojis('${s['title'] ?? s['label'] ?? 'سرویس'}'));
+                final uname = '${s['username'] ?? ''}'.trim();
+                final gb = int.tryParse('${s['data_gb'] ?? 0}') ?? 0;
+                final days = int.tryParse('${s['days'] ?? 0}') ?? 0;
+                final price = int.tryParse('${s['price'] ?? 0}') ?? 0;
+                final volStr = gb > 0 ? '${faFormatInt(gb)} گیگابایت' : 'نامحدود';
+                final daysStr = days > 0 ? '${faFormatInt(days)} روز' : '';
+                final metaParts = <String>[
+                  if (uname.isNotEmpty) uname,
+                  'حجم: $volStr',
+                  if (daysStr.isNotEmpty) daysStr,
+                  if (price > 0) '${faFormatInt(price)} تومان',
+                ];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: KaraCard(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: c.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          KaraChip(
-                            label: '${s['status'] ?? ''}' == 'active' ? 'فعال' : '${s['status'] ?? 'نامشخص'}',
-                            color: '${s['status'] ?? ''}' == 'active' ? c.success : c.warning,
-                            filled: true,
+                          child: Icon(Icons.shield_rounded, color: c.primary, size: 19),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(titleStr, style: TextStyle(fontFamily: 'Estedad', fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                              const SizedBox(height: 2),
+                              Text(metaParts.join(' • '), style: TextStyle(fontFamily: 'Estedad', fontSize: 11, color: c.textSecondary)),
+                              if (s['expires_jalali'] != null)
+                                Text('انقضا: ${faDigits('${s['expires_jalali']}')}', style: TextStyle(fontFamily: 'Estedad', fontSize: 10.5, color: c.textSecondary)),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        KaraChip(
+                          label: '${s['status'] ?? ''}' == 'active' ? 'فعال' : '${s['status'] ?? 'نامشخص'}',
+                          color: '${s['status'] ?? ''}' == 'active' ? c.success : c.warning,
+                          filled: true,
+                        ),
+                      ],
                     ),
-                  )),
+                  ),
+                );
+              }),
             const SizedBox(height: 12),
             Text('پرداخت‌ها و سفارش‌ها (${faFormatInt(orders.length)})', style: TextStyle(fontFamily: 'Estedad', fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
             const SizedBox(height: 8),
@@ -2825,6 +2850,10 @@ class _SettingsTabState extends State<_SettingsTab> {
               ),
             );
           }),
+          if (_activeSection == 'auth') ...[
+            const SizedBox(height: 8),
+            const _GoogleSetupCard(),
+          ],
           if (_activeSection == 'general') ...[
             const SizedBox(height: 8),
             const KaraSectionTitle(
@@ -2944,6 +2973,74 @@ class _ServersTabState extends State<_ServersTab> {
         itemCount: _servers.length,
         itemBuilder: (context, i) {
           final s = _servers[i];
+          final isPanel = s['kind'] == 'panel';
+          if (isPanel) {
+            final online = s['online'] == true;
+            final active = s['is_active'] != false;
+            final statusColor = !active ? c.textSecondary : (online ? c.success : c.danger);
+            final svcCount = int.tryParse('${s['services_count'] ?? 0}') ?? 0;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: KaraCard(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.dns_rounded, size: 20, color: statusColor),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  stripEmojis('${s['name'] ?? 'پنل'}'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              KaraChip(
+                                label: '${s['type'] ?? 'vpn'}'.toUpperCase(),
+                                color: c.primary,
+                                filled: false,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${s['base_url'] ?? ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'سرویس‌های متصل: ${faFormatInt(svcCount)}',
+                            style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'Estedad'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    KaraChip(
+                      label: !active ? 'غیرفعال' : (online ? 'آنلاین' : 'آفلاین'),
+                      color: statusColor,
+                      filled: true,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: KaraCard(
@@ -2967,14 +3064,14 @@ class _ServersTabState extends State<_ServersTab> {
                           style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
                         ),
                         Text(
-                          '${s['os'] ?? ''} • ${s['username'] ?? ''}:${s['port'] ?? 22}',
+                          '${s['os'] ?? ''} • ${s['username'] ?? ''}:${faDigits('${s['port'] ?? 22}')}',
                           style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
                         ),
                       ],
                     ),
                   ),
                   Text(
-                    '#${s['service_id'] ?? ''}',
+                    '#${faDigits('${s['service_id'] ?? ''}')}',
                     style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
                   ),
                 ],
@@ -3208,8 +3305,9 @@ class _BackupTab extends StatefulWidget {
 }
 
 class _BackupTabState extends State<_BackupTab> {
-  Map<String, dynamic>? _backup;
+  List<Map<String, dynamic>> _items = [];
   bool _loading = true;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -3219,10 +3317,10 @@ class _BackupTabState extends State<_BackupTab> {
 
   Future<void> _load() async {
     try {
-      final data = await context.read<AppProvider>().api.adminBackup();
+      final data = await context.read<AppProvider>().api.get('/api/admin/backups');
       if (!mounted) return;
       setState(() {
-        _backup = data;
+        _items = _list(data['items']);
         _loading = false;
       });
     } catch (_) {
@@ -3230,12 +3328,49 @@ class _BackupTabState extends State<_BackupTab> {
     }
   }
 
+  Future<void> _createNow() async {
+    setState(() => _busy = true);
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/backups/create', const {});
+      if (!mounted) return;
+      karaToast(context, 'بکاپ با موفقیت ایجاد شد.');
+      await _load();
+    } catch (_) {
+      if (mounted) karaToast(context, 'خطا در ایجاد بکاپ.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore(String name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('بازگردانی بکاپ', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800)),
+        content: Text('آیا از بازگردانی فایل «$name» مطمئن هستید؟', style: const TextStyle(fontFamily: 'Estedad')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('بازگردانی')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/backups/restore', {'name': name});
+      if (!mounted) return;
+      karaToast(context, 'اطلاعات از بکاپ بازیابی شد.');
+    } catch (_) {
+      if (mounted) karaToast(context, 'بازگردانی ناموفق بود.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     if (_loading) return Center(child: CircularProgressIndicator(color: c.primary));
-    final b = _backup ?? {};
-    final items = _list(b['items']);
     return RefreshIndicator(
       onRefresh: _load,
       color: c.primary,
@@ -3244,44 +3379,161 @@ class _BackupTabState extends State<_BackupTab> {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          const KaraSectionTitle(title: 'پشتیبان‌گیری', subtitle: 'نسخه‌های پشتیبان دیتابیس', icon: Icons.backup_rounded),
-          KaraCard(
-            child: Column(
-              children: [
-                _InfoRow(label: 'پشتیبان خودکار', value: b['auto_enabled'] == true ? 'فعال' : 'غیرفعال'),
-                _InfoRow(label: 'فاصله زمانی (ساعت)', value: '${b['interval_hours'] ?? 24}'),
-                _InfoRow(label: 'تعداد نگهداری', value: '${b['keep'] ?? 10}'),
-                _InfoRow(label: 'آخرین اجرا', value: '${b['last_at'] ?? '—'}'),
-              ],
-            ),
+          const KaraSectionTitle(
+            title: 'پشتیبان‌گیری خودکار و دستی',
+            subtitle: 'بکاپ خودکار هر ۶ ساعت از کاربران، فرم‌ها و تنظیمات اپ',
+            icon: Icons.backup_rounded,
           ),
-          const SizedBox(height: 20),
-          const KaraSectionTitle(title: 'نسخه‌های موجود', icon: Icons.folder_zip_rounded),
-          if (items.isEmpty)
+          KaraPrimaryButton(
+            label: _busy ? 'در حال انجام...' : 'ایجاد بکاپ فوری',
+            icon: Icons.cloud_upload_rounded,
+            expand: true,
+            onPressed: _busy ? null : _createNow,
+          ),
+          const SizedBox(height: 18),
+          KaraSectionTitle(title: 'نسخه‌های موجود (${faFormatInt(_items.length)})', icon: Icons.folder_zip_rounded),
+          if (_items.isEmpty)
             const KaraCard(child: Text('هنوز نسخه پشتیبانی ایجاد نشده است.', style: TextStyle(fontFamily: 'Estedad')))
           else
-            ...items.map((it) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: KaraCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    child: Row(
-                      children: [
-                        Icon(Icons.archive_rounded, size: 18, color: c.primary),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            '${it['name'] ?? ''}',
-                            style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Estedad'),
-                          ),
+            ..._items.map((it) {
+              final name = '${it['name'] ?? ''}';
+              final isAuto = it['auto'] == true;
+              final kb = ((num.tryParse('${it['size'] ?? 0}') ?? 0) / 1024).ceil();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: KaraCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Icon(Icons.archive_rounded, size: 20, color: c.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${isAuto ? 'خودکار' : 'دستی'} • ${faDigits('${it['created_jalali'] ?? ''}')} • ${faFormatInt(kb)} کیلوبایت',
+                              style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${((num.tryParse('${it['size'] ?? 0}') ?? 0) / 1048576).toStringAsFixed(1)} مگابایت',
-                          style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
-                        ),
-                      ],
-                    ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _busy ? null : () => _restore(name),
+                        icon: Icon(Icons.restore_rounded, size: 16, color: c.success),
+                        label: Text('بازیابی', style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.success, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
                   ),
-                )),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+}
+
+class _GoogleSetupCard extends StatefulWidget {
+  const _GoogleSetupCard();
+
+  @override
+  State<_GoogleSetupCard> createState() => _GoogleSetupCardState();
+}
+
+class _GoogleSetupCardState extends State<_GoogleSetupCard> {
+  final _clientIdCtrl = TextEditingController();
+  bool _configured = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _clientIdCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/auth/google/config');
+      if (!mounted) return;
+      setState(() {
+        _clientIdCtrl.text = '${res['client_id'] ?? ''}';
+        _configured = res['configured'] == true;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/admin/google/config', {
+        'client_id': _clientIdCtrl.text.trim(),
+      });
+      if (!mounted) return;
+      setState(() => _configured = res['configured'] == true);
+      karaToast(context, 'تنظیمات ورود با گوگل ذخیره شد.');
+    } catch (_) {
+      if (mounted) karaToast(context, 'ذخیره تنظیمات گوگل ناموفق بود.', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    return KaraCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.g_mobiledata_rounded, color: c.primary, size: 26),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('اتصال و وضعیت Google Sign-In', style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+              ),
+              KaraChip(
+                label: _configured ? 'متصل' : 'نیاز به تنظیم',
+                color: _configured ? c.success : c.warning,
+                filled: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'برای فعال‌سازی ورود با گوگل:\n۱. در Google Cloud Console یک OAuth 2.0 Client ID (نوع Web و Android با SHA-1) بسازید.\n۲. شناسه Web Client ID را در کادر زیر وارد و ذخیره کنید.',
+            style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, height: 1.7, color: c.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _clientIdCtrl,
+            style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, color: c.textPrimary),
+            decoration: const InputDecoration(
+              labelText: 'Google Web Client ID',
+              hintText: 'xxxx.apps.googleusercontent.com',
+            ),
+          ),
+          const SizedBox(height: 10),
+          KaraPrimaryButton(
+            label: _saving ? 'در حال ذخیره...' : 'ذخیره و بررسی وضعیت گوگل',
+            icon: Icons.check_circle_outline_rounded,
+            expand: true,
+            onPressed: _saving ? null : _save,
+          ),
         ],
       ),
     );
@@ -3538,6 +3790,6 @@ class _ShopTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MyShopScreen();
+    return const MyShopScreen(embedded: true);
   }
 }
