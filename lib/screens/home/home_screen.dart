@@ -936,37 +936,6 @@ class _KaraDrawer extends StatelessWidget {
                     textColor: c.textPrimary,
                     onTap: () => onGoTab(4),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    child: Row(
-                      children: [
-                        Icon(Icons.apps_rounded, color: c.textSecondary, size: 22),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Text(
-                            'نمایش سرویس بیشتر',
-                            style: TextStyle(
-                              fontFamily: 'Estedad',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: c.textPrimary,
-                            ),
-                          ),
-                        ),
-                        Switch(
-                          value: showMore,
-                          activeColor: const Color(0xFFFF6B00),
-                          onChanged: onToggleMore,
-                        ),
-                      ],
-                    ),
-                  ),
-                  _DrawerTile(
-                    icon: Icons.movie_creation_outlined,
-                    label: 'مولتی‌مدیا (فیلم و کلیپ)',
-                    textColor: c.textPrimary,
-                    onTap: () => onOpenRoute('/media'),
-                  ),
                   _DrawerTile(
                     icon: Icons.info_outline_rounded,
                     label: 'درباره کارا',
