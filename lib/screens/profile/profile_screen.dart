@@ -114,7 +114,7 @@ class ProfileScreen extends StatelessWidget {
             onLongPress: () => Navigator.of(context).pushNamed('/admin'),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('نسخه ۲.۱.۰', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+              child: Text('نسخه ۱.۰.۰', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
             ),
           ),
         ],
@@ -162,8 +162,25 @@ class _AvatarCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(phone ?? 'مهمان', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
-                const SizedBox(height: 4),
-                Text(phone != null ? 'عضو کارا' : 'وارد نشده', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+                const SizedBox(height: 6),
+                if (phone != null)
+                  Text('عضو کارا', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad'))
+                else
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(context).pushNamed('/login'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      decoration: BoxDecoration(
+                        gradient: c.primaryGradient,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Text(
+                        'وارد شوید!',
+                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, fontFamily: 'Estedad'),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

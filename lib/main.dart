@@ -51,6 +51,8 @@ class KaraApp extends StatelessWidget {
       theme: KaraTheme.light(),
       darkTheme: KaraTheme.dark(),
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+      themeAnimationDuration: const Duration(milliseconds: 110),
+      themeAnimationCurve: Curves.easeOutCubic,
       locale: const Locale('fa'),
       supportedLocales: const [Locale('fa'), Locale('en')],
       localizationsDelegates: const [

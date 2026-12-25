@@ -1006,7 +1006,7 @@ class _KaraDrawer extends StatelessWidget {
                     Icon(Icons.smartphone_rounded, size: 18, color: c.textSecondary),
                     const SizedBox(width: 8),
                     Text(
-                      'نسخه اپلیکیشن ۲.۰.۰',
+                      'نسخه اپلیکیشن ۱.۰.۰',
                       style: TextStyle(
                         fontFamily: 'Estedad',
                         fontSize: 12,

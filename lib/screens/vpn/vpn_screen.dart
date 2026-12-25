@@ -185,6 +185,12 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    final selLower = _selectedProtocol.toLowerCase();
+    final filteredPlans = _plans.where((p) {
+      final raw = p['protocols'];
+      if (raw is! List || raw.isEmpty) return true;
+      return raw.any((x) => x.toString().toLowerCase() == selLower);
+    }).toList();
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
@@ -233,7 +239,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                     ],
                   ),
                   const SizedBox(height: 12),
-                  if (_plans.isEmpty)
+                  if (filteredPlans.isEmpty)
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
@@ -246,7 +252,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                           Icon(Icons.shield_outlined, size: 42, color: c.textSecondary),
                           const SizedBox(height: 10),
                           Text(
-                            'در حال حاضر پلنی روی ربات ثبت نشده است.',
+                            'در حال حاضر پلنی برای $_selectedProtocol روی ربات ثبت نشده است.',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: c.textSecondary, fontFamily: 'Estedad', fontSize: 13),
                           ),
@@ -254,7 +260,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                       ),
                     )
                   else
-                    ..._plans.asMap().entries.map((e) => _PlanCard(
+                    ...filteredPlans.asMap().entries.map((e) => _PlanCard(
                       c: c,
                       plan: e.value,
                       index: e.key,
@@ -655,20 +661,7 @@ class _PlanCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: (plan['protocols'] as List<dynamic>? ?? [])
-                  .map((p) => Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.cardBorder)),
-                          child: Text(p as String, style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
-                        ),
-                      ))
-                  .toList(),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             GestureDetector(
               onTap: onBuy,
               child: Container(

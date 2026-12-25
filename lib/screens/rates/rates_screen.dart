@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
@@ -22,33 +24,31 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
   Map<String, dynamic>? _data;
   bool _loading = true;
   String? _error;
+  Timer? _liveTimer;
 
   late final AnimationController _refreshCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    duration: const Duration(milliseconds: 900),
   );
 
   @override
   void initState() {
     super.initState();
     _load();
+    _liveTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (mounted && !_loading) _load(silent: true);
+    });
   }
 
   @override
   void dispose() {
+    _liveTimer?.cancel();
     _refreshCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
     final app = context.read<AppProvider>();
-    if (!app.isLoggedIn) {
-      setState(() {
-        _error = 'برای دیدن نرخ‌های زنده ابتدا وارد حساب خود شوید.';
-        _loading = false;
-      });
-      return;
-    }
     try {
       final data = await app.api.getExchangeRates();
       if (!mounted) return;
@@ -57,9 +57,9 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
         _error = null;
         _loading = false;
       });
-      _refreshCtrl.forward(from: 0);
+      if (!silent) _refreshCtrl.forward(from: 0);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       setState(() {
         _error = 'دریافت نرخ‌ها ممکن نشد. اتصال اینترنت را بررسی کنید.';
         _loading = false;
@@ -76,7 +76,28 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        title: const Text('نرخ‌های زنده', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('نرخ‌های زنده', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.circle, size: 7, color: Color(0xFF10B981)),
+                  SizedBox(width: 4),
+                  Text('زنده', style: TextStyle(fontFamily: 'Estedad', fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+                ],
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'به‌روزرسانی',
@@ -303,6 +324,56 @@ class _RateGrid extends StatelessWidget {
   }
 }
 
+String _currencyLogo(String symbol) {
+  switch (symbol.toUpperCase()) {
+    case 'USD':
+      return '🇺🇸';
+    case 'EUR':
+      return '🇪🇺';
+    case 'GBP':
+      return '🇬🇧';
+    case 'AED':
+      return '🇦🇪';
+    case 'TRY':
+      return '🇹🇷';
+    case 'CAD':
+      return '🇨🇦';
+    case 'CHF':
+      return '🇨🇭';
+    case 'JPY':
+      return '🇯🇵';
+    case 'CNY':
+      return '🇨🇳';
+    case 'RUB':
+      return '🇷🇺';
+    case 'BTC':
+      return '₿';
+    case 'ETH':
+      return 'Ξ';
+    case 'USDT':
+    case 'USDC':
+      return '₮';
+    case 'TRX':
+      return '◆';
+    case 'TON':
+      return '◇';
+    case 'BNB':
+      return '◈';
+    case 'SOL':
+      return '◎';
+    case 'XAU':
+    case 'GOLD':
+    case 'GERAM18':
+    case 'SEKKE':
+      return '🥇';
+    case 'XAG':
+    case 'SILVER':
+      return '🥈';
+    default:
+      return '💱';
+  }
+}
+
 class _RateTile extends StatelessWidget {
   final Map<String, dynamic> item;
   final Color accent;
@@ -314,6 +385,8 @@ class _RateTile extends StatelessWidget {
     final price = num.tryParse('${item['price'] ?? 0}') ?? 0;
     final change = (item['change'] as num?)?.toDouble() ?? 0;
     final up = change >= 0;
+    final sym = '${item['symbol'] ?? ''}';
+    final logo = _currencyLogo(sym);
 
     return KaraCard(
       padding: const EdgeInsets.all(14),
@@ -324,27 +397,39 @@ class _RateTile extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(8),
+                  shape: BoxShape.circle,
                 ),
                 child: Text(
-                  '${item['symbol'] ?? ''}',
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Estedad',
-                  ),
+                  logo,
+                  style: TextStyle(fontSize: 14, color: accent, fontWeight: FontWeight.w900),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  '${item['name'] ?? ''}',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sym,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        fontFamily: 'Estedad',
+                      ),
+                    ),
+                    Text(
+                      '${item['name'] ?? ''}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Estedad'),
+                    ),
+                  ],
                 ),
               ),
             ],
