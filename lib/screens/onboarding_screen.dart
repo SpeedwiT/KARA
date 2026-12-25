@@ -56,9 +56,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(color: c.textDim)),
                   const SizedBox(height: 28),
-                  _langTile(c, 'fa', 'فارسی', '🇮🇷'),
+                  _langTile(c, 'fa', 'فارسی', 'FA'),
                   const SizedBox(height: 12),
-                  _langTile(c, 'en', 'English', '🇬🇧'),
+                  _langTile(c, 'en', 'English', 'EN'),
                   const Spacer(),
                   SizedBox(
                     width: double.infinity,
@@ -96,7 +96,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         child: Row(
           children: [
-            Text(flag, style: const TextStyle(fontSize: 26)),
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? Colors.white.withValues(alpha: 0.22) : c.accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: selected ? Colors.white.withValues(alpha: 0.45) : c.accent.withValues(alpha: 0.35)),
+              ),
+              child: Text(
+                flag,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w900,
+                  color: selected ? Colors.white : c.accent,
+                ),
+              ),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(label,
