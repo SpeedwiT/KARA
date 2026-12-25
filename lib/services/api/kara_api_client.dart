@@ -221,6 +221,11 @@ class KaraApiClient {
     return _decode(res);
   }
 
+  Future<Map<String, dynamic>> uploadFile(String path, String field, String filePath) =>
+      _postMultipart(path, const {}, [
+        {'field': field, 'path': filePath},
+      ]);
+
   Future<Map<String, dynamic>> _postMultipart(String path, Map<String, String> fields, List<Map<String, dynamic>> files) async {
     final bearer = path.startsWith('/api/admin/') && (adminToken?.isNotEmpty ?? false) ? adminToken : token;
     final req = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));

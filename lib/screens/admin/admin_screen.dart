@@ -2148,7 +2148,7 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
     try {
       final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
       if (x == null || !mounted) return;
-      final res = await context.read<AppProvider>().api.postMultipart('/api/forms/upload', 'file', x.path);
+      final res = await context.read<AppProvider>().api.uploadFile('/api/forms/upload', 'file', x.path);
       if (!mounted) return;
       setState(() => _attachmentUrl = '${res['url'] ?? ''}');
       karaToast(context, 'فایل پیوست آماده ارسال شد.');
@@ -2369,7 +2369,7 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
     try {
       final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
       if (x == null || !mounted) return;
-      final res = await context.read<AppProvider>().api.postMultipart('/api/forms/upload', 'file', x.path);
+      final res = await context.read<AppProvider>().api.uploadFile('/api/forms/upload', 'file', x.path);
       if (!mounted) return;
       setState(() => _attachmentUrl = '${res['url'] ?? ''}');
       karaToast(context, 'فایل پیوست آپلود شد.');
