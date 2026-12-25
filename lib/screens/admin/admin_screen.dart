@@ -304,14 +304,14 @@ class _AdminShell extends StatefulWidget {
   State<_AdminShell> createState() => _AdminShellState();
 }
 
-class _AdminShellState extends State<_AdminShell> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 14, vsync: this);
+class _AdminShellState extends State<_AdminShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   int _index = 0;
 
   static const _tabList = <_AdminTab>[
-    _AdminTab('داشبورد', Icons.dashboard_rounded),
+    _AdminTab('داشبورد مدیریت', Icons.dashboard_rounded),
     _AdminTab('کاربران', Icons.people_rounded),
-    _AdminTab('پلن‌های VPN', Icons.shield_rounded),
+    _AdminTab('پلن‌های قندشکن', Icons.shield_rounded),
     _AdminTab('تیکت‌ها', Icons.support_agent_rounded),
     _AdminTab('آگهی‌ها', Icons.storefront_rounded),
     _AdminTab('پرداخت‌ها', Icons.payments_rounded),
@@ -327,80 +327,318 @@ class _AdminShellState extends State<_AdminShell> with SingleTickerProviderState
     _AdminTab('مولتی‌مدیا', Icons.movie_creation_rounded),
   ];
 
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
+  static const _tileColors = <Color>[
+    Color(0xFFFF6B00),
+    Color(0xFF3B82F6),
+    Color(0xFF10B981),
+    Color(0xFF06B6D4),
+    Color(0xFFF59E0B),
+    Color(0xFF8B5CF6),
+    Color(0xFFEC4899),
+    Color(0xFF64748B),
+    Color(0xFF6366F1),
+    Color(0xFFEF4444),
+    Color(0xFF14B8A6),
+    Color(0xFF0EA5E9),
+    Color(0xFFF97316),
+    Color(0xFF84CC16),
+    Color(0xFFA855F7),
+    Color(0xFFE11D48),
+  ];
+
+  Widget _currentBody() {
+    switch (_index) {
+      case 1:
+        return const _UsersTab();
+      case 2:
+        return const _PlansTab();
+      case 3:
+        return const _AdminTicketsTab();
+      case 4:
+        return const _AdsTab();
+      case 5:
+        return const _PaymentsTab();
+      case 6:
+        return const _BookingsTab();
+      case 7:
+        return const _SettingsTab();
+      case 8:
+        return const _ServersTab();
+      case 9:
+        return const _HealthTab();
+      case 10:
+        return const _BackupTab();
+      case 11:
+        return const _SecurityTab();
+      case 12:
+        return const _ShopTab();
+      case 13:
+        return const KaraSmsPanel();
+      case 14:
+        return const KaraFormsAdminPanel();
+      case 15:
+        return const KaraMediaAdminPanel();
+      default:
+        return _AdminDashboardHome(
+          tabs: _tabList,
+          colors: _tileColors,
+          onSelect: (i) => setState(() => _index = i),
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    final isDark = c.isDark;
     return Scaffold(
-      backgroundColor: c.bg,
+      key: _scaffoldKey,
+      backgroundColor: isDark ? const Color(0xFF0F1115) : const Color(0xFFF3F5F9),
+      drawer: Drawer(
+        backgroundColor: isDark ? const Color(0xFF171A1F) : Colors.white,
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        gradient: c.primaryGradient,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.admin_panel_settings_rounded, color: Colors.white, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('پنل مدیریت کارا', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800, color: c.textPrimary, fontSize: 14)),
+                          const Text('متصل به ربات', style: TextStyle(fontFamily: 'Estedad', fontSize: 11, color: Color(0xFF10B981))),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(color: c.cardBorder, height: 1),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  itemCount: _tabList.length,
+                  itemBuilder: (context, i) {
+                    final active = _index == i;
+                    return ListTile(
+                      selected: active,
+                      leading: Icon(
+                        _tabList[i].icon,
+                        size: 21,
+                        color: active ? const Color(0xFFFF6B00) : _tileColors[i % _tileColors.length],
+                      ),
+                      title: Text(
+                        _tabList[i].label,
+                        style: TextStyle(
+                          fontFamily: 'Estedad',
+                          fontSize: 13.5,
+                          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                          color: active ? const Color(0xFFFF6B00) : c.textPrimary,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        setState(() => _index = i);
+                      },
+                    );
+                  },
+                ),
+              ),
+              Divider(color: c.cardBorder, height: 1),
+              ListTile(
+                leading: Icon(Icons.logout_rounded, color: c.danger, size: 21),
+                title: Text('خروج از پنل ادمین', style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.w700, color: c.danger)),
+                onTap: () {
+                  Navigator.pop(context);
+                  widget.onLogout();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
       appBar: AppBar(
-        backgroundColor: c.bg,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
         centerTitle: true,
+        leading: _index == 0
+            ? IconButton(
+                tooltip: 'منوی مدیریت',
+                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                icon: Icon(Icons.menu_rounded, color: c.textPrimary, size: 26),
+              )
+            : IconButton(
+                tooltip: 'بازگشت به داشبورد',
+                onPressed: () => setState(() => _index = 0),
+                icon: Icon(Icons.arrow_back_rounded, color: c.textPrimary, size: 24),
+              ),
         title: Text(
           _tabList[_index].label,
-          style: const TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold),
+          style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800, color: c.textPrimary, fontSize: 16.5),
         ),
         actions: [
-          IconButton(
-            tooltip: 'خروج',
-            onPressed: widget.onLogout,
-            icon: Icon(Icons.logout_rounded, color: c.danger),
-          ),
+          if (_index == 0)
+            IconButton(
+              tooltip: 'خروج',
+              onPressed: widget.onLogout,
+              icon: Icon(Icons.logout_rounded, color: c.danger, size: 22),
+            )
+          else
+            IconButton(
+              tooltip: 'منو',
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              icon: Icon(Icons.menu_rounded, color: c.textPrimary, size: 24),
+            ),
           const SizedBox(width: 4),
         ],
       ),
-      body: Column(
-        children: [
-          Container(
-            height: 46,
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: c.cardBorder)),
-            ),
-            child: TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              onTap: (i) => setState(() => _index = i),
-              labelColor: c.primary,
-              unselectedLabelColor: c.textSecondary,
-              indicatorColor: c.primary,
-              indicatorWeight: 3,
-              labelStyle: const TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold, fontSize: 12.5),
-              unselectedLabelStyle: const TextStyle(fontFamily: 'Estedad', fontSize: 12.5),
-              tabs: _tabList.map((t) => Tab(text: t.label)).toList(),
-            ),
+      body: _currentBody(),
+    );
+  }
+}
+
+class _AdminDashboardHome extends StatelessWidget {
+  final List<_AdminTab> tabs;
+  final List<Color> colors;
+  final ValueChanged<int> onSelect;
+
+  const _AdminDashboardHome({
+    required this.tabs,
+    required this.colors,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
+    final tileBg = isDark ? const Color(0xFF1A1D23) : Colors.white;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      children: [
+        // Live bot & server status card
+        Container(
+          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(
+            color: tileBg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
           ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: const [
-                _StatsTab(),
-                _UsersTab(),
-                _PlansTab(),
-                _AdminTicketsTab(),
-                _AdsTab(),
-                _PaymentsTab(),
-                _BookingsTab(),
-                _SettingsTab(),
-                _ServersTab(),
-                _HealthTab(),
-                _BackupTab(),
-                _SecurityTab(),
-                _ShopTab(),
-                KaraSmsPanel(),
-                const KaraFormsAdminPanel(),
-                const KaraMediaAdminPanel(),
-              ],
-            ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.cloud_done_rounded, color: Color(0xFF10B981), size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('وضعیت ربات و سرور', style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    const SizedBox(height: 2),
+                    const Text('آنلاین و سینک با دیتابیس', style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: Color(0xFF10B981))),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: const Text('فعال', style: TextStyle(fontFamily: 'Estedad', fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        // Live KPI Stats
+        const SizedBox(height: 250, child: _StatsTab()),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12, right: 4),
+          child: Text('بخش‌های مدیریت', style: TextStyle(fontFamily: 'Estedad', fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+        ),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 14,
+            childAspectRatio: 0.92,
+          ),
+          itemCount: tabs.length - 1,
+          itemBuilder: (context, idx) {
+            final i = idx + 1;
+            final color = colors[i % colors.length];
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelect(i),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      color: tileBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Center(
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(tabs[i].icon, color: color, size: 24),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    tabs[i].label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Estedad',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }

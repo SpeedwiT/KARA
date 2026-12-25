@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 
 /// نرخ‌های زنده بازار: دلار، طلا، ارز و رمزارز.
@@ -212,59 +213,58 @@ class _UsdHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    final usdVal = num.tryParse('$rate') ?? 0;
     return KaraCard(
       glowing: true,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: c.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(Icons.attach_money_rounded, color: c.primary, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'دلار آمریکا',
-                      style: TextStyle(
-                        color: c.textSecondary,
-                        fontSize: 12.5,
-                        fontFamily: 'Estedad',
-                      ),
-                    ),
-                    Text(
-                      'نرخ پایه محاسبه همه ارزها',
-                      style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Estedad'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Container(
+            width: 54,
+            height: 54,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.primary.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+              border: Border.all(color: c.primary.withValues(alpha: 0.35), width: 1.5),
+            ),
+            child: const Text('🇺🇸', style: TextStyle(fontSize: 28)),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
+          Text(
+            'دلار آمریکا',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: c.textPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              fontFamily: 'Estedad',
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'نرخ پایه محاسبه همه ارزها',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad'),
+          ),
+          const SizedBox(height: 14),
           FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
+            alignment: Alignment.center,
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
                 Text(
-                  karaDigits(karaMoney(num.tryParse('$rate') ?? 0)),
+                  faFormatInt(usdVal),
                   style: TextStyle(
                     color: c.textPrimary,
-                    fontSize: 34,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 36,
+                    fontWeight: FontWeight.w900,
                     fontFamily: 'Estedad',
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -278,11 +278,12 @@ class _UsdHero extends StatelessWidget {
           if (updated.isNotEmpty) ...[
             const SizedBox(height: 10),
             Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.schedule_rounded, size: 13, color: c.textSecondary),
                 const SizedBox(width: 5),
                 Text(
-                  'آخرین به‌روزرسانی: $updated',
+                  'آخرین به‌روزرسانی: ${faDigits(updated)}',
                   style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
                 ),
               ],
@@ -325,53 +326,66 @@ class _RateGrid extends StatelessWidget {
 }
 
 String _currencyLogo(String symbol) {
-  switch (symbol.toUpperCase()) {
-    case 'USD':
-      return '🇺🇸';
-    case 'EUR':
-      return '🇪🇺';
-    case 'GBP':
-      return '🇬🇧';
-    case 'AED':
-      return '🇦🇪';
-    case 'TRY':
-      return '🇹🇷';
-    case 'CAD':
-      return '🇨🇦';
-    case 'CHF':
-      return '🇨🇭';
-    case 'JPY':
-      return '🇯🇵';
-    case 'CNY':
-      return '🇨🇳';
-    case 'RUB':
-      return '🇷🇺';
-    case 'BTC':
-      return '₿';
-    case 'ETH':
-      return 'Ξ';
-    case 'USDT':
-    case 'USDC':
-      return '₮';
-    case 'TRX':
-      return '◆';
-    case 'TON':
-      return '◇';
-    case 'BNB':
-      return '◈';
-    case 'SOL':
-      return '◎';
-    case 'XAU':
-    case 'GOLD':
-    case 'GERAM18':
-    case 'SEKKE':
-      return '🥇';
-    case 'XAG':
-    case 'SILVER':
-      return '🥈';
-    default:
-      return '💱';
-  }
+  final s = symbol.toUpperCase();
+  const map = <String, String>{
+    'USD': '🇺🇸',
+    'EUR': '🇪🇺',
+    'GBP': '🇬🇧',
+    'AED': '🇦🇪',
+    'TRY': '🇹🇷',
+    'CAD': '🇨🇦',
+    'CHF': '🇨🇭',
+    'JPY': '🇯🇵',
+    'CNY': '🇨🇳',
+    'RUB': '🇷🇺',
+    'AUD': '🇦🇺',
+    'SAR': '🇸🇦',
+    'KWD': '🇰🇼',
+    'QAR': '🇶🇦',
+    'OMR': '🇴🇲',
+    'IQD': '🇮🇶',
+    'AFN': '🇦🇫',
+    'INR': '🇮🇳',
+    'PKR': '🇵🇰',
+    'GEL': '🇬🇪',
+    'AZN': '🇦🇿',
+    'AMD': '🇦🇲',
+    'SEK': '🇸🇪',
+    'NOK': '🇳🇴',
+    'BTC': '₿',
+    'ETH': 'Ξ',
+    'USDT': '₮',
+    'USDC': '\$',
+    'TRX': '◆',
+    'TON': '◇',
+    'BNB': '◈',
+    'SOL': '◎',
+    'XRP': '✕',
+    'DOGE': 'Ð',
+    'ADA': '₳',
+    'LTC': 'Ł',
+    'BCH': '₿',
+    'AVAX': '▲',
+    'LINK': '⬡',
+    'DOT': '●',
+    'MATIC': '⬢',
+    'SHIB': 'S',
+    'XAU': 'Au',
+    'GOLD': 'Au',
+    'GERAM18': '18',
+    'SEKKE': 'Au',
+    'EMAMI': 'Au',
+    'BAHAR': 'Au',
+    'NIM': 'Au',
+    'ROB': 'Au',
+    'OUNCE': 'Oz',
+    'XAG': 'Ag',
+    'SILVER': 'Ag',
+    'XPT': 'Pt',
+    'XPD': 'Pd',
+  };
+  if (map.containsKey(s)) return map[s]!;
+  return s.isNotEmpty ? s.substring(0, 1) : '¤';
 }
 
 class _RateTile extends StatelessWidget {
@@ -456,12 +470,13 @@ class _RateTile extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                '${up ? '+' : ''}${(change).toStringAsFixed(2)}٪',
+                faDigits('${up ? '+' : ''}${change.toStringAsFixed(2)}٪'),
                 style: TextStyle(
                   color: up ? c.success : c.danger,
                   fontSize: 11.5,
                   fontWeight: FontWeight.bold,
                   fontFamily: 'Estedad',
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const Spacer(),

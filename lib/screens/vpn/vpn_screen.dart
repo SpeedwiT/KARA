@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 
 class VpnScreen extends StatefulWidget {
   const VpnScreen({super.key});
@@ -600,33 +601,78 @@ class _PlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Color(plan['color'] as int? ?? 0xFFF97316);
-    final isTop = index == 2;
+    final color = Color(plan['color'] as int? ?? 0xFFFF6B00);
+    final isTop = index == 0 || plan['featured'] == true;
+    final cleanName = stripEmojis('${plan['name'] ?? ''}');
+    final trafficText = faDigits(stripEmojis('${plan['traffic'] ?? ''}'));
+    final daysText = faDigits('${plan['days'] ?? 30}');
+    final priceText = faFormatInt((plan['price'] as num?) ?? 0);
+
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onBuy,
       child: Container(
         padding: const EdgeInsets.all(16),
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          color: c.card,
+          gradient: isTop
+              ? LinearGradient(
+                  colors: [
+                    color.withValues(alpha: c.isDark ? 0.14 : 0.08),
+                    c.card,
+                  ],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                )
+              : null,
+          color: isTop ? null : c.card,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isTop ? color : c.cardBorder, width: isTop ? 1.5 : 1),
+          border: Border.all(color: isTop ? color.withValues(alpha: 0.7) : c.cardBorder, width: isTop ? 1.4 : 1),
           boxShadow: isTop
-              ? [BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 20)]
+              ? [BoxShadow(color: color.withValues(alpha: 0.18), blurRadius: 16, offset: const Offset(0, 6))]
               : c.shadow,
         ),
         child: Column(
           children: [
             Row(
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(Icons.workspace_premium_rounded, color: color, size: 26),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [color, color.withValues(alpha: 0.72)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(15),
+                        boxShadow: [
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.28),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 28),
+                    ),
+                    Positioned(
+                      top: -2,
+                      right: -2,
+                      child: Container(
+                        width: 11,
+                        height: 11,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.card, width: 2),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -635,28 +681,54 @@ class _PlanCard extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Text(plan['name'] as String? ?? '', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                          Flexible(
+                            child: Text(
+                              cleanName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: c.textPrimary, fontSize: 15.5, fontWeight: FontWeight.w800, fontFamily: 'Estedad'),
+                            ),
+                          ),
                           if (isTop) ...[
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(color: color.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(10)),
-                              child: Text('پیشنهادی', style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                              decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
+                              child: Text('محبوب', style: TextStyle(color: color, fontSize: 9.5, fontWeight: FontWeight.w800, fontFamily: 'Estedad')),
                             ),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text('ترافیک ${plan['traffic']} • ${plan['days']} روزه', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(Icons.data_usage_rounded, size: 13, color: c.textSecondary),
+                          const SizedBox(width: 4),
+                          Text(trafficText, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad')),
+                          const SizedBox(width: 8),
+                          Icon(Icons.schedule_rounded, size: 13, color: c.textSecondary),
+                          const SizedBox(width: 4),
+                          Text('$daysText روزه', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad')),
+                        ],
+                      ),
                     ],
                   ),
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(_formatPrice(plan['price'] as int? ?? 0), style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                    Text(
+                      priceText,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        fontFamily: 'Estedad',
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text('تومان', style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'Estedad')),
+                    Text('تومان', style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Estedad')),
                   ],
                 ),
               ],
