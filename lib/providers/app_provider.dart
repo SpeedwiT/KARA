@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api/kara_api_client.dart';
@@ -13,7 +14,7 @@ class AppProvider extends ChangeNotifier {
   static const _keyBaseUrlAsked = 'api_base_url_asked';
   // The app is sold to customers who each run their own server, so the API address is not
   // fixed at build time: the app asks for it on the first run (the installer prints it).
-  static const _defaultBaseUrl = '';
+  static const _defaultBaseUrl = kIsWeb ? 'http://104.237.232.237:8080' : '';
 
   late SharedPreferences _prefs;
   late KaraApiClient api;
@@ -36,10 +37,14 @@ class AppProvider extends ChangeNotifier {
   bool get isGuest => _isGuest;
   String? get phone => _phone;
   String? get token => _token;
-  String get baseUrl => _prefs.getString(_keyBaseUrl) ?? _defaultBaseUrl;
+  String get baseUrl {
+    final saved = _prefs.getString(_keyBaseUrl) ?? '';
+    return saved.isNotEmpty ? saved : _defaultBaseUrl;
+  }
 
   /// True until the customer has entered their server address once.
   bool get needsServerAddress =>
+      !kIsWeb &&
       (_prefs.getString(_keyBaseUrl) ?? '').isEmpty &&
       !(_prefs.getBool(_keyBaseUrlAsked) ?? false);
 
@@ -65,7 +70,8 @@ class AppProvider extends ChangeNotifier {
     _isAdmin = _prefs.getBool(_keyIsAdmin) ?? false;
     _phone = _prefs.getString(_keyPhone);
     _isGuest = _prefs.getBool(_keyGuest) ?? false;
-    final baseUrl = _prefs.getString(_keyBaseUrl) ?? _defaultBaseUrl;
+    final rawBase = _prefs.getString(_keyBaseUrl) ?? '';
+    final baseUrl = rawBase.isNotEmpty ? rawBase : _defaultBaseUrl;
     api = KaraApiClient(baseUrl: baseUrl);
     if (_token != null) api.token = _token;
     if (_adminToken != null) api.adminToken = _adminToken;
