@@ -77,28 +77,7 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('نرخ‌های زنده', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.circle, size: 7, color: Color(0xFF10B981)),
-                  SizedBox(width: 4),
-                  Text('زنده', style: TextStyle(fontFamily: 'Estedad', fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
-                ],
-              ),
-            ),
-          ],
-        ),
+        title: const Text('نرخ‌های ارز', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             tooltip: 'به‌روزرسانی',
@@ -221,6 +200,22 @@ class _UsdHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, size: 7, color: Color(0xFF10B981)),
+                SizedBox(width: 5),
+                Text('زنده · به‌روزرسانی خودکار', style: TextStyle(fontFamily: 'Estedad', fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
             width: 54,
             height: 54,
             alignment: Alignment.center,
@@ -325,6 +320,45 @@ class _RateGrid extends StatelessWidget {
   }
 }
 
+Color _currencyColor(String symbol, Color fallback) {
+  switch (symbol.toUpperCase()) {
+    case 'BTC':
+    case 'BCH':
+      return const Color(0xFFF7931A);
+    case 'ETH':
+      return const Color(0xFF627EEA);
+    case 'USDT':
+    case 'USDC':
+      return const Color(0xFF26A17B);
+    case 'SOL':
+      return const Color(0xFF9945FF);
+    case 'DOGE':
+      return const Color(0xFFC2A633);
+    case 'XMR':
+      return const Color(0xFFFF6600);
+    case 'XRP':
+      return const Color(0xFF00AAE4);
+    case 'TRX':
+      return const Color(0xFFEF0027);
+    case 'TON':
+      return const Color(0xFF0098EA);
+    case 'BNB':
+      return const Color(0xFFF3BA2F);
+    case 'LTC':
+      return const Color(0xFF345D9D);
+    case 'XAU':
+    case 'GOLD':
+    case 'SEKKE':
+    case 'EMAMI':
+      return const Color(0xFFF59E0B);
+    case 'XAG':
+    case 'SILVER':
+      return const Color(0xFF94A3B8);
+    default:
+      return fallback;
+  }
+}
+
 String _currencyLogo(String symbol) {
   final s = symbol.toUpperCase();
   const map = <String, String>{
@@ -360,6 +394,7 @@ String _currencyLogo(String symbol) {
     'TON': '◇',
     'BNB': '◈',
     'SOL': '◎',
+    'XMR': 'ɱ',
     'XRP': '✕',
     'DOGE': 'Ð',
     'ADA': '₳',
@@ -401,6 +436,7 @@ class _RateTile extends StatelessWidget {
     final up = change >= 0;
     final sym = '${item['symbol'] ?? ''}';
     final logo = _currencyLogo(sym);
+    final badgeColor = _currencyColor(sym, accent);
 
     return KaraCard(
       padding: const EdgeInsets.all(14),
@@ -411,16 +447,17 @@ class _RateTile extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 28,
-                height: 28,
+                width: 30,
+                height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.14),
+                  color: badgeColor.withValues(alpha: 0.18),
                   shape: BoxShape.circle,
+                  border: Border.all(color: badgeColor.withValues(alpha: 0.40)),
                 ),
                 child: Text(
                   logo,
-                  style: TextStyle(fontSize: 14, color: accent, fontWeight: FontWeight.w900),
+                  style: TextStyle(fontSize: 13.5, color: badgeColor, fontWeight: FontWeight.w900),
                 ),
               ),
               const SizedBox(width: 6),

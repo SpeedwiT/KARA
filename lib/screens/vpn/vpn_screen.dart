@@ -186,11 +186,17 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final selLower = _selectedProtocol.toLowerCase();
+    final selNorm = _selectedProtocol.toLowerCase().replaceAll(' ', '');
     final filteredPlans = _plans.where((p) {
+      final catNorm = '${p['category'] ?? ''}'.toLowerCase().replaceAll(' ', '');
+      if (catNorm.isNotEmpty) {
+        if (selNorm == 'v2ray') return catNorm.contains('v2ray') || catNorm.contains('xray') || catNorm.contains('vless') || catNorm.contains('vmess');
+        if (selNorm == 'wireguard') return catNorm.contains('wireguard') || catNorm.contains('wg');
+        if (selNorm == 'openvpn') return catNorm.contains('openvpn') || catNorm.contains('ovpn');
+      }
       final raw = p['protocols'];
       if (raw is! List || raw.isEmpty) return true;
-      return raw.any((x) => x.toString().toLowerCase() == selLower);
+      return raw.any((x) => x.toString().toLowerCase().replaceAll(' ', '') == selNorm);
     }).toList();
     return Scaffold(
       backgroundColor: c.bg,
@@ -603,7 +609,7 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = Color(plan['color'] as int? ?? 0xFFFF6B00);
     final isTop = index == 0 || plan['featured'] == true;
-    final cleanName = stripEmojis('${plan['name'] ?? ''}');
+    final cleanName = faDigits(stripEmojis('${plan['name'] ?? ''}'));
     final trafficText = faDigits(stripEmojis('${plan['traffic'] ?? ''}'));
     final daysText = faDigits('${plan['days'] ?? 30}');
     final priceText = faFormatInt((plan['price'] as num?) ?? 0);

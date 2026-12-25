@@ -30,7 +30,10 @@ class AppProvider extends ChangeNotifier {
   int get tabIndex => _tabIndex;
   bool get isDark => _isDark;
   bool get isLoggedIn => _token != null && _token!.isNotEmpty;
-  bool get isAdmin => _isAdmin || (_adminToken != null && _adminToken!.isNotEmpty);
+  bool get isAdmin =>
+      !_isGuest &&
+      isLoggedIn &&
+      (_isAdmin || (_adminToken != null && _adminToken!.isNotEmpty));
 
   /// True when the visitor signed in without an account. A guest can look at the public
   /// parts of the app only; the parts that need an account ask for a sign-in.
