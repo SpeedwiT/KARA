@@ -434,6 +434,34 @@ String _currencyLogo(String symbol) {
   return s.length >= 3 ? s.substring(0, 3) : (s.isNotEmpty ? s : 'FX');
 }
 
+IconData? _currencyIcon(String symbol) {
+  switch (symbol.toUpperCase()) {
+    case 'USD':
+    case 'USDC':
+      return Icons.attach_money_rounded;
+    case 'EUR':
+      return Icons.euro_rounded;
+    case 'GBP':
+      return Icons.currency_pound_rounded;
+    case 'TRY':
+      return Icons.currency_lira_rounded;
+    case 'JPY':
+    case 'CNY':
+      return Icons.currency_yen_rounded;
+    case 'RUB':
+      return Icons.currency_ruble_rounded;
+    case 'BTC':
+    case 'BCH':
+      return Icons.currency_bitcoin_rounded;
+    case 'TON':
+    case 'XAU':
+    case 'GOLD':
+      return Icons.diamond_rounded;
+    default:
+      return null;
+  }
+}
+
 class _RateTile extends StatelessWidget {
   final Map<String, dynamic> item;
   final Color accent;
@@ -479,17 +507,19 @@ class _RateTile extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Text(
-                  logo,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: '',
-                    fontSize: logo.length >= 4 ? 9 : 10.5,
-                    color: badgeColor,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.2,
-                  ),
-                ),
+                child: _currencyIcon(sym) != null
+                    ? Icon(_currencyIcon(sym), size: 20, color: badgeColor)
+                    : Text(
+                        logo,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: '',
+                          fontSize: logo.length >= 4 ? 9 : 10.5,
+                          color: badgeColor,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
               ),
               const SizedBox(width: 6),
               Expanded(

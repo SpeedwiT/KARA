@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 
 /// The SMS panel: connect the customer to an SMS service, send a test message and read the
@@ -295,17 +296,22 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                 style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.8, fontFamily: 'Estedad'),
               ),
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              GridView.count(
+                crossAxisCount: 2,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: 3.1,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
                 children: _providers.entries.map((e) {
                   final active = _provider == e.key;
                   return GestureDetector(
                     onTap: () => setState(() => _provider = e.key),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: active ? c.primary.withValues(alpha: 0.15) : c.bg,
+                        color: active ? c.primary.withValues(alpha: 0.16) : c.bg,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: active ? c.primary : c.cardBorder,
@@ -314,10 +320,13 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                       ),
                       child: Text(
                         e.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           color: active ? c.primary : c.textSecondary,
-                          fontSize: 12.5,
-                          fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                          fontSize: 12,
+                          fontWeight: active ? FontWeight.bold : FontWeight.w600,
                           fontFamily: 'Estedad',
                         ),
                       ),
@@ -454,14 +463,71 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
 
-        // ---- the log -------------------------------------------------------
-        if (_log.isNotEmpty) ...[
-          const KaraSectionTitle(title: 'گزارش پیامک‌ها', icon: Icons.receipt_long_rounded),
-          const SizedBox(height: 10),
-          ..._log.map((row) => _LogRow(row: row)),
-        ],
+        // ---- separate button for SMS reports -------------------------------
+        KaraCard(
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: c.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.receipt_long_rounded, color: c.primary, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('گزارش پیامک‌های ارسالی', style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                    const SizedBox(height: 2),
+                    Text('${faFormatInt(_log.length)} پیامک ثبت شده', style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary)),
+                  ],
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: c.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: c.card,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                    ),
+                    builder: (_) => DraggableScrollableSheet(
+                      initialChildSize: 0.75,
+                      minChildSize: 0.45,
+                      maxChildSize: 0.94,
+                      expand: false,
+                      builder: (ctx, sc) => ListView(
+                        controller: sc,
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                        children: [
+                          KaraSectionTitle(title: 'گزارش پیامک‌ها (${faFormatInt(_log.length)})', icon: Icons.receipt_long_rounded),
+                          const SizedBox(height: 10),
+                          if (_log.isEmpty)
+                            const KaraEmpty(icon: Icons.sms_outlined, title: 'گزارشی ثبت نشده', message: 'پیامک‌های ارسالی اینجا نمایش داده می‌شوند.')
+                          else
+                            ..._log.map((row) => _LogRow(row: row)),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('مشاهده گزارش', style: TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 30),
       ],
     );
@@ -476,6 +542,9 @@ class _LogRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     final status = '${row['status'] ?? ''}';
+    final statusFa = status == 'sent'
+        ? 'ارسال شده'
+        : (status == 'failed' ? 'ناموفق' : (status == 'logged' ? 'آزمایشی' : status));
     final tone = status == 'failed'
         ? c.danger
         : (status == 'logged' ? c.warning : c.success);
@@ -489,16 +558,16 @@ class _LogRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${row['phone'] ?? ''}',
+                  faDigits('${row['phone'] ?? ''}'),
                   style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
                 ),
               ),
-              KaraChip(label: status, color: tone, filled: true),
+              KaraChip(label: statusFa, color: tone, filled: true),
             ],
           ),
           const SizedBox(height: 5),
           Text(
-            '${row['body'] ?? ''}',
+            faDigits('${row['body'] ?? ''}'),
             style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.7, fontFamily: 'Estedad'),
           ),
           if ('${row['error'] ?? ''}'.isNotEmpty)

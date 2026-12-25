@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/app_provider.dart';
@@ -1891,6 +1892,7 @@ class _AdminTicketsTab extends StatefulWidget {
 class _AdminTicketsTabState extends State<_AdminTicketsTab> {
   List<Map<String, dynamic>> _tickets = [];
   bool _loading = true;
+  String _statusFilter = 'all';
 
   @override
   void initState() {
@@ -1911,101 +1913,542 @@ class _AdminTicketsTabState extends State<_AdminTicketsTab> {
     }
   }
 
-  Future<void> _reply(Map<String, dynamic> ticket) async {
-    final controller = TextEditingController();
-    final sent = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: KaraColors.of(ctx).card,
-        title: Text('پاسخ به ${ticket['code'] ?? ''}', style: const TextStyle(fontFamily: 'Estedad')),
-        content: TextField(
-          controller: controller,
-          maxLines: 5,
-          style: const TextStyle(fontFamily: 'Estedad'),
-          decoration: const InputDecoration(hintText: 'متن پاسخ…'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ارسال')),
-        ],
-      ),
-    );
-    if (sent != true || controller.text.trim().isEmpty) return;
-    try {
-      await context.read<AppProvider>().api.adminReplyTicket(int.tryParse('${ticket['id']}') ?? 0, controller.text.trim());
-      if (!mounted) return;
-      karaToast(context, 'پاسخ ارسال شد.');
-      _load();
-    } catch (_) {
-      if (mounted) karaToast(context, 'ارسال پاسخ ناموفق بود.', error: true);
+  String _statusFa(String st) {
+    switch (st.toLowerCase()) {
+      case 'open':
+        return 'باز';
+      case 'answered':
+        return 'پاسخ داده شده';
+      case 'pending':
+      case 'waiting':
+        return 'در انتظار پاسخ';
+      case 'closed':
+        return 'بسته شده';
+      default:
+        return st.isEmpty ? 'نامشخص' : st;
     }
+  }
+
+  Color _statusColor(String st, KaraColors c) {
+    switch (st.toLowerCase()) {
+      case 'open':
+      case 'pending':
+      case 'waiting':
+        return c.primary;
+      case 'answered':
+        return c.success;
+      default:
+        return c.textSecondary;
+    }
+  }
+
+  void _openTicket(Map<String, dynamic> t) {
+    final id = int.tryParse('${t['id']}') ?? 0;
+    if (id == 0) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: KaraColors.of(context).card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => _TicketDetailSheet(ticketId: id, initial: t, onChanged: _load),
+    );
+  }
+
+  void _openCreateTicket() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: KaraColors.of(context).card,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => _CreateTicketSheet(onCreated: _load),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     if (_loading) return Center(child: CircularProgressIndicator(color: c.primary));
-    if (_tickets.isEmpty) {
-      return const KaraEmpty(
-        icon: Icons.inbox_rounded,
-        title: 'تیکتی برای پاسخ نیست',
-        message: 'تیکت‌های کاربران اینجا فهرست می‌شوند.',
-      );
+
+    const filters = [
+      (id: 'all', label: 'همه'),
+      (id: 'open', label: 'باز'),
+      (id: 'answered', label: 'پاسخ داده شده'),
+      (id: 'closed', label: 'بسته شده'),
+    ];
+    final items = _statusFilter == 'all'
+        ? _tickets
+        : _tickets.where((t) => '${t['status'] ?? ''}'.toLowerCase() == _statusFilter).toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: KaraPrimaryButton(
+              label: 'ارسال تیکت / پیام به کاربر',
+              icon: Icons.add_comment_rounded,
+              expand: true,
+              onPressed: _openCreateTicket,
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: filters.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, i) {
+              final f = filters[i];
+              final sel = _statusFilter == f.id;
+              return ChoiceChip(
+                label: Text(
+                  f.label,
+                  style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : c.textSecondary),
+                ),
+                selected: sel,
+                selectedColor: c.primary,
+                backgroundColor: c.card,
+                side: BorderSide(color: sel ? c.primary : c.cardBorder),
+                onSelected: (_) => setState(() => _statusFilter = f.id),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: items.isEmpty
+              ? const KaraEmpty(
+                  icon: Icons.inbox_rounded,
+                  title: 'تیکتی در این بخش نیست',
+                  message: 'تیکت‌های کاربران اینجا فهرست می‌شوند.',
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  color: c.primary,
+                  backgroundColor: c.card,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: items.length,
+                    itemBuilder: (context, i) {
+                      final t = items[i];
+                      final st = '${t['status'] ?? ''}';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => _openTicket(t),
+                          child: KaraCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      faDigits('${t['code'] ?? ''}'),
+                                      style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    KaraChip(
+                                      label: _statusFa(st),
+                                      color: _statusColor(st, c),
+                                      filled: true,
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      faDigits('${t['created_jalali'] ?? ''}'),
+                                      style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Estedad'),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  faDigits(stripEmojis('${t['subject'] ?? ''}')),
+                                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                ),
+                                if ('${t['user_name'] ?? ''}'.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'کاربر: ${stripEmojis('${t['user_name']}')}',
+                                    style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                                  ),
+                                ],
+                                if ('${t['last_message'] ?? ''}'.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    faDigits(stripEmojis('${t['last_message']}')),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.5, fontFamily: 'Estedad'),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TicketDetailSheet extends StatefulWidget {
+  final int ticketId;
+  final Map<String, dynamic> initial;
+  final VoidCallback onChanged;
+
+  const _TicketDetailSheet({required this.ticketId, required this.initial, required this.onChanged});
+
+  @override
+  State<_TicketDetailSheet> createState() => _TicketDetailSheetState();
+}
+
+class _TicketDetailSheetState extends State<_TicketDetailSheet> {
+  Map<String, dynamic>? _ticket;
+  List<Map<String, dynamic>> _messages = [];
+  bool _loading = true;
+  bool _sending = false;
+  final _replyCtrl = TextEditingController();
+  String? _attachmentUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _replyCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = await context.read<AppProvider>().api.get('/api/admin/tickets/${widget.ticketId}');
+      if (!mounted) return;
+      setState(() {
+        _ticket = (d['ticket'] as Map?)?.cast<String, dynamic>();
+        _messages = _list(d['messages']);
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
     }
-    return RefreshIndicator(
-      onRefresh: _load,
-      color: c.primary,
-      backgroundColor: c.card,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: _tickets.length,
-        itemBuilder: (context, i) {
-          final t = _tickets[i];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: KaraCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+  }
+
+  Future<void> _pickAttachment() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+      if (x == null || !mounted) return;
+      final res = await context.read<AppProvider>().api.postMultipart('/api/forms/upload', 'file', x.path);
+      if (!mounted) return;
+      setState(() => _attachmentUrl = '${res['url'] ?? ''}');
+      karaToast(context, 'فایل پیوست آماده ارسال شد.');
+    } catch (_) {
+      if (mounted) karaToast(context, 'آپلود پیوست ناموفق بود.', error: true);
+    }
+  }
+
+  Future<void> _sendReply() async {
+    final text = _replyCtrl.text.trim();
+    if (text.isEmpty && (_attachmentUrl == null || _attachmentUrl!.isEmpty)) return;
+    setState(() => _sending = true);
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/tickets/${widget.ticketId}/reply', {
+        'message': text,
+        if (_attachmentUrl != null && _attachmentUrl!.isNotEmpty) 'attachment_url': _attachmentUrl,
+      });
+      if (!mounted) return;
+      _replyCtrl.clear();
+      _attachmentUrl = null;
+      await _load();
+      widget.onChanged();
+    } catch (_) {
+      if (mounted) karaToast(context, 'ارسال پاسخ ناموفق بود.', error: true);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _toggleClose() async {
+    final cur = '${(_ticket ?? widget.initial)['status'] ?? ''}'.toLowerCase();
+    final next = cur == 'closed' ? 'open' : 'closed';
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/tickets/${widget.ticketId}/status', {'status': next});
+      if (!mounted) return;
+      await _load();
+      widget.onChanged();
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final t = _ticket ?? widget.initial;
+    final st = '${t['status'] ?? ''}'.toLowerCase();
+    final isClosed = st == 'closed';
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (context, sc) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${t['code'] ?? ''}',
-                        style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                        '${faDigits('${t['code'] ?? ''}')} • ${faDigits(stripEmojis('${t['subject'] ?? ''}'))}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 14.5, fontWeight: FontWeight.w800, color: c.textPrimary),
                       ),
-                      const SizedBox(width: 8),
-                      KaraChip(
-                        label: '${t['status'] ?? ''}',
-                        color: '${t['status']}' == 'closed' ? c.textSecondary : c.primary,
-                        filled: true,
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        onPressed: () => _reply(t),
-                        icon: Icon(Icons.reply_rounded, color: c.primary, size: 20),
+                      Text(
+                        'کاربر: ${stripEmojis('${t['user_name'] ?? ''}')} • ${faDigits('${t['created_jalali'] ?? ''}')}',
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 11, color: c.textSecondary),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${t['subject'] ?? ''}',
-                    style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                ),
+                TextButton(
+                  onPressed: _toggleClose,
+                  child: Text(
+                    isClosed ? 'باز کردن تیکت' : 'بستن تیکت',
+                    style: TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold, color: isClosed ? c.success : c.danger),
                   ),
-                  if ('${t['last_message'] ?? ''}'.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      '${t['last_message']}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textSecondary, fontSize: 12.5, height: 1.6, fontFamily: 'Estedad'),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
-          );
-        },
+          ),
+          Divider(color: c.cardBorder, height: 1),
+          Expanded(
+            child: _loading
+                ? Center(child: CircularProgressIndicator(color: c.primary))
+                : _messages.isEmpty
+                    ? Center(child: Text('پیامی ثبت نشده است.', style: TextStyle(fontFamily: 'Estedad', color: c.textSecondary)))
+                    : ListView.builder(
+                        controller: sc,
+                        padding: const EdgeInsets.all(14),
+                        itemCount: _messages.length,
+                        itemBuilder: (_, i) {
+                          final m = _messages[i];
+                          final isAdmin = '${m['sender'] ?? ''}'.toLowerCase() == 'admin';
+                          return Align(
+                            alignment: isAdmin ? Alignment.centerLeft : Alignment.centerRight,
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(12),
+                              constraints: const BoxConstraints(maxWidth: 290),
+                              decoration: BoxDecoration(
+                                color: isAdmin ? c.primary.withValues(alpha: 0.14) : c.bg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: isAdmin ? c.primary.withValues(alpha: 0.35) : c.cardBorder),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        isAdmin ? 'پشتیبانی' : 'کاربر',
+                                        style: TextStyle(fontFamily: 'Estedad', fontSize: 10.5, fontWeight: FontWeight.bold, color: isAdmin ? c.primary : c.textSecondary),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        faDigits('${m['created_jalali'] ?? ''}'),
+                                        style: TextStyle(fontFamily: 'Estedad', fontSize: 10, color: c.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    faDigits('${m['text'] ?? ''}'),
+                                    style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, height: 1.6, color: c.textPrimary),
+                                  ),
+                                  if (m['attachment_url'] != null && '${m['attachment_url']}'.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Text(
+                                        'پیوست: ${m['attachment_url']}',
+                                        style: TextStyle(fontFamily: 'Estedad', fontSize: 10.5, color: c.primary),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, MediaQuery.of(context).viewInsets.bottom + 12),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'پیوست تصویر',
+                  onPressed: _pickAttachment,
+                  icon: Icon(Icons.attach_file_rounded, color: _attachmentUrl != null ? c.success : c.textSecondary),
+                ),
+                Expanded(
+                  child: TextField(
+                    controller: _replyCtrl,
+                    style: TextStyle(fontFamily: 'Estedad', fontSize: 13, color: c.textPrimary),
+                    decoration: const InputDecoration(hintText: 'پاسخ پشتیبانی را بنویسید...'),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  onPressed: _sending ? null : _sendReply,
+                  icon: Icon(Icons.send_rounded, color: c.primary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CreateTicketSheet extends StatefulWidget {
+  final VoidCallback onCreated;
+  const _CreateTicketSheet({required this.onCreated});
+
+  @override
+  State<_CreateTicketSheet> createState() => _CreateTicketSheetState();
+}
+
+class _CreateTicketSheetState extends State<_CreateTicketSheet> {
+  List<Map<String, dynamic>> _users = [];
+  int? _selectedUserId;
+  final _subjectCtrl = TextEditingController();
+  final _msgCtrl = TextEditingController();
+  String? _attachmentUrl;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUsers();
+  }
+
+  @override
+  void dispose() {
+    _subjectCtrl.dispose();
+    _msgCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadUsers() async {
+    try {
+      final d = await context.read<AppProvider>().api.adminUsers(page: 1);
+      if (!mounted) return;
+      setState(() {
+        _users = _list(d['items']);
+        if (_users.isNotEmpty) _selectedUserId = int.tryParse('${_users.first['id']}');
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _pickAttachment() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+      if (x == null || !mounted) return;
+      final res = await context.read<AppProvider>().api.postMultipart('/api/forms/upload', 'file', x.path);
+      if (!mounted) return;
+      setState(() => _attachmentUrl = '${res['url'] ?? ''}');
+      karaToast(context, 'فایل پیوست آپلود شد.');
+    } catch (_) {
+      if (mounted) karaToast(context, 'آپلود ناموفق بود.', error: true);
+    }
+  }
+
+  Future<void> _send() async {
+    if (_selectedUserId == null || _subjectCtrl.text.trim().isEmpty || _msgCtrl.text.trim().isEmpty) {
+      karaToast(context, 'کاربر، موضوع و متن پیام را کامل کنید.', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/tickets/create', {
+        'user_id': _selectedUserId,
+        'subject': _subjectCtrl.text.trim(),
+        'message': _msgCtrl.text.trim(),
+        if (_attachmentUrl != null) 'attachment_url': _attachmentUrl,
+      });
+      if (!mounted) return;
+      Navigator.pop(context);
+      karaToast(context, 'تیکت برای کاربر ارسال شد.');
+      widget.onCreated();
+    } catch (_) {
+      if (mounted) karaToast(context, 'ارسال تیکت ناموفق بود.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18, 16, 18, MediaQuery.of(context).viewInsets.bottom + 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('ارسال تیکت / پیام به کاربر', style: TextStyle(fontFamily: 'Estedad', fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              value: _selectedUserId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'انتخاب کاربر'),
+              items: _users.map((u) {
+                final uid = int.tryParse('${u['id']}') ?? 0;
+                final name = stripEmojis('${u['full_name'] ?? ''}').trim();
+                final label = name.isNotEmpty ? '$name (${faDigits('$uid')})' : 'کاربر ${faDigits('$uid')}';
+                return DropdownMenuItem(value: uid, child: Text(label, overflow: TextOverflow.ellipsis));
+              }).toList(),
+              onChanged: (v) => setState(() => _selectedUserId = v),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: _subjectCtrl, decoration: const InputDecoration(labelText: 'موضوع تیکت')),
+            const SizedBox(height: 10),
+            TextField(controller: _msgCtrl, maxLines: 4, decoration: const InputDecoration(labelText: 'متن پیام')),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: _pickAttachment,
+                  icon: Icon(Icons.attach_file_rounded, color: _attachmentUrl != null ? c.success : c.primary),
+                  label: Text(_attachmentUrl != null ? 'فایل پیوست شد' : 'افزودن پیوست', style: const TextStyle(fontFamily: 'Estedad')),
+                ),
+                const Spacer(),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: c.primary, foregroundColor: Colors.white),
+                  onPressed: _busy ? null : _send,
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: Text(_busy ? 'در حال ارسال...' : 'ارسال پیام', style: const TextStyle(fontFamily: 'Estedad')),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2556,7 +2999,6 @@ class _SettingsTabState extends State<_SettingsTab> {
     _Field('kara_wallet_min', 'حداقل شارژ (تومان)', _Kind.number, 'wallet'),
     _Field('kara_wallet_max', 'حداکثر شارژ (تومان)', _Kind.number, 'wallet'),
     _Field('kara_wallet_presets', 'مقادیر پیشنهادی شارژ (تومان)', _Kind.list, 'wallet'),
-    _Field('usd_rate', 'نرخ دلار (تومان)', _Kind.number, 'wallet'),
     _Field('card_enabled', 'پرداخت کارت‌به‌کارت', _Kind.bool, 'wallet'),
     _Field('zarinpal_enabled', 'درگاه زرین‌پال', _Kind.bool, 'wallet'),
     _Field('zarinpal_sandbox', 'زرین‌پال آزمایشی', _Kind.bool, 'wallet'),
@@ -2802,7 +3244,12 @@ class _SettingsTabState extends State<_SettingsTab> {
             subtitle: sec.subtitle,
             icon: sec.icon,
           ),
-          ...sectionFields.map((f) {
+          if (_activeSection == 'wallet')
+            const _WalletGatewaysPanel()
+          else if (_activeSection == 'ai')
+            const _AiRouterPanel()
+          else
+            ...sectionFields.map((f) {
             final ctrl = _values[f.key];
             if (ctrl == null) return const SizedBox.shrink();
             final isBool = f.kind == _Kind.bool;
@@ -2981,62 +3428,77 @@ class _ServersTabState extends State<_ServersTab> {
             final svcCount = int.tryParse('${s['services_count'] ?? 0}') ?? 0;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: KaraCard(
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  final pid = int.tryParse('${s['id']}') ?? 0;
+                  if (pid > 0) {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: c.card,
+                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+                      builder: (_) => _ServerStatsSheet(panelId: pid, initial: s),
+                    );
+                  }
+                },
+                child: KaraCard(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(Icons.dns_rounded, size: 20, color: statusColor),
                       ),
-                      child: Icon(Icons.dns_rounded, size: 20, color: statusColor),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  stripEmojis('${s['name'] ?? 'پنل'}'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    stripEmojis('${s['name'] ?? 'پنل'}'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              KaraChip(
-                                label: '${s['type'] ?? 'vpn'}'.toUpperCase(),
-                                color: c.primary,
-                                filled: false,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${s['base_url'] ?? ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'سرویس‌های متصل: ${faFormatInt(svcCount)}',
-                            style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'Estedad'),
-                          ),
-                        ],
+                                const SizedBox(width: 6),
+                                KaraChip(
+                                  label: '${s['type'] ?? 'vpn'}'.toUpperCase(),
+                                  color: c.primary,
+                                  filled: false,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${s['base_url'] ?? ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'سرویس‌های متصل: ${faFormatInt(svcCount)} • برای جزئیات لمس کنید',
+                              style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'Estedad'),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    KaraChip(
-                      label: !active ? 'غیرفعال' : (online ? 'آنلاین' : 'آفلاین'),
-                      color: statusColor,
-                      filled: true,
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      KaraChip(
+                        label: !active ? 'غیرفعال' : (online ? 'آنلاین' : 'آفلاین'),
+                        color: statusColor,
+                        filled: true,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -3791,5 +4253,620 @@ class _ShopTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const MyShopScreen(embedded: true);
+  }
+}
+
+class _ServerStatsSheet extends StatefulWidget {
+  final int panelId;
+  final Map<String, dynamic> initial;
+  const _ServerStatsSheet({required this.panelId, required this.initial});
+
+  @override
+  State<_ServerStatsSheet> createState() => _ServerStatsSheetState();
+}
+
+class _ServerStatsSheetState extends State<_ServerStatsSheet> {
+  Map<String, dynamic>? _data;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = await context.read<AppProvider>().api.get('/api/admin/servers/${widget.panelId}/stats');
+      if (mounted) setState(() { _data = d; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final panel = (_data?['panel'] as Map?)?.cast<String, dynamic>() ?? widget.initial;
+    final sys = (_data?['system'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final online = panel['online'] == true;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.dns_rounded, color: online ? c.success : c.danger, size: 24),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  stripEmojis('${panel['name'] ?? 'سرور'}'),
+                  style: TextStyle(fontFamily: 'Estedad', fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                ),
+              ),
+              KaraChip(label: online ? 'آنلاین' : 'آفلاین', color: online ? c.success : c.danger, filled: true),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_loading)
+            Center(child: Padding(padding: const EdgeInsets.all(24), child: CircularProgressIndicator(color: c.primary)))
+          else ...[
+            KaraCard(
+              child: Column(
+                children: [
+                  _InfoRow(label: 'نوع پنل', value: '${panel['type'] ?? ''}'.toUpperCase()),
+                  _InfoRow(label: 'آدرس پنل', value: '${panel['base_url'] ?? ''}'),
+                  _InfoRow(label: 'سرویس‌های فعال', value: faFormatInt(num.tryParse('${panel['active_services'] ?? 0}') ?? 0)),
+                  _InfoRow(label: 'کل سرویس‌ها', value: faFormatInt(num.tryParse('${panel['total_services'] ?? 0}') ?? 0)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            KaraCard(
+              child: Column(
+                children: [
+                  _InfoRow(label: 'سیستم‌عامل سرور', value: '${sys['os'] ?? 'Linux'}'),
+                  _InfoRow(label: 'مصرف پردازنده (CPU)', value: '${faDigits('${sys['cpu_pct'] ?? 0}')}٪'),
+                  _InfoRow(label: 'مصرف رم (RAM)', value: '${faFormatInt(num.tryParse('${sys['ram_used_mb'] ?? 0}') ?? 0)} / ${faFormatInt(num.tryParse('${sys['ram_total_mb'] ?? 0}') ?? 0)} مگابایت (${faDigits('${sys['ram_pct'] ?? 0}')}٪)'),
+                  _InfoRow(label: 'فضای دیسک', value: '${faDigits('${sys['disk_used_gb'] ?? 0}')} / ${faDigits('${sys['disk_total_gb'] ?? 0}')} گیگابایت (${faDigits('${sys['disk_pct'] ?? 0}')}٪)'),
+                  _InfoRow(label: 'آپتایم سرور', value: '${faDigits('${sys['uptime_hours'] ?? 0}')} ساعت'),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _WalletGatewaysPanel extends StatefulWidget {
+  const _WalletGatewaysPanel();
+
+  @override
+  State<_WalletGatewaysPanel> createState() => _WalletGatewaysPanelState();
+}
+
+class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
+  bool _loading = true;
+  bool _saving = false;
+
+  int _minCharge = 50000;
+  int _maxCharge = 100000000;
+
+  bool _cardEnabled = true;
+  final _cardNumCtrl = TextEditingController();
+  final _cardHolderCtrl = TextEditingController();
+  final _cardBankCtrl = TextEditingController();
+
+  bool _zpEnabled = false;
+  bool _zpSandbox = false;
+  final _zpMerchantCtrl = TextEditingController();
+
+  bool _cpEnabled = false;
+  final _cpKeyCtrl = TextEditingController();
+
+  bool _npEnabled = false;
+  final _npKeyCtrl = TextEditingController();
+
+  List<Map<String, dynamic>> _coins = [];
+  final Map<String, TextEditingController> _coinCtrls = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _cardNumCtrl.dispose();
+    _cardHolderCtrl.dispose();
+    _cardBankCtrl.dispose();
+    _zpMerchantCtrl.dispose();
+    _cpKeyCtrl.dispose();
+    _npKeyCtrl.dispose();
+    for (final c in _coinCtrls.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final api = context.read<AppProvider>().api;
+      final gw = await api.get('/api/admin/gateways');
+      final st = await api.adminSettings();
+      final map = (st['settings'] as Map?) ?? const {};
+      if (!mounted) return;
+      setState(() {
+        _minCharge = int.tryParse('${map['kara_wallet_min'] ?? 50000}') ?? 50000;
+        _maxCharge = int.tryParse('${map['kara_wallet_max'] ?? 100000000}') ?? 100000000;
+
+        final card = (gw['card'] as Map?) ?? const {};
+        _cardEnabled = card['enabled'] == true;
+        _cardNumCtrl.text = '${card['card_number'] ?? ''}';
+        _cardHolderCtrl.text = '${card['holder_name'] ?? ''}';
+        _cardBankCtrl.text = '${card['bank_name'] ?? ''}';
+
+        final zp = (gw['zarinpal'] as Map?) ?? const {};
+        _zpEnabled = zp['enabled'] == true;
+        _zpSandbox = zp['sandbox'] == true;
+        _zpMerchantCtrl.text = '${zp['merchant_id'] ?? ''}';
+
+        final cp = (gw['cubepay'] as Map?) ?? const {};
+        _cpEnabled = cp['enabled'] == true;
+        _cpKeyCtrl.text = '${cp['api_key'] ?? ''}';
+
+        final np = (gw['nowpayments'] as Map?) ?? const {};
+        _npEnabled = np['enabled'] == true;
+        _npKeyCtrl.text = '${np['api_key'] ?? ''}';
+
+        _coins = _list(gw['crypto_catalog']);
+        for (final coin in _coins) {
+          final id = '${coin['id']}';
+          _coinCtrls[id] = TextEditingController(text: '${coin['address'] ?? ''}');
+        }
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _saveAll() async {
+    setState(() => _saving = true);
+    try {
+      final api = context.read<AppProvider>().api;
+      await api.adminSaveSettings({
+        'kara_wallet_min': _minCharge,
+        'kara_wallet_max': _maxCharge,
+      });
+      final cryptoMap = <String, dynamic>{};
+      for (final coin in _coins) {
+        final id = '${coin['id']}';
+        cryptoMap[id] = {
+          'enabled': coin['enabled'] == true,
+          'address': _coinCtrls[id]?.text.trim() ?? '',
+        };
+      }
+      await api.post('/api/admin/gateways', {
+        'card': {
+          'enabled': _cardEnabled,
+          'card_number': _cardNumCtrl.text.trim(),
+          'holder_name': _cardHolderCtrl.text.trim(),
+          'bank_name': _cardBankCtrl.text.trim(),
+        },
+        'zarinpal': {
+          'enabled': _zpEnabled,
+          'sandbox': _zpSandbox,
+          'merchant_id': _zpMerchantCtrl.text.trim(),
+        },
+        'cubepay': {
+          'enabled': _cpEnabled,
+          'api_key': _cpKeyCtrl.text.trim(),
+        },
+        'nowpayments': {
+          'enabled': _npEnabled,
+          'api_key': _npKeyCtrl.text.trim(),
+        },
+        'crypto_coins': cryptoMap,
+      });
+      if (!mounted) return;
+      karaToast(context, 'تنظیمات کیف‌پول و درگاه‌ها ذخیره شد.');
+    } catch (_) {
+      if (mounted) karaToast(context, 'ذخیره ناموفق بود.', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    if (_loading) return Center(child: Padding(padding: const EdgeInsets.all(24), child: CircularProgressIndicator(color: c.primary)));
+    const minOpts = [20000, 50000, 100000, 200000];
+    const maxOpts = [10000000, 50000000, 100000000, 200000000];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KaraCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('حداقل مبلغ شارژ', style: TextStyle(fontFamily: 'Estedad', fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: minOpts.map((v) {
+                  final sel = _minCharge == v;
+                  return ChoiceChip(
+                    label: Text('${faFormatInt(v)} ت', style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
+                    selected: sel,
+                    selectedColor: c.primary,
+                    onSelected: (_) => setState(() => _minCharge = v),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              Text('حداکثر مبلغ شارژ', style: TextStyle(fontFamily: 'Estedad', fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: maxOpts.map((v) {
+                  final sel = _maxCharge == v;
+                  return ChoiceChip(
+                    label: Text('${faFormatInt(v ~/ 1000000)} میلیون', style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
+                    selected: sel,
+                    selectedColor: c.primary,
+                    onSelected: (_) => setState(() => _maxCharge = v),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        _gatewayCard(
+          c: c,
+          title: 'کارت به کارت',
+          icon: Icons.payments_rounded,
+          enabled: _cardEnabled,
+          onToggle: (v) => setState(() => _cardEnabled = v),
+          children: [
+            TextField(controller: _cardNumCtrl, decoration: const InputDecoration(labelText: 'شماره کارت')),
+            const SizedBox(height: 8),
+            TextField(controller: _cardHolderCtrl, decoration: const InputDecoration(labelText: 'نام صاحب کارت')),
+            const SizedBox(height: 8),
+            TextField(controller: _cardBankCtrl, decoration: const InputDecoration(labelText: 'نام بانک')),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _gatewayCard(
+          c: c,
+          title: 'درگاه زرین‌پال',
+          icon: Icons.account_balance_wallet_rounded,
+          enabled: _zpEnabled,
+          onToggle: (v) => setState(() => _zpEnabled = v),
+          children: [
+            TextField(controller: _zpMerchantCtrl, decoration: const InputDecoration(labelText: 'Merchant ID زرین‌پال')),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('حالت آزمایشی (Sandbox)', style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5)),
+              value: _zpSandbox,
+              onChanged: (v) => setState(() => _zpSandbox = v),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _gatewayCard(
+          c: c,
+          title: 'درگاه کیوبی‌پی (CubePay)',
+          icon: Icons.credit_card_rounded,
+          enabled: _cpEnabled,
+          onToggle: (v) => setState(() => _cpEnabled = v),
+          children: [
+            TextField(controller: _cpKeyCtrl, decoration: const InputDecoration(labelText: 'کلید API کیوبی‌پی')),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _gatewayCard(
+          c: c,
+          title: 'درگاه ارز دیجیتال (NowPayments / ولت)',
+          icon: Icons.currency_bitcoin_rounded,
+          enabled: _npEnabled,
+          onToggle: (v) => setState(() => _npEnabled = v),
+          children: [
+            TextField(controller: _npKeyCtrl, decoration: const InputDecoration(labelText: 'کلید API NowPayments')),
+            const SizedBox(height: 12),
+            Text('انتخاب و تنظیم ارزهای کریپتو', style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+            const SizedBox(height: 8),
+            ..._coins.map((coin) {
+              final id = '${coin['id']}';
+              final sym = '${coin['symbol']}';
+              final on = coin['enabled'] == true;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: c.bg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: on ? c.primary.withValues(alpha: 0.45) : c.cardBorder),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: c.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Text(sym, style: TextStyle(fontFamily: '', fontSize: 9.5, fontWeight: FontWeight.w900, color: c.primary)),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text('${coin['name']} • ${coin['network']}', style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                        ),
+                        Switch(
+                          value: on,
+                          activeColor: c.primary,
+                          onChanged: (v) => setState(() => coin['enabled'] = v),
+                        ),
+                      ],
+                    ),
+                    if (on) ...[
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _coinCtrls[id],
+                        decoration: InputDecoration(labelText: 'آدرس ولت $sym (${coin['network']})', isDense: true),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+        const SizedBox(height: 14),
+        KaraPrimaryButton(
+          label: _saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات درگاه‌ها و کریپتو',
+          icon: Icons.save_rounded,
+          expand: true,
+          onPressed: _saving ? null : _saveAll,
+        ),
+      ],
+    );
+  }
+
+  Widget _gatewayCard({
+    required KaraColors c,
+    required String title,
+    required IconData icon,
+    required bool enabled,
+    required ValueChanged<bool> onToggle,
+    required List<Widget> children,
+  }) {
+    return KaraCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: enabled ? c.primary : c.textSecondary, size: 22),
+              const SizedBox(width: 10),
+              Expanded(child: Text(title, style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
+              Switch(value: enabled, activeColor: c.primary, onChanged: onToggle),
+            ],
+          ),
+          if (enabled) ...[
+            const SizedBox(height: 10),
+            ...children,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AiRouterPanel extends StatefulWidget {
+  const _AiRouterPanel();
+
+  @override
+  State<_AiRouterPanel> createState() => _AiRouterPanelState();
+}
+
+class _AiRouterPanelState extends State<_AiRouterPanel> {
+  bool _loading = true;
+  bool _saving = false;
+  bool _testing = false;
+  bool _enabled = false;
+  bool _autoModel = true;
+  bool _keySet = false;
+  String _preset = 'support';
+  String _keyMask = '';
+  String? _testResult;
+  final _keyCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _keyCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = await context.read<AppProvider>().api.get('/api/admin/ai/config');
+      if (!mounted) return;
+      setState(() {
+        _enabled = d['enabled'] == true;
+        _autoModel = d['auto_model'] != false;
+        _preset = '${d['preset'] ?? 'support'}';
+        _keySet = d['api_key_set'] == true;
+        _keyMask = '${d['api_key_masked'] ?? ''}';
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/admin/ai/config', {
+        'enabled': _enabled,
+        'auto_model': _autoModel,
+        'preset': _preset,
+        if (_keyCtrl.text.trim().isNotEmpty) 'api_key': _keyCtrl.text.trim(),
+      });
+      if (!mounted) return;
+      _keyCtrl.clear();
+      setState(() => _keySet = res['api_key_set'] == true);
+      karaToast(context, 'تنظیمات OpenRouter ذخیره شد.');
+    } catch (_) {
+      if (mounted) karaToast(context, 'ذخیره ناموفق بود.', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _test() async {
+    setState(() { _testing = true; _testResult = null; });
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/admin/ai/test', const {});
+      if (!mounted) return;
+      if (res['ok'] == true) {
+        setState(() {
+          _testResult = 'موفق • مدل انتخابی: ${res['model_used']} (${faFormatInt(num.tryParse('${res['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)\nپاسخ: ${res['reply']}';
+        });
+      } else {
+        setState(() => _testResult = 'خطا: ${res['error']}');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _testResult = 'خطا در تست: $e');
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    if (_loading) return Center(child: Padding(padding: const EdgeInsets.all(24), child: CircularProgressIndicator(color: c.primary)));
+    const presets = [
+      (id: 'support', label: 'پشتیبان فروش و راهنما'),
+      (id: 'formal', label: 'پاسخگوی سریع و رسمی'),
+      (id: 'vpn', label: 'متخصص فنی قندشکن'),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KaraCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.auto_awesome_rounded, color: c.primary, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('اتصال هوشمند OpenRouter', style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
+                  KaraChip(label: _keySet ? 'متصل' : 'نیاز به کلید API', color: _keySet ? c.success : c.warning, filled: true),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('دستیار هوشمند فعال باشد', style: TextStyle(fontFamily: 'Estedad', fontSize: 13)),
+                value: _enabled,
+                activeColor: c.primary,
+                onChanged: (v) => setState(() => _enabled = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('انتخاب رندوم ارزان‌ترین مدل + تعویض خودکار', style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5)),
+                subtitle: const Text('در صورت خطا یا تاخیر یک مدل، خودکار به مدل بعدی می‌رود', style: TextStyle(fontFamily: 'Estedad', fontSize: 10.5)),
+                value: _autoModel,
+                activeColor: c.primary,
+                onChanged: (v) => setState(() => _autoModel = v),
+              ),
+              const SizedBox(height: 8),
+              Text('شخصیت پاسخ‌گویی', style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: presets.map((p) {
+                  final sel = _preset == p.id;
+                  return ChoiceChip(
+                    label: Text(p.label, style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
+                    selected: sel,
+                    selectedColor: c.primary,
+                    onSelected: (_) => setState(() => _preset = p.id),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _keyCtrl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'کلید OpenRouter API',
+                  hintText: _keySet ? 'کلید ذخیره شده ($_keyMask) — برای تغییر بنویسید' : 'sk-or-v1-...',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: KaraPrimaryButton(
+                      label: _saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات',
+                      icon: Icons.save_rounded,
+                      expand: true,
+                      onPressed: _saving ? null : _save,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: KaraGhostButton(
+                      label: _testing ? 'در حال تست...' : 'تست زنده اتصال',
+                      icon: Icons.bolt_rounded,
+                      color: c.success,
+                      onPressed: _testing ? null : _test,
+                    ),
+                  ),
+                ],
+              ),
+              if (_testResult != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: c.bg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: c.cardBorder),
+                  ),
+                  child: Text(_testResult!, style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, height: 1.6, color: c.textPrimary)),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
