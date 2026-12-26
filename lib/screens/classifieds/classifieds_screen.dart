@@ -357,7 +357,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
         icon: const Icon(Icons.add_rounded),
         label: const Text(
           'ثبت آگهی',
-          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -373,11 +373,11 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
               controller: _searchCtrl,
               onChanged: (v) => setState(() => _query = v),
               onSubmitted: (_) => _loadAds(),
-              style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+              style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'جستجو در آگهی‌ها...',
-                hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+                hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
                 prefixIcon: Icon(Icons.search_rounded, color: c.textSecondary, size: 20),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -456,7 +456,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
                     style: TextStyle(
                       color: selected ? Colors.white : c.textSecondary,
                       fontSize: 12,
-                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                       fontWeight: selected ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
@@ -485,7 +485,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
           Expanded(
             child: Text(
               'نمایش آگهی‌های نمونه — اتصال به سرور برقرار نشد.',
-              style: TextStyle(color: c.warning, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: c.warning, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
           ),
         ],
@@ -548,7 +548,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
               child: Text(
                 'حذف همه',
                 style: TextStyle(
-                    color: c.danger, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                    color: c.danger, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
               ),
             ),
           ),
@@ -575,7 +575,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
             Text(
               label,
               style: TextStyle(
-                  color: c.primary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                  color: c.primary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
             ),
             const SizedBox(width: 5),
             GestureDetector(
@@ -656,13 +656,13 @@ class _EmptyState extends StatelessWidget {
             Text(
               'آگهی‌ای پیدا نشد',
               style: TextStyle(
-                  color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
             const SizedBox(height: 8),
             Text(
               'فیلترها را تغییر دهید یا عبارت دیگری را جستجو کنید.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
           ],
         ),
@@ -735,7 +735,7 @@ class _AdCard extends StatelessWidget {
                       child: const Text(
                         'ویژه',
                         style: TextStyle(
-                            color: Colors.white, fontSize: 10, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                            color: Colors.white, fontSize: 10, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -751,7 +751,7 @@ class _AdCard extends StatelessWidget {
                     child: Text(
                       timeAgo(_str(ad['created_at'])),
                       style: const TextStyle(
-                          color: Colors.white, fontSize: 10, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                          color: Colors.white, fontSize: 10, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
@@ -770,14 +770,14 @@ class _AdCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                              color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         formatPrice(price),
                         style: TextStyle(
-                            color: c.primary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                            color: c.primary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       ),
                     ],
                   ),
@@ -788,7 +788,7 @@ class _AdCard extends StatelessWidget {
                       const SizedBox(width: 5),
                       Text(
                         cat.label,
-                        style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                        style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       ),
                       const SizedBox(width: 10),
                       Icon(Icons.location_on_rounded, size: 13, color: c.textSecondary),
@@ -798,7 +798,7 @@ class _AdCard extends StatelessWidget {
                           [city, hood].where((e) => e.isNotEmpty).join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         ),
                       ),
                     ],
@@ -854,7 +854,7 @@ class _AdImage extends StatelessWidget {
               Text(
                 'بدون تصویر',
                 style: TextStyle(
-                    color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                    color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -983,7 +983,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   Text(
                     'فیلترها',
                     style: TextStyle(
-                        color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                        color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
@@ -1002,13 +1002,13 @@ class _FilterSheetState extends State<_FilterSheet> {
                   prefixIcon: Icon(Icons.location_city_rounded, color: c.textSecondary, size: 20),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 ),
-                style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+                style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
                 hint: Text('همه شهرها',
-                    style: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
+                    style: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13)),
                 items: [
                   ..._cityNames().map((name) => DropdownMenuItem<String>(
                         value: name,
-                        child: Text(name, style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
+                        child: Text(name, style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13)),
                       )),
                 ],
                 onChanged: (v) => setState(() {
@@ -1027,15 +1027,15 @@ class _FilterSheetState extends State<_FilterSheet> {
                   prefixIcon: Icon(Icons.map_rounded, color: c.textSecondary, size: 20),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 ),
-                style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+                style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
                 hint: Text(
                   _city == null ? 'ابتدا شهر را انتخاب کنید' : 'همه محله‌ها',
-                  style: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+                  style: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
                 ),
                 items: [
                   ...neighborhoods.map((name) => DropdownMenuItem<String>(
                         value: name,
-                        child: Text(name, style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
+                        child: Text(name, style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13)),
                       )),
                 ],
                 onChanged: _city == null ? null : (v) => setState(() => _hood = v),
@@ -1063,7 +1063,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   activeColor: c.primary,
                   title: Text(
                     'فقط آگهی‌های عکس‌دار',
-                    style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 ),
               ),
@@ -1077,7 +1077,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   child: const Center(
                     child: Text(
                       'اعمال فیلتر',
-                      style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                     ),
                   ),
                 ),
@@ -1092,17 +1092,17 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   Widget _label(KaraColors c, String text) => Text(
         text,
-        style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+        style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
       );
 
   Widget _priceField(KaraColors c, TextEditingController ctrl, String hint) {
     return TextField(
       controller: ctrl,
       keyboardType: TextInputType.number,
-      style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+      style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11),
+        hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
@@ -1150,7 +1150,7 @@ class _AdDetailState extends State<_AdDetail> {
         SnackBar(
           content: const Text(
             'برای ذخیرهٔ علاقه‌مندی وارد حساب خود شوید.',
-            style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -1171,7 +1171,7 @@ class _AdDetailState extends State<_AdDetail> {
         final c = KaraColors.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('ثبت علاقه‌مندی ناموفق بود', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+            content: const Text('ثبت علاقه‌مندی ناموفق بود', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
             backgroundColor: c.danger,
             behavior: SnackBarBehavior.floating,
           ),
@@ -1189,7 +1189,7 @@ class _AdDetailState extends State<_AdDetail> {
       final c = KaraColors.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('شماره تماس فروشنده ثبت نشده است', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+          content: const Text('شماره تماس فروشنده ثبت نشده است', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           backgroundColor: c.warning,
           behavior: SnackBarBehavior.floating,
         ),
@@ -1203,7 +1203,7 @@ class _AdDetailState extends State<_AdDetail> {
       final c = KaraColors.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تماس با $phone', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+          content: Text('تماس با $phone', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           backgroundColor: c.primary,
           behavior: SnackBarBehavior.floating,
         ),
@@ -1215,7 +1215,7 @@ class _AdDetailState extends State<_AdDetail> {
     final c = KaraColors.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('گفتگو با فروشنده به‌زودی فعال می‌شود', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+        content: const Text('گفتگو با فروشنده به‌زودی فعال می‌شود', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         backgroundColor: c.primary,
         behavior: SnackBarBehavior.floating,
       ),
@@ -1281,7 +1281,7 @@ class _AdDetailState extends State<_AdDetail> {
                           Text(
                             cat.label,
                             style: TextStyle(
-                                color: c.primary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                                color: c.primary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -1289,7 +1289,7 @@ class _AdDetailState extends State<_AdDetail> {
                     const Spacer(),
                     Text(
                       timeAgo(_str(ad['created_at'])),
-                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                     ),
                   ],
                 ),
@@ -1297,12 +1297,12 @@ class _AdDetailState extends State<_AdDetail> {
                 Text(
                   title,
                   style: TextStyle(
-                      color: c.textPrimary, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], height: 1.5),
+                      color: c.textPrimary, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], height: 1.5),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   formatPrice(price),
-                  style: TextStyle(color: c.primary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.primary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -1311,7 +1311,7 @@ class _AdDetailState extends State<_AdDetail> {
                     const SizedBox(width: 4),
                     Text(
                       [city, hood].where((e) => e.isNotEmpty).join(' · '),
-                      style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                     ),
                   ],
                 ),
@@ -1320,7 +1320,7 @@ class _AdDetailState extends State<_AdDetail> {
                 const SizedBox(height: 8),
                 Text(
                   description,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], height: 1.9),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], height: 1.9),
                 ),
                 if (specs is Map && specs.isNotEmpty) ...[
                   const SizedBox(height: 22),
@@ -1375,7 +1375,7 @@ class _AdDetailState extends State<_AdDetail> {
                   child: const Center(
                     child: Text(
                       'تماس با فروشنده',
-                      style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                     ),
                   ),
                 ),
@@ -1425,7 +1425,7 @@ class _AdDetailState extends State<_AdDetail> {
                 child: Text(
                   '${formatFa(_page + 1)}/${formatFa(images.length)}',
                   style: const TextStyle(
-                      color: Colors.white, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                      color: Colors.white, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -1462,7 +1462,7 @@ class _AdDetailState extends State<_AdDetail> {
           const SizedBox(width: 8),
           Text(
             text,
-            style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           ),
         ],
       );
@@ -1490,7 +1490,7 @@ class _AdDetailState extends State<_AdDetail> {
                 Expanded(
                   child: Text(
                     '${e.key}',
-                    style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 ),
                 Expanded(
@@ -1498,7 +1498,7 @@ class _AdDetailState extends State<_AdDetail> {
                     '${e.value}',
                     textAlign: TextAlign.end,
                     style: TextStyle(
-                        color: c.textPrimary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                        color: c.textPrimary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -1536,12 +1536,12 @@ class _AdDetailState extends State<_AdDetail> {
                 const SizedBox(height: 6),
                 Text(
                   hood,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'مشاهده روی نقشه',
-                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
               ],
             ),
@@ -1575,7 +1575,7 @@ class _AdDetailState extends State<_AdDetail> {
             child: Center(
               child: Text(
                 initials,
-                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
             ),
           ),
@@ -1586,12 +1586,12 @@ class _AdDetailState extends State<_AdDetail> {
               children: [
                 Text(
                   name,
-                  style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   phone.isEmpty ? 'شماره تماس ثبت نشده' : phone,
-                  style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
               ],
             ),
@@ -1612,7 +1612,7 @@ class _AdDetailState extends State<_AdDetail> {
                   const SizedBox(width: 5),
                   Text(
                     'تماس',
-                    style: TextStyle(color: c.primary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                    style: TextStyle(color: c.primary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -1635,7 +1635,7 @@ class _AdDetailState extends State<_AdDetail> {
                   const SizedBox(width: 5),
                   Text(
                     'چت',
-                    style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold),
+                    style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -1834,7 +1834,7 @@ class _NewAdFormState extends State<_NewAdForm> {
       final c = KaraColors.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('انتخاب عکس ممکن نشد', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+          content: const Text('انتخاب عکس ممکن نشد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           backgroundColor: c.danger,
           behavior: SnackBarBehavior.floating,
         ),
@@ -1977,7 +1977,7 @@ class _NewAdFormState extends State<_NewAdForm> {
             _photos.length < _minPhotos
                 ? 'آگهی ثبت شد (کمتر از حداقل عکس)'
                 : 'آگهی شما با موفقیت ثبت شد',
-            style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           ),
           backgroundColor: c.success,
           behavior: SnackBarBehavior.floating,
@@ -2027,7 +2027,7 @@ class _NewAdFormState extends State<_NewAdForm> {
                   Expanded(
                     child: Text(
                       _error!,
-                      style: TextStyle(color: c.danger, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: c.danger, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                     ),
                   ),
                 ],
@@ -2087,7 +2087,7 @@ class _NewAdFormState extends State<_NewAdForm> {
                         : Text(
                             _step == 3 ? 'ثبت آگهی' : 'مرحله بعد',
                             style: const TextStyle(
-                                color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                           ),
                   ),
                 ),
@@ -2131,7 +2131,7 @@ class _NewAdFormState extends State<_NewAdForm> {
                                   style: TextStyle(
                                     color: active ? Colors.white : c.textSecondary,
                                     fontSize: 10,
-                                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -2158,7 +2158,7 @@ class _NewAdFormState extends State<_NewAdForm> {
                     style: TextStyle(
                       color: active ? c.primary : c.textSecondary,
                       fontSize: 10,
-                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                       fontWeight: active ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
@@ -2215,7 +2215,7 @@ class _NewAdFormState extends State<_NewAdForm> {
                   style: TextStyle(
                     color: selected ? Colors.white : c.textPrimary,
                     fontSize: 12,
-                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -2234,15 +2234,15 @@ class _NewAdFormState extends State<_NewAdForm> {
       children: [
         Text(
           'عنوان آگهی',
-          style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+          style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
         ),
         const SizedBox(height: 8),
         TextField(
           controller: _titleCtrl,
-          style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+          style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
           decoration: InputDecoration(
             hintText: 'مثال: آپارتمان ۸۵ متری در سعادت‌آباد',
-            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12),
+            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12),
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
@@ -2250,12 +2250,12 @@ class _NewAdFormState extends State<_NewAdForm> {
         const SizedBox(height: 22),
         Text(
           'مشخصات ${_category != null ? _catOf(_category!).label : ''}',
-          style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+          style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
         ),
         const SizedBox(height: 4),
         Text(
           'فیلدها بر اساس دسته‌بندی انتخابی شما نمایش داده می‌شوند.',
-          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
         ),
         const SizedBox(height: 14),
         if (fields.isEmpty)
@@ -2268,7 +2268,7 @@ class _NewAdFormState extends State<_NewAdForm> {
             ),
             child: Text(
               'برای این دسته‌بندی فیلد اختصاصی تعریف نشده است. در مرحله بعد جزئیات را وارد کنید.',
-              style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
           ),
         ...fields.map((f) => _buildField(c, f)),
@@ -2291,16 +2291,16 @@ class _NewAdFormState extends State<_NewAdForm> {
                 value: current,
                 isExpanded: true,
                 dropdownColor: c.surface,
-                style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+                style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
                 decoration: InputDecoration(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   hintText: f.label,
-                  hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+                  hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
                 ),
                 items: (f.options ?? const <String>[])
                     .map((o) => DropdownMenuItem<String>(
                           value: o,
-                          child: Text(o, style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
+                          child: Text(o, style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13)),
                         ))
                     .toList(),
                 onChanged: (v) => setState(() => _values[f.key] = v),
@@ -2324,7 +2324,7 @@ class _NewAdFormState extends State<_NewAdForm> {
               activeColor: c.primary,
               title: Text(
                 f.label,
-                style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
             ),
           ),
@@ -2340,10 +2340,10 @@ class _NewAdFormState extends State<_NewAdForm> {
               TextField(
                 controller: _ctrlFor(f.key),
                 maxLines: 4,
-                style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+                style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
                 decoration: InputDecoration(
                   hintText: f.hint ?? f.label,
-                  hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12),
+                  hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12),
                 ),
                 onChanged: (v) => _values[f.key] = v,
               ),
@@ -2362,10 +2362,10 @@ class _NewAdFormState extends State<_NewAdForm> {
               TextField(
                 controller: _ctrlFor(f.key),
                 keyboardType: isNumber ? TextInputType.number : TextInputType.text,
-                style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+                style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
                 decoration: InputDecoration(
                   hintText: f.hint ?? f.label,
-                  hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12),
+                  hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12),
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 ),
@@ -2382,12 +2382,12 @@ class _NewAdFormState extends State<_NewAdForm> {
       children: [
         Text(
           f.label,
-          style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+          style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
         ),
         if (f.required)
           Text(
             ' *',
-            style: TextStyle(color: c.danger, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.danger, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           ),
       ],
     );
@@ -2405,14 +2405,14 @@ class _NewAdFormState extends State<_NewAdForm> {
           children: [
             Text(
               'تصاویر آگهی',
-              style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
             Text(
               '${formatFa(_photos.length)} از ${formatFa(_minPhotos)} عکس',
               style: TextStyle(
                 color: warn ? c.danger : c.success,
                 fontSize: 12,
-                fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -2421,7 +2421,7 @@ class _NewAdFormState extends State<_NewAdForm> {
         const SizedBox(height: 6),
         Text(
           'برای آگهی‌های پرطرفدار حداقل ۱۰ عکس باکیفیت توصیه می‌شود.',
-          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
         ),
         const SizedBox(height: 14),
         GridView.builder(
@@ -2496,7 +2496,7 @@ class _NewAdFormState extends State<_NewAdForm> {
                 Expanded(
                   child: Text(
                     '${formatFa(remaining)} عکس دیگر لازم است. ثبت آگهی بدون حداقل عکس ممکن است امکان‌پذیر نباشد.',
-                    style: TextStyle(color: c.danger, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.danger, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 ),
               ],
@@ -2512,23 +2512,23 @@ class _NewAdFormState extends State<_NewAdForm> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Text('موقعیت', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+        Text('موقعیت', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           value: _city,
           isExpanded: true,
           dropdownColor: c.surface,
-          style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+          style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
           decoration: InputDecoration(
             prefixIcon: Icon(Icons.location_city_rounded, color: c.textSecondary, size: 20),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             hintText: 'شهر را انتخاب کنید',
-            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
           ),
           items: _cityNames()
               .map((name) => DropdownMenuItem<String>(
                     value: name,
-                    child: Text(name, style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
+                    child: Text(name, style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13)),
                   ))
               .toList(),
           onChanged: (v) => setState(() {
@@ -2541,56 +2541,56 @@ class _NewAdFormState extends State<_NewAdForm> {
           value: _neighborhood,
           isExpanded: true,
           dropdownColor: c.surface,
-          style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+          style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
           decoration: InputDecoration(
             prefixIcon: Icon(Icons.map_rounded, color: c.textSecondary, size: 20),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             hintText: _city == null ? 'ابتدا شهر را انتخاب کنید' : 'محله را انتخاب کنید',
-            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
           ),
           items: neighborhoods
               .map((name) => DropdownMenuItem<String>(
                     value: name,
-                    child: Text(name, style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
+                    child: Text(name, style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13)),
                   ))
               .toList(),
           onChanged: _city == null ? null : (v) => setState(() => _neighborhood = v),
         ),
         const SizedBox(height: 18),
-        Text('قیمت (تومان)', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+        Text('قیمت (تومان)', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         const SizedBox(height: 8),
         TextField(
           controller: _priceCtrl,
           keyboardType: TextInputType.number,
-          style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+          style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
           decoration: InputDecoration(
             hintText: 'برای قیمت توافقی عدد ۰ را وارد کنید',
-            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12),
+            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12),
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
         ),
         const SizedBox(height: 18),
-        Text('توضیحات', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+        Text('توضیحات', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         const SizedBox(height: 8),
         TextField(
           controller: _descCtrl,
           maxLines: 5,
-          style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13, height: 1.8),
+          style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, height: 1.8),
           decoration: InputDecoration(
             hintText: 'جزئیات بیشتری درباره آگهی بنویسید...',
-            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12),
+            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12),
           ),
         ),
         const SizedBox(height: 18),
-        Text('اطلاعات تماس', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+        Text('اطلاعات تماس', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         const SizedBox(height: 8),
         TextField(
           controller: _nameCtrl,
-          style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+          style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
           decoration: InputDecoration(
             hintText: 'نام و نام خانوادگی',
-            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12),
+            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12),
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
@@ -2599,10 +2599,10 @@ class _NewAdFormState extends State<_NewAdForm> {
         TextField(
           controller: _phoneCtrl,
           keyboardType: TextInputType.phone,
-          style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
+          style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13),
           decoration: InputDecoration(
             hintText: 'شماره تماس',
-            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12),
+            hintStyle: TextStyle(color: c.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12),
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
@@ -2623,7 +2623,7 @@ class _NewAdFormState extends State<_NewAdForm> {
                 Expanded(
                   child: Text(
                     'آگهی با ${formatFa(_photos.length)} عکس ثبت می‌شود (کمتر از حداقل).',
-                    style: TextStyle(color: c.warning, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.warning, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 ),
               ],

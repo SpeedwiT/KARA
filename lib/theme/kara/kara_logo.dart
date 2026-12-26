@@ -170,7 +170,7 @@ class KaraLogoWordmark extends StatelessWidget {
             Text(
               'کارا',
               style: TextStyle(
-                fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                 fontSize: size * 0.44,
                 fontWeight: FontWeight.w900,
                 color: textColor,
@@ -181,7 +181,7 @@ class KaraLogoWordmark extends StatelessWidget {
               Text(
                 'سوپر اپلیکیشن شما',
                 style: TextStyle(
-                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                   fontSize: size * 0.24,
                   color: muted,
                   height: 1.4,

@@ -93,7 +93,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
               backgroundColor: c.bg,
               elevation: 0,
               centerTitle: true,
-              title: const Text('آدرس سرور', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 16)),
+              title: const Text('آدرس سرور', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16)),
             )
           : null,
       body: SafeArea(
@@ -149,7 +149,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                 Text(
                   'این آدرس را در پایان نصب سرور به شما نشان داده شده است.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ).animate().fadeIn(delay: 520.ms, duration: 500.ms),
             ],
           ),
@@ -200,14 +200,14 @@ class _Header extends StatelessWidget {
             color: c.textPrimary,
             fontSize: 22,
             fontWeight: FontWeight.w900,
-            fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+            fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
           ),
         ),
         const SizedBox(height: 8),
         Text(
           'کارا روی سرور خودتان اجرا می‌شود. آدرسی را وارد کنید که نصب‌کننده در پایان به شما نشان داد.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: c.textSecondary, fontSize: 13, height: 1.9, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+          style: TextStyle(color: c.textSecondary, fontSize: 13, height: 1.9, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
         ),
       ],
     );
@@ -246,11 +246,11 @@ class _Field extends StatelessWidget {
           style: TextStyle(
             color: c.textPrimary,
             fontSize: 15,
-            fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+            fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
           ),
           decoration: InputDecoration(
             hintText: 'https://app.example.com',
-            hintStyle: TextStyle(color: c.textSecondary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            hintStyle: TextStyle(color: c.textSecondary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             filled: true,
             fillColor: c.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
@@ -277,7 +277,7 @@ class _Field extends StatelessWidget {
               Expanded(
                 child: Text(
                   error!,
-                  style: TextStyle(color: c.danger, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.danger, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
               ),
             ],
@@ -314,7 +314,7 @@ class _Hint extends StatelessWidget {
                   color: c.textPrimary,
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
-                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                 ),
               ),
             ],
@@ -325,7 +325,7 @@ class _Hint extends StatelessWidget {
             '«The KARA API address is: https://…»\n\n'
             'همان آدرس را اینجا کپی کنید. اگر دامنه ندارید، چیزی شبیه '
             'http://203.0.113.5:8080 است.',
-            style: TextStyle(color: c.textSecondary, fontSize: 11.5, height: 1.95, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.textSecondary, fontSize: 11.5, height: 1.95, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           ),
         ],
       ),
@@ -353,7 +353,7 @@ class _OkBanner extends StatelessWidget {
           Expanded(
             child: Text(
               'سرور کارا پاسخ داد. حالا وارد شوید.',
-              style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
           ),
         ],
@@ -393,7 +393,7 @@ class _Actions extends StatelessWidget {
                 : const Icon(Icons.wifi_tethering_rounded, size: 20),
             label: Text(
               checking ? 'در حال بررسی...' : 'بررسی اتصال',
-              style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 15, fontWeight: FontWeight.bold),
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.bold),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: c.card,
@@ -414,7 +414,7 @@ class _Actions extends StatelessWidget {
             icon: const Icon(Icons.arrow_forward_rounded, size: 20),
             label: const Text(
               'ادامه',
-              style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 15, fontWeight: FontWeight.bold),
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.bold),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: c.primary,

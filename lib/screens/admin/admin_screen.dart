@@ -203,19 +203,19 @@ class _AdminLoginState extends State<_AdminLogin> {
                 Text(
                   'ورود به پنل مدیریت',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: c.textPrimary, fontSize: 22, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 22, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'این بخش فقط برای مالک سرویس است. ورود با نام کاربری، رمز عبور و کلید مالکیت انجام می‌شود.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: c.textSecondary, fontSize: 12.5, height: 1.9, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 12.5, height: 1.9, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 28),
                 TextField(
                   controller: _username,
                   textInputAction: TextInputAction.next,
-                  style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   decoration: const InputDecoration(
                     labelText: 'نام کاربری مدیر',
                     hintText: 'شناسه عددی تلگرام یا نام کاربری مجاز',
@@ -227,7 +227,7 @@ class _AdminLoginState extends State<_AdminLogin> {
                   controller: _password,
                   obscureText: true,
                   textInputAction: TextInputAction.next,
-                  style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   decoration: const InputDecoration(
                     labelText: 'رمز عبور',
                     hintText: 'حداقل ۸ نویسه',
@@ -238,7 +238,7 @@ class _AdminLoginState extends State<_AdminLogin> {
                 TextField(
                   controller: _ownerKey,
                   obscureText: !_showKey,
-                  style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   decoration: InputDecoration(
                     labelText: 'کلید مالکیت',
                     hintText: 'در اولین ورود لازم است',
@@ -260,7 +260,7 @@ class _AdminLoginState extends State<_AdminLogin> {
                     Expanded(
                       child: Text(
                         'این دستگاه را معتبر نگه دار (ورود بعدی فقط با رمز عبور)',
-                        style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                        style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       ),
                     ),
                   ],
@@ -284,7 +284,7 @@ class _AdminLoginState extends State<_AdminLogin> {
                     const SizedBox(width: 6),
                     Text(
                       'پس از چند ورود ناموفق، حساب موقتاً قفل می‌شود.',
-                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                     ),
                   ],
                 ),
@@ -418,8 +418,8 @@ class _AdminShellState extends State<_AdminShell> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('پنل مدیریت کارا', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w800, color: c.textPrimary, fontSize: 14)),
-                          const Text('اپلیکیشن مستقل کارا', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, color: Color(0xFF10B981))),
+                          Text('پنل مدیریت کارا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w800, color: c.textPrimary, fontSize: 14)),
+                          const Text('اپلیکیشن مستقل کارا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: Color(0xFF10B981))),
                         ],
                       ),
                     ),
@@ -443,7 +443,7 @@ class _AdminShellState extends State<_AdminShell> {
                       title: Text(
                         _tabList[i].label,
                         style: TextStyle(
-                          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                          fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                           fontSize: 13.5,
                           fontWeight: active ? FontWeight.w800 : FontWeight.w600,
                           color: active ? const Color(0xFFFF6B00) : c.textPrimary,
@@ -460,7 +460,7 @@ class _AdminShellState extends State<_AdminShell> {
               Divider(color: c.cardBorder, height: 1),
               ListTile(
                 leading: Icon(Icons.logout_rounded, color: c.danger, size: 21),
-                title: Text('خروج از پنل ادمین', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, fontWeight: FontWeight.w700, color: c.danger)),
+                title: Text('خروج از پنل ادمین', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w700, color: c.danger)),
                 onTap: () {
                   Navigator.pop(context);
                   widget.onLogout();
@@ -488,7 +488,7 @@ class _AdminShellState extends State<_AdminShell> {
               ),
         title: Text(
           _tabList[_index].label,
-          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w800, color: c.textPrimary, fontSize: 16.5),
+          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w800, color: c.textPrimary, fontSize: 16.5),
         ),
         actions: [
           if (_index == 0)
@@ -556,9 +556,9 @@ class _AdminDashboardHome extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('وضعیت سرور و سرویس‌ها', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Text('وضعیت سرور و سرویس‌ها', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
                     const SizedBox(height: 2),
-                    const Text('آنلاین و سینک با دیتابیس', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: Color(0xFF10B981))),
+                    const Text('آنلاین و سینک با دیتابیس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: Color(0xFF10B981))),
                   ],
                 ),
               ),
@@ -568,7 +568,7 @@ class _AdminDashboardHome extends StatelessWidget {
                   color: const Color(0xFF10B981).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(99),
                 ),
-                child: const Text('فعال', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+                child: const Text('فعال', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
               ),
             ],
           ),
@@ -578,7 +578,7 @@ class _AdminDashboardHome extends StatelessWidget {
         const SizedBox(height: 18),
         Padding(
           padding: const EdgeInsets.only(bottom: 12, right: 4),
-          child: Text('بخش‌های مدیریت', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+          child: Text('بخش‌های مدیریت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
         ),
         GridView.builder(
           shrinkWrap: true,
@@ -628,7 +628,7 @@ class _AdminDashboardHome extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: c.textPrimary,
@@ -707,7 +707,7 @@ class _DashboardSummaryGridState extends State<_DashboardSummaryGrid> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10, right: 4),
-          child: Text('نمای کلی', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+          child: Text('نمای کلی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
         ),
         GridView.builder(
           shrinkWrap: true,
@@ -739,7 +739,7 @@ class _DashboardSummaryGridState extends State<_DashboardSummaryGrid> {
                         child: Text(
                           it.label,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: c.textSecondary, fontWeight: FontWeight.w600),
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary, fontWeight: FontWeight.w600),
                         ),
                       ),
                       Container(
@@ -760,13 +760,13 @@ class _DashboardSummaryGridState extends State<_DashboardSummaryGrid> {
                         it.value,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 17, fontWeight: FontWeight.w900, color: c.textPrimary),
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 17, fontWeight: FontWeight.w900, color: c.textPrimary),
                       ),
                       Text(
                         it.sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, color: it.color),
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: it.color),
                       ),
                     ],
                   ),
@@ -963,7 +963,7 @@ class _AuditScreenState extends State<_AuditScreen> {
       appBar: AppBar(
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
-        title: const Text('گزارش فعالیت', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
+        title: const Text('گزارش فعالیت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: c.primary))
@@ -992,18 +992,18 @@ class _AuditScreenState extends State<_AuditScreen> {
                                 children: [
                                   Text(
                                     '${it['action'] ?? ''}',
-                                    style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                    style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                   ),
                                   Text(
                                     '${it['detail'] ?? ''} • ${it['ip'] ?? ''}',
-                                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                   ),
                                 ],
                               ),
                             ),
                             Text(
                               '${it['created_at'] ?? ''}'.split('T').first,
-                              style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                              style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                             ),
                           ],
                         ),
@@ -1122,7 +1122,7 @@ class _UsersTabState extends State<_UsersTab> {
               _page = 1;
               _load();
             },
-            style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             decoration: InputDecoration(
               hintText: 'جست‌وجوی کاربر با شناسه یا نام…',
               prefixIcon: Icon(Icons.search_rounded, color: c.textSecondary),
@@ -1143,7 +1143,7 @@ class _UsersTabState extends State<_UsersTab> {
             children: [
               Text(
                 'کل کاربران: ${faFormatInt(_total)}',
-                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, fontWeight: FontWeight.bold, color: c.textSecondary),
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.bold, color: c.textSecondary),
               ),
             ],
           ),
@@ -1191,7 +1191,7 @@ class _UsersTabState extends State<_UsersTab> {
                                       backgroundColor: (banned ? c.danger : srcColor).withValues(alpha: 0.15),
                                       child: Text(
                                         _initialChar(u),
-                                        style: TextStyle(color: banned ? c.danger : srcColor, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                        style: TextStyle(color: banned ? c.danger : srcColor, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                       ),
                                     ),
                                     const SizedBox(width: 12),
@@ -1206,7 +1206,7 @@ class _UsersTabState extends State<_UsersTab> {
                                                   title,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                                 ),
                                               ),
                                               const SizedBox(width: 6),
@@ -1218,7 +1218,7 @@ class _UsersTabState extends State<_UsersTab> {
                                                 ),
                                                 child: Text(
                                                   _sourceLabel(src),
-                                                  style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 9.5, fontWeight: FontWeight.w700, color: srcColor),
+                                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.5, fontWeight: FontWeight.w700, color: srcColor),
                                                 ),
                                               ),
                                             ],
@@ -1228,12 +1228,12 @@ class _UsersTabState extends State<_UsersTab> {
                                             subId,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                            style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
                                             'موجودی: ${faFormatInt(num.tryParse('${u['balance'] ?? 0}') ?? 0)} تومان • ${faFormatInt(svcCount)} سرویس',
-                                            style: TextStyle(color: c.success, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                            style: TextStyle(color: c.success, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                           ),
                                         ],
                                       ),
@@ -1336,11 +1336,11 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Text(title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
                     const SizedBox(height: 2),
                     Text(
                       '$srcText • شناسه: ${faDigits('${u['id']}')}',
-                      style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: c.textSecondary),
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary),
                     ),
                   ],
                 ),
@@ -1377,10 +1377,10 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
               child: Center(child: CircularProgressIndicator(color: c.primary)),
             )
           else ...[
-            Text('سرویس‌های کاربر (${faFormatInt(services.length)})', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+            Text('سرویس‌های کاربر (${faFormatInt(services.length)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
             const SizedBox(height: 8),
             if (services.isEmpty)
-              KaraCard(child: Text('سرویسی برای این کاربر ثبت نشده است.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, color: c.textSecondary)))
+              KaraCard(child: Text('سرویسی برای این کاربر ثبت نشده است.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)))
             else
               ...services.map((s) {
                 final titleStr = faDigits(stripEmojis('${s['title'] ?? s['label'] ?? 'سرویس'}'));
@@ -1415,11 +1415,11 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(titleStr, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                              Text(titleStr, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
                               const SizedBox(height: 2),
-                              Text(metaParts.join(' • '), style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, color: c.textSecondary)),
+                              Text(metaParts.join(' • '), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
                               if (s['expires_jalali'] != null)
-                                Text('انقضا: ${faDigits('${s['expires_jalali']}')}', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, color: c.textSecondary)),
+                                Text('انقضا: ${faDigits('${s['expires_jalali']}')}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
                             ],
                           ),
                         ),
@@ -1434,10 +1434,10 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
                 );
               }),
             const SizedBox(height: 12),
-            Text('پرداخت‌ها و سفارش‌ها (${faFormatInt(orders.length)})', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+            Text('پرداخت‌ها و سفارش‌ها (${faFormatInt(orders.length)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
             const SizedBox(height: 8),
             if (orders.isEmpty)
-              KaraCard(child: Text('پرداختی ثبت نشده است.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, color: c.textSecondary)))
+              KaraCard(child: Text('پرداختی ثبت نشده است.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)))
             else
               ...orders.take(15).map((o) {
                 final st = '${o['status'] ?? ''}';
@@ -1453,9 +1453,9 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(faDigits(stripEmojis('${o['description'] ?? o['code'] ?? ''}')), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                              Text(faDigits(stripEmojis('${o['description'] ?? o['code'] ?? ''}')), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
                               const SizedBox(height: 2),
-                              Text('${faDigits('${o['created_jalali'] ?? ''}')} • ${faFormatInt(num.tryParse('${o['amount'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, color: c.textSecondary)),
+                              Text('${faDigits('${o['created_jalali'] ?? ''}')} • ${faFormatInt(num.tryParse('${o['amount'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
                             ],
                           ),
                         ),
@@ -1481,14 +1481,14 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, color: c.textSecondary)),
+          Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.left,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, fontWeight: FontWeight.bold, color: valueColor ?? c.textPrimary),
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.bold, color: valueColor ?? c.textPrimary),
             ),
           ),
         ],
@@ -1573,10 +1573,10 @@ class _PlansTabState extends State<_PlansTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: KaraColors.of(ctx).card,
-        title: const Text('حذف پلن', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+        title: const Text('حذف پلن', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         content: Text(
           'پلن «${stripEmojis('${plan['name'] ?? ''}')}» از فهرست خرید کاربران حذف می‌شود.',
-          style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, height: 1.7),
+          style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, height: 1.7),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
@@ -1614,8 +1614,8 @@ class _PlansTabState extends State<_PlansTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: KaraColors.of(ctx).card,
-        title: const Text('حذف پنل', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
-        content: Text('پنل «${panel['name'] ?? ''}» حذف شود؟', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+        title: const Text('حذف پنل', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+        content: Text('پنل «${panel['name'] ?? ''}» حذف شود؟', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('حذف', style: TextStyle(color: KaraColors.of(ctx).danger))),
@@ -1689,7 +1689,7 @@ class _PlansTabState extends State<_PlansTab> {
               backgroundColor: c.primary,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add_rounded),
-              label: Text(_subTab == 0 ? 'پلن جدید' : 'اتصال پنل جدید', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
+              label: Text(_subTab == 0 ? 'پلن جدید' : 'اتصال پنل جدید', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
             ),
       body: Column(
         children: [
@@ -1717,10 +1717,10 @@ class _PlansTabState extends State<_PlansTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('فروش بخش قندشکن', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                        Text('فروش بخش قندشکن', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
                         Text(
                           _vpnEnabled ? 'فعال برای خرید و تمدید کاربران' : 'متوقف (فقط سرویس‌های قبلی نمایش داده می‌شوند)',
-                          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, color: c.textSecondary),
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary),
                         ),
                       ],
                     ),
@@ -1775,7 +1775,7 @@ class _PlansTabState extends State<_PlansTab> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                     color: _subTab == item.idx ? Colors.white : c.textSecondary,
@@ -1807,7 +1807,7 @@ class _PlansTabState extends State<_PlansTab> {
                     Padding(
                       padding: const EdgeInsets.only(left: 8),
                       child: ChoiceChip(
-                        label: Text(pf.label, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: _protoFilter == pf.id ? Colors.white : c.textSecondary)),
+                        label: Text(pf.label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: _protoFilter == pf.id ? Colors.white : c.textSecondary)),
                         selected: _protoFilter == pf.id,
                         selectedColor: c.primary,
                         backgroundColor: c.card,
@@ -1855,15 +1855,15 @@ class _PlansTabState extends State<_PlansTab> {
                                               children: [
                                                 Text(
                                                   faDigits(stripEmojis('${p['name'] ?? p['title'] ?? ''}')),
-                                                  style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                                  style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                                 ),
                                                 Text(
                                                   '${faDigits('${p['traffic'] ?? ''}')} • ${faFormatInt(num.tryParse('${p['days'] ?? 0}') ?? 0)} روز • پنل: ${_panelNameById(p['panel_id'])}',
-                                                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                                 ),
                                                 Text(
                                                   '${faFormatInt(num.tryParse('${p['price'] ?? 0}') ?? 0)} تومان',
-                                                  style: TextStyle(color: c.primary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                                  style: TextStyle(color: c.primary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                                 ),
                                               ],
                                             ),
@@ -1910,11 +1910,11 @@ class _PlansTabState extends State<_PlansTab> {
                                                           '${pnl['name'] ?? ''}',
                                                           maxLines: 1,
                                                           overflow: TextOverflow.ellipsis,
-                                                          style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                                          style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                                         ),
                                                         Text(
                                                           _panelTypeLabel('${pnl['type'] ?? ''}'),
-                                                          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                                          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                                         ),
                                                       ],
                                                     ),
@@ -1984,11 +1984,11 @@ class _PlansTabState extends State<_PlansTab> {
                                                           '${pnl['name'] ?? ''}',
                                                           maxLines: 1,
                                                           overflow: TextOverflow.ellipsis,
-                                                          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary),
                                                         ),
                                                         Text(
                                                           _panelTypeLabel('${pnl['type'] ?? ''}'),
-                                                          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, color: c.textSecondary),
+                                                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary),
                                                         ),
                                                       ],
                                                     ),
@@ -2033,7 +2033,7 @@ class _PlansTabState extends State<_PlansTab> {
                                                         test['ok'] == true
                                                             ? 'اتصال برقرار است (${faFormatInt(num.tryParse('${test['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)'
                                                             : 'خطای اتصال: ${test['error'] ?? 'ناموفق'}',
-                                                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, fontWeight: FontWeight.bold, color: test['ok'] == true ? c.success : c.danger),
+                                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.bold, color: test['ok'] == true ? c.success : c.danger),
                                                       ),
                                                       if (test['ok'] == true && test['inbounds'] is List && (test['inbounds'] as List).isNotEmpty) ...[
                                                         const SizedBox(height: 8),
@@ -2201,7 +2201,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
             children: [
               Text(
                 widget.panel == null ? 'اتصال پنل VPN جدید' : 'ویرایش پنل VPN',
-                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary),
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary),
               ),
               const SizedBox(height: 14),
               _AnimatedSelectCard<String>(
@@ -2224,7 +2224,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                 controller: _hostCtrl,
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.left,
-                style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                style: TextStyle(fontFamily: 'Poppins', fontSize: 13, color: c.textPrimary),
                 decoration: const InputDecoration(labelText: 'دامنه یا IP پنل', hintText: 'https://panel.domain.com'),
               ),
               const SizedBox(height: 10),
@@ -2237,7 +2237,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.left,
                       keyboardType: TextInputType.number,
-                      style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                      style: TextStyle(fontFamily: 'Poppins', fontSize: 13, color: c.textPrimary),
                       decoration: const InputDecoration(labelText: 'پورت', hintText: '2053'),
                     ),
                   ),
@@ -2248,7 +2248,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                       controller: _pathCtrl,
                       textDirection: TextDirection.ltr,
                       textAlign: TextAlign.left,
-                      style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                      style: TextStyle(fontFamily: 'Poppins', fontSize: 13, color: c.textPrimary),
                       decoration: const InputDecoration(labelText: 'مسیر وب (اختیاری)', hintText: '/subpath'),
                     ),
                   ),
@@ -2278,7 +2278,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                 controller: _apiToken,
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.left,
-                style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                style: TextStyle(fontFamily: 'Poppins', fontSize: 13, color: c.textPrimary),
                 decoration: const InputDecoration(
                   labelText: 'کلید API پنل (اختیاری)',
                   hintText: 'در صورت نیاز پنل به توکن API',
@@ -2290,12 +2290,12 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                 controller: _subUrl,
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.left,
-                style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                style: TextStyle(fontFamily: 'Poppins', fontSize: 13, color: c.textPrimary),
                 decoration: const InputDecoration(labelText: 'آدرس ساب (اختیاری)'),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('پنل فعال باشد', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
+                title: const Text('پنل فعال باشد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13)),
                 value: _active,
                 activeColor: c.primary,
                 onChanged: (v) => setState(() => _active = v),
@@ -2316,7 +2316,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                         _testOut!['ok'] == true
                             ? 'اتصال موفق (${faFormatInt(num.tryParse('${_testOut!['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)'
                             : 'خطا: ${_testOut!['error'] ?? 'اتصال برقرار نشد'}',
-                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, fontWeight: FontWeight.bold, color: _testOut!['ok'] == true ? c.success : c.danger),
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.bold, color: _testOut!['ok'] == true ? c.success : c.danger),
                       ),
                       if (_testOut!['ok'] == true && _testOut!['inbounds'] is List && (_testOut!['inbounds'] as List).isNotEmpty) ...[
                         const SizedBox(height: 8),
@@ -2476,12 +2476,12 @@ class _PlanSheetState extends State<_PlanSheet> {
               const SizedBox(height: 16),
               Text(
                 widget.plan == null ? 'پلن جدید' : 'ویرایش پلن',
-                style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
               const SizedBox(height: 18),
               TextField(
                 controller: _name,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: const InputDecoration(labelText: 'نام پلن'),
               ),
               const SizedBox(height: 12),
@@ -2492,7 +2492,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                       controller: _price,
                       keyboardType: TextInputType.number,
                       inputFormatters: [_PersianCommaFormatter()],
-                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       decoration: const InputDecoration(labelText: 'قیمت (تومان)'),
                     ),
                   ),
@@ -2501,7 +2501,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                     child: TextField(
                       controller: _dataGb,
                       keyboardType: TextInputType.number,
-                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       decoration: const InputDecoration(labelText: 'حجم (گیگ)'),
                     ),
                   ),
@@ -2514,7 +2514,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                     child: TextField(
                       controller: _days,
                       keyboardType: TextInputType.number,
-                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       decoration: const InputDecoration(labelText: 'مدت (روز)'),
                     ),
                   ),
@@ -2523,7 +2523,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                     child: TextField(
                       controller: _users,
                       keyboardType: TextInputType.number,
-                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       decoration: const InputDecoration(labelText: 'تعداد دستگاه'),
                     ),
                   ),
@@ -2533,7 +2533,7 @@ class _PlanSheetState extends State<_PlanSheet> {
               TextField(
                 controller: _description,
                 maxLines: 3,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, height: 1.7, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, height: 1.7, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: const InputDecoration(labelText: 'توضیحات'),
               ),
               const SizedBox(height: 12),
@@ -2566,12 +2566,12 @@ class _PlanSheetState extends State<_PlanSheet> {
                       children: [
                         SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary)),
                         const SizedBox(width: 8),
-                        Text('در حال دریافت خودکار اینباندهای پنل...', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: c.textSecondary)),
+                        Text('در حال دریافت خودکار اینباندهای پنل...', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
                       ],
                     ),
                   )
                 else if (_inbounds.isNotEmpty) ...[
-                  Text('اینباندهای شناسایی‌شده از پنل', style: TextStyle(color: c.textSecondary, fontSize: 12, fontWeight: FontWeight.w700, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                  Text('اینباندهای شناسایی‌شده از پنل', style: TextStyle(color: c.textSecondary, fontSize: 12, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
@@ -2583,7 +2583,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                       return FilterChip(
                         label: Text(
                           proto.isNotEmpty ? '$name ($proto)' : name,
-                          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, fontWeight: FontWeight.w700, color: sel ? Colors.white : c.textPrimary),
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: sel ? Colors.white : c.textPrimary),
                         ),
                         selected: sel,
                         selectedColor: c.primary,
@@ -2602,7 +2602,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                   const SizedBox(height: 12),
                 ],
               ],
-              Text('انتخاب پروتکل تحویل', style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+              Text('انتخاب پروتکل تحویل', style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -2643,7 +2643,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                                 Text(
                                   p.label,
                                   style: TextStyle(
-                                    fontFamily: 'PlusJakartaSans',
+                                    fontFamily: 'Poppins',
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w800,
                                     color: _protocols.contains(p.id) ? Colors.white : c.textPrimary,
@@ -2694,7 +2694,7 @@ Widget _panelBadge(String type, {double size = 36}) {
     child: Text(
       code,
       style: TextStyle(
-        fontFamily: 'PlusJakartaSans',
+        fontFamily: 'Poppins',
         fontSize: size * 0.34,
         fontWeight: FontWeight.w900,
         color: Colors.white,
@@ -2737,14 +2737,14 @@ class _InboundsWrap extends StatelessWidget {
                   ),
                   child: Text(
                     '$proto$port',
-                    style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 9.5, fontWeight: FontWeight.w800, color: c.primary),
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 9.5, fontWeight: FontWeight.w800, color: c.primary),
                   ),
                 ),
                 const SizedBox(width: 6),
               ],
               Text(
                 name,
-                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary),
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary),
               ),
             ],
           ),
@@ -2818,8 +2818,8 @@ class _AnimatedSelectCardState<T> extends State<_AnimatedSelectCard<T>> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.label, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, color: c.textSecondary)),
-                        Text(selected.label, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                        Text(widget.label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
+                        Text(selected.label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
                       ],
                     ),
                   ),
@@ -2859,9 +2859,9 @@ class _AnimatedSelectCardState<T> extends State<_AnimatedSelectCard<T>> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(opt.label, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: isSel ? c.primary : c.textPrimary)),
+                                      Text(opt.label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: isSel ? c.primary : c.textPrimary)),
                                       if (opt.subtitle.isNotEmpty)
-                                        Text(opt.subtitle, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, color: c.textSecondary)),
+                                        Text(opt.subtitle, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
                                     ],
                                   ),
                                 ),
@@ -3009,7 +3009,7 @@ class _AdminTicketsTabState extends State<_AdminTicketsTab> {
               return ChoiceChip(
                 label: Text(
                   f.label,
-                  style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : c.textSecondary),
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : c.textSecondary),
                 ),
                 selected: sel,
                 selectedColor: c.primary,
@@ -3052,7 +3052,7 @@ class _AdminTicketsTabState extends State<_AdminTicketsTab> {
                                   children: [
                                     Text(
                                       faDigits('${t['code'] ?? ''}'),
-                                      style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                      style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                     ),
                                     const SizedBox(width: 8),
                                     KaraChip(
@@ -3063,20 +3063,20 @@ class _AdminTicketsTabState extends State<_AdminTicketsTab> {
                                     const Spacer(),
                                     Text(
                                       faDigits('${t['created_jalali'] ?? ''}'),
-                                      style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                      style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   faDigits(stripEmojis('${t['subject'] ?? ''}')),
-                                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                 ),
                                 if ('${t['user_name'] ?? ''}'.isNotEmpty) ...[
                                   const SizedBox(height: 3),
                                   Text(
                                     'کاربر: ${stripEmojis('${t['user_name']}')}',
-                                    style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                    style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                   ),
                                 ],
                                 if ('${t['last_message'] ?? ''}'.isNotEmpty) ...[
@@ -3085,7 +3085,7 @@ class _AdminTicketsTabState extends State<_AdminTicketsTab> {
                                     faDigits(stripEmojis('${t['last_message']}')),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                    style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                   ),
                                 ],
                               ],
@@ -3218,11 +3218,11 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
                         '${faDigits('${t['code'] ?? ''}')} • ${faDigits(stripEmojis('${t['subject'] ?? ''}'))}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 14.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w800, color: c.textPrimary),
                       ),
                       Text(
                         'کاربر: ${stripEmojis('${t['user_name'] ?? ''}')} • ${faDigits('${t['created_jalali'] ?? ''}')}',
-                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, color: c.textSecondary),
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary),
                       ),
                     ],
                   ),
@@ -3231,7 +3231,7 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
                   onPressed: _toggleClose,
                   child: Text(
                     isClosed ? 'باز کردن تیکت' : 'بستن تیکت',
-                    style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, fontWeight: FontWeight.bold, color: isClosed ? c.success : c.danger),
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.bold, color: isClosed ? c.success : c.danger),
                   ),
                 ),
               ],
@@ -3242,7 +3242,7 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
             child: _loading
                 ? Center(child: CircularProgressIndicator(color: c.primary))
                 : _messages.isEmpty
-                    ? Center(child: Text('پیامی ثبت نشده است.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textSecondary)))
+                    ? Center(child: Text('پیامی ثبت نشده است.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary)))
                     : ListView.builder(
                         controller: sc,
                         padding: const EdgeInsets.all(14),
@@ -3269,26 +3269,26 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
                                     children: [
                                       Text(
                                         isAdmin ? 'پشتیبانی' : 'کاربر',
-                                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, fontWeight: FontWeight.bold, color: isAdmin ? c.primary : c.textSecondary),
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.bold, color: isAdmin ? c.primary : c.textSecondary),
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
                                         faDigits('${m['created_jalali'] ?? ''}'),
-                                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10, color: c.textSecondary),
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10, color: c.textSecondary),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 5),
                                   Text(
                                     faDigits('${m['text'] ?? ''}'),
-                                    style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, height: 1.6, color: c.textPrimary),
+                                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, height: 1.6, color: c.textPrimary),
                                   ),
                                   if (m['attachment_url'] != null && '${m['attachment_url']}'.isNotEmpty)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 6),
                                       child: Text(
                                         'پیوست: ${m['attachment_url']}',
-                                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, color: c.primary),
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.primary),
                                       ),
                                     ),
                                 ],
@@ -3310,7 +3310,7 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
                 Expanded(
                   child: TextField(
                     controller: _replyCtrl,
-                    style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13, color: c.textPrimary),
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, color: c.textPrimary),
                     decoration: const InputDecoration(hintText: 'پاسخ پشتیبانی را بنویسید...'),
                   ),
                 ),
@@ -3415,7 +3415,7 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('ارسال تیکت / پیام به کاربر', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
+            Text('ارسال تیکت / پیام به کاربر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
               value: _selectedUserId,
@@ -3439,14 +3439,14 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
                 TextButton.icon(
                   onPressed: _pickAttachment,
                   icon: Icon(Icons.attach_file_rounded, color: _attachmentUrl != null ? c.success : c.primary),
-                  label: Text(_attachmentUrl != null ? 'فایل پیوست شد' : 'افزودن پیوست', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                  label: Text(_attachmentUrl != null ? 'فایل پیوست شد' : 'افزودن پیوست', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
                 ),
                 const Spacer(),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(backgroundColor: c.primary, foregroundColor: Colors.white),
                   onPressed: _busy ? null : _send,
                   icon: const Icon(Icons.send_rounded, size: 18),
-                  label: Text(_busy ? 'در حال ارسال...' : 'ارسال پیام', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                  label: Text(_busy ? 'در حال ارسال...' : 'ارسال پیام', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
                 ),
               ],
             ),
@@ -3535,7 +3535,7 @@ class _AdsTabState extends State<_AdsTab> {
                       Expanded(
                         child: Text(
                           '${ad['title'] ?? ''}',
-                          style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                          style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         ),
                       ),
                       KaraChip(
@@ -3548,7 +3548,7 @@ class _AdsTabState extends State<_AdsTab> {
                   const SizedBox(height: 6),
                   Text(
                     '${karaDigits(karaMoney(num.tryParse('${ad['price'] ?? 0}') ?? 0))} تومان • ${ad['city'] ?? ''}',
-                    style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -3714,7 +3714,7 @@ class _PaymentsTabState extends State<_PaymentsTab> {
                 label: Text(
                   cat.label,
                   style: TextStyle(
-                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: selected ? Colors.white : c.textSecondary,
@@ -3766,7 +3766,7 @@ class _PaymentsTabState extends State<_PaymentsTab> {
                                       cleanTitle.isEmpty ? codeStr : cleanTitle,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                      style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -3780,12 +3780,12 @@ class _PaymentsTabState extends State<_PaymentsTab> {
                               const SizedBox(height: 6),
                               Text(
                                 '$codeStr • $method • $dateStr',
-                                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 '${faFormatInt(num.tryParse('${p['amount'] ?? 0}') ?? 0)} تومان',
-                                style: TextStyle(color: c.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                style: TextStyle(color: c.primary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                               ),
                               if (status == 'review') ...[
                                 const SizedBox(height: 10),
@@ -3890,28 +3890,28 @@ class _BookingsTabState extends State<_BookingsTab> {
                       Expanded(
                         child: Text(
                           '${b['title'] ?? ''}',
-                          style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                          style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         ),
                       ),
                       Text(
                         '${b['code'] ?? ''}',
-                        style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                        style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
                     '${b['guest_name'] ?? ''} • ${b['guest_phone'] ?? ''}',
-                    style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                   Text(
                     '${b['check_in_jalali'] ?? ''} تا ${b['check_out_jalali'] ?? ''} • ${b['nights'] ?? 0} شب',
-                    style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     '${karaDigits(karaMoney(num.tryParse('${b['total'] ?? 0}') ?? 0))} تومان',
-                    style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 ],
               ),
@@ -4199,9 +4199,9 @@ class _SettingsTabState extends State<_SettingsTab> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(sec.title, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                              Text(sec.title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
                               const SizedBox(height: 2),
-                              Text(sec.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, color: c.textSecondary)),
+                              Text(sec.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
                             ],
                           ),
                         ),
@@ -4227,7 +4227,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         icon: _saving
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
             : const Icon(Icons.save_rounded),
-        label: const Text('ذخیره تنظیمات', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
+        label: const Text('ذخیره تنظیمات', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
@@ -4237,7 +4237,7 @@ class _SettingsTabState extends State<_SettingsTab> {
               TextButton.icon(
                 onPressed: () => setState(() => _activeSection = null),
                 icon: Icon(Icons.arrow_forward_rounded, size: 18, color: c.primary),
-                label: Text('بازگشت به بخش‌ها', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, fontWeight: FontWeight.w700, color: c.primary)),
+                label: Text('بازگشت به بخش‌ها', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: c.primary)),
               ),
             ],
           ),
@@ -4266,7 +4266,7 @@ class _SettingsTabState extends State<_SettingsTab> {
                           Expanded(
                             child: Text(
                               f.label,
-                              style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                              style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                             ),
                           ),
                           Switch(
@@ -4281,14 +4281,14 @@ class _SettingsTabState extends State<_SettingsTab> {
                         children: [
                           Text(
                             f.label,
-                            style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                            style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                           ),
                           const SizedBox(height: 6),
                           TextField(
                             controller: ctrl,
                             keyboardType: f.kind == _Kind.number ? TextInputType.number : TextInputType.text,
                             inputFormatters: f.kind == _Kind.number ? [_PersianCommaFormatter()] : null,
-                            style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                            style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                             decoration: InputDecoration(
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -4322,7 +4322,7 @@ class _SettingsTabState extends State<_SettingsTab> {
                         Expanded(
                           child: Text(
                             e.value,
-                            style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                            style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                           ),
                         ),
                         Switch(
@@ -4468,7 +4468,7 @@ class _ServersTabState extends State<_ServersTab> {
                                     stripEmojis('${s['name'] ?? 'پنل'}'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                    style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -4484,12 +4484,12 @@ class _ServersTabState extends State<_ServersTab> {
                               '${s['base_url'] ?? ''}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                              style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                             ),
                             const SizedBox(height: 3),
                             Text(
                               'سرویس‌های متصل: ${faFormatInt(svcCount)} • برای جزئیات لمس کنید',
-                              style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                              style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                             ),
                           ],
                         ),
@@ -4526,18 +4526,18 @@ class _ServersTabState extends State<_ServersTab> {
                       children: [
                         Text(
                           '${s['ip'] ?? ''}',
-                          style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                          style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         ),
                         Text(
                           '${s['os'] ?? ''} • ${s['username'] ?? ''}:${faDigits('${s['port'] ?? 22}')}',
-                          style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                          style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         ),
                       ],
                     ),
                   ),
                   Text(
                     '#${faDigits('${s['service_id'] ?? ''}')}',
-                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 ],
               ),
@@ -4611,12 +4611,12 @@ class _HealthTabState extends State<_HealthTab> {
                 const Divider(height: 20),
                 Text(
                   'تعداد سرورهای ثبت‌شده: ${h['servers'] ?? 0}',
-                  style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'آخرین بررسی: ${h['checked_jalali'] ?? ''}',
-                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
               ],
             ),
@@ -4637,18 +4637,18 @@ class _HealthTabState extends State<_HealthTab> {
                         Expanded(
                           child: Text(
                             '${v['name'] ?? ''} ${v['version'] ?? ''}',
-                            style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                            style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                           ),
                         ),
                         Text(
                           '${v['updated_at'] ?? ''}'.split('T').first,
-                          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         ),
                       ],
                     ),
                   ),
                 if (_versions.isEmpty)
-                  Text('اطلاعات نسخه در دسترس نیست.', style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                  Text('اطلاعات نسخه در دسترس نیست.', style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
               ],
             ),
           ),
@@ -4676,7 +4676,7 @@ class _HealthRow extends StatelessWidget {
           Icon(ok ? Icons.check_circle_rounded : Icons.cancel_rounded, size: 17, color: ok ? c.success : c.danger),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(label, style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+            child: Text(label, style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           ),
           Text(
             ok ? 'فعال' : 'قطع',
@@ -4684,7 +4684,7 @@ class _HealthRow extends StatelessWidget {
               color: ok ? c.success : c.danger,
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+              fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
             ),
           ),
         ],
@@ -4740,14 +4740,14 @@ class _SmsCardState extends State<_SmsCard> {
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
-            style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             decoration: const InputDecoration(labelText: 'شماره گیرنده', isDense: true),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _message,
             maxLines: 3,
-            style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             decoration: const InputDecoration(labelText: 'متن پیامک', isDense: true),
           ),
           const SizedBox(height: 12),
@@ -4811,8 +4811,8 @@ class _BackupTabState extends State<_BackupTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('بازگردانی بکاپ', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w800)),
-        content: Text('آیا از بازگردانی فایل «$name» مطمئن هستید؟', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+        title: const Text('بازگردانی بکاپ', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w800)),
+        content: Text('آیا از بازگردانی فایل «$name» مطمئن هستید؟', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
           ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('بازگردانی')),
@@ -4858,7 +4858,7 @@ class _BackupTabState extends State<_BackupTab> {
           const SizedBox(height: 18),
           KaraSectionTitle(title: 'نسخه‌های موجود (${faFormatInt(_items.length)})', icon: Icons.folder_zip_rounded),
           if (_items.isEmpty)
-            const KaraCard(child: Text('هنوز نسخه پشتیبانی ایجاد نشده است.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])))
+            const KaraCard(child: Text('هنوز نسخه پشتیبانی ایجاد نشده است.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])))
           else
             ..._items.map((it) {
               final name = '${it['name'] ?? ''}';
@@ -4880,12 +4880,12 @@ class _BackupTabState extends State<_BackupTab> {
                               name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                              style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '${isAuto ? 'خودکار' : 'دستی'} • ${faDigits('${it['created_jalali'] ?? ''}')} • ${faFormatInt(kb)} کیلوبایت',
-                              style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                              style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                             ),
                           ],
                         ),
@@ -4893,7 +4893,7 @@ class _BackupTabState extends State<_BackupTab> {
                       TextButton.icon(
                         onPressed: _busy ? null : () => _restore(name),
                         icon: Icon(Icons.restore_rounded, size: 16, color: c.success),
-                        label: Text('بازیابی', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: c.success, fontWeight: FontWeight.bold)),
+                        label: Text('بازیابی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.success, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -4969,7 +4969,7 @@ class _GoogleSetupCardState extends State<_GoogleSetupCard> {
               Icon(Icons.g_mobiledata_rounded, color: c.primary, size: 26),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('اتصال و وضعیت Google Sign-In', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                child: Text('اتصال و وضعیت Google Sign-In', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
               ),
               KaraChip(
                 label: _configured ? 'متصل' : 'نیاز به تنظیم',
@@ -4981,12 +4981,12 @@ class _GoogleSetupCardState extends State<_GoogleSetupCard> {
           const SizedBox(height: 8),
           Text(
             'برای فعال‌سازی ورود با گوگل:\n۱. در Google Cloud Console یک OAuth 2.0 Client ID (نوع Web و Android با SHA-1) بسازید.\n۲. شناسه Web Client ID را در کادر زیر وارد و ذخیره کنید.',
-            style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, height: 1.7, color: c.textSecondary),
+            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, height: 1.7, color: c.textSecondary),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _clientIdCtrl,
-            style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, color: c.textPrimary),
+            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
             decoration: const InputDecoration(
               labelText: 'Google Web Client ID',
               hintText: 'xxxx.apps.googleusercontent.com',
@@ -5017,11 +5017,11 @@ class _InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           const Spacer(),
           Text(
             value,
-            style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           ),
         ],
       ),
@@ -5071,7 +5071,7 @@ class _SecurityTabState extends State<_SecurityTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: KaraColors.of(ctx).card,
-        title: const Text('تغییر رمز عبور', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+        title: const Text('تغییر رمز عبور', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -5079,21 +5079,21 @@ class _SecurityTabState extends State<_SecurityTab> {
               TextField(
                 controller: current,
                 obscureText: true,
-                style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: const InputDecoration(labelText: 'رمز عبور فعلی'),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: next,
                 obscureText: true,
-                style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: const InputDecoration(labelText: 'رمز عبور جدید (حداقل ۸ نویسه)'),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: confirm,
                 obscureText: true,
-                style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: const InputDecoration(labelText: 'تکرار رمز عبور جدید'),
               ),
             ],
@@ -5145,7 +5145,7 @@ class _SecurityTabState extends State<_SecurityTab> {
               children: [
                 Text(
                   'رمز عبور پنل به صورت هش bcrypt روی سرور ذخیره می‌شود و هرگز به‌صورت متن ساده منتقل نمی‌گردد.',
-                  style: TextStyle(color: c.textSecondary, fontSize: 12.5, height: 1.8, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 12.5, height: 1.8, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 14),
                 KaraGhostButton(
@@ -5165,7 +5165,7 @@ class _SecurityTabState extends State<_SecurityTab> {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (_sessions.isEmpty)
-            const KaraCard(child: Text('نشست فعالی یافت نشد.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])))
+            const KaraCard(child: Text('نشست فعالی یافت نشد.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])))
           else
             ..._sessions.map((s) => Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -5183,11 +5183,11 @@ class _SecurityTabState extends State<_SecurityTab> {
                                 '${s['user_agent'] ?? 'دستگاه ناشناس'}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                               ),
                               Text(
                                 'IP: ${s['ip'] ?? '—'} • انقضا: ${s['expires_at'] ?? ''}'.split('T').first,
-                                style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                                style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                               ),
                             ],
                           ),
@@ -5307,7 +5307,7 @@ class _ServerStatsSheetState extends State<_ServerStatsSheet> {
               Expanded(
                 child: Text(
                   stripEmojis('${panel['name'] ?? 'سرور'}'),
-                  style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary),
                 ),
               ),
               KaraChip(label: online ? 'آنلاین' : 'آفلاین', color: online ? c.success : c.danger, filled: true),
@@ -5501,7 +5501,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('حداقل مبلغ شارژ', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              Text('حداقل مبلغ شارژ', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -5509,7 +5509,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
                 children: minOpts.map((v) {
                   final sel = _minCharge == v;
                   return ChoiceChip(
-                    label: Text('${faFormatInt(v)} ت', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
+                    label: Text('${faFormatInt(v)} ت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
                     selected: sel,
                     selectedColor: c.primary,
                     onSelected: (_) => setState(() => _minCharge = v),
@@ -5517,7 +5517,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
                 }).toList(),
               ),
               const SizedBox(height: 12),
-              Text('حداکثر مبلغ شارژ', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              Text('حداکثر مبلغ شارژ', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -5525,7 +5525,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
                 children: maxOpts.map((v) {
                   final sel = _maxCharge == v;
                   return ChoiceChip(
-                    label: Text('${faFormatInt(v ~/ 1000000)} میلیون', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
+                    label: Text('${faFormatInt(v ~/ 1000000)} میلیون', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
                     selected: sel,
                     selectedColor: c.primary,
                     onSelected: (_) => setState(() => _maxCharge = v),
@@ -5561,7 +5561,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
             TextField(controller: _zpMerchantCtrl, decoration: const InputDecoration(labelText: 'Merchant ID زرین‌پال')),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('حالت آزمایشی (Sandbox)', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5)),
+              title: const Text('حالت آزمایشی (Sandbox)', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5)),
               value: _zpSandbox,
               onChanged: (v) => setState(() => _zpSandbox = v),
             ),
@@ -5588,7 +5588,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
           children: [
             TextField(controller: _npKeyCtrl, decoration: const InputDecoration(labelText: 'کلید API NowPayments')),
             const SizedBox(height: 12),
-            Text('انتخاب و تنظیم ارزهای کریپتو', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+            Text('انتخاب و تنظیم ارزهای کریپتو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
             const SizedBox(height: 8),
             ..._coins.map((coin) {
               final id = '${coin['id']}';
@@ -5618,7 +5618,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text('${coin['name']} • ${coin['network']}', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          child: Text('${coin['name']} • ${coin['network']}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
                         ),
                         Switch(
                           value: on,
@@ -5667,7 +5667,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
             children: [
               Icon(icon, color: enabled ? c.primary : c.textSecondary, size: 22),
               const SizedBox(width: 10),
-              Expanded(child: Text(title, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
+              Expanded(child: Text(title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
               Switch(value: enabled, activeColor: c.primary, onChanged: onToggle),
             ],
           ),
@@ -5788,27 +5788,27 @@ class _AiRouterPanelState extends State<_AiRouterPanel> {
                 children: [
                   Icon(Icons.auto_awesome_rounded, color: c.primary, size: 22),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('اتصال هوشمند OpenRouter', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
+                  Expanded(child: Text('اتصال هوشمند OpenRouter', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
                   KaraChip(label: _keySet ? 'متصل' : 'نیاز به کلید API', color: _keySet ? c.success : c.warning, filled: true),
                 ],
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('دستیار هوشمند فعال باشد', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
+                title: const Text('دستیار هوشمند فعال باشد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13)),
                 value: _enabled,
                 activeColor: c.primary,
                 onChanged: (v) => setState(() => _enabled = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('انتخاب رندوم ارزان‌ترین مدل + تعویض خودکار', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5)),
-                subtitle: const Text('در صورت خطا یا تاخیر یک مدل، خودکار به مدل بعدی می‌رود', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5)),
+                title: const Text('انتخاب رندوم ارزان‌ترین مدل + تعویض خودکار', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5)),
+                subtitle: const Text('در صورت خطا یا تاخیر یک مدل، خودکار به مدل بعدی می‌رود', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5)),
                 value: _autoModel,
                 activeColor: c.primary,
                 onChanged: (v) => setState(() => _autoModel = v),
               ),
               const SizedBox(height: 8),
-              Text('شخصیت پاسخ‌گویی', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              Text('شخصیت پاسخ‌گویی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -5816,7 +5816,7 @@ class _AiRouterPanelState extends State<_AiRouterPanel> {
                 children: presets.map((p) {
                   final sel = _preset == p.id;
                   return ChoiceChip(
-                    label: Text(p.label, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
+                    label: Text(p.label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
                     selected: sel,
                     selectedColor: c.primary,
                     onSelected: (_) => setState(() => _preset = p.id),
@@ -5863,7 +5863,7 @@ class _AiRouterPanelState extends State<_AiRouterPanel> {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: c.cardBorder),
                   ),
-                  child: Text(_testResult!, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, height: 1.6, color: c.textPrimary)),
+                  child: Text(_testResult!, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, height: 1.6, color: c.textPrimary)),
                 ),
               ],
             ],

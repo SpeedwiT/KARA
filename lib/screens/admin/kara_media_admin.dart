@@ -68,7 +68,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: const Text('افزودن دسته‌بندی مولتی‌مدیا', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+          title: const Text('افزودن دسته‌بندی مولتی‌مدیا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -80,7 +80,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('رایگان باشد', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                title: const Text('رایگان باشد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
                 value: isFree,
                 onChanged: (v) => setD(() => isFree = v),
               ),
@@ -110,7 +110,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: const Text('افزودن فیلم / کلیپ', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+          title: const Text('افزودن فیلم / کلیپ', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -118,7 +118,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
               TextField(controller: urlCtrl, decoration: const InputDecoration(labelText: 'لینک مستقیم ویدیو')),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('این ویدیو رایگان باشد', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                title: const Text('این ویدیو رایگان باشد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
                 value: isFree,
                 onChanged: (v) => setD(() => isFree = v),
               ),
@@ -150,7 +150,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('رایگان‌بودن کل بخش مولتی‌مدیا', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w700)),
+          title: const Text('رایگان‌بودن کل بخش مولتی‌مدیا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w700)),
           value: _globalFree,
           activeColor: const Color(0xFFFF6B00),
           onChanged: (v) async {
@@ -174,29 +174,29 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6B00), foregroundColor: Colors.white),
                 onPressed: _saveGlobal,
                 icon: const Icon(Icons.save_rounded),
-                label: const Text('ذخیره تنظیمات', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                label: const Text('ذخیره تنظیمات', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
               ),
             ),
             const SizedBox(width: 10),
             ElevatedButton.icon(
               onPressed: _addCategory,
               icon: const Icon(Icons.create_new_folder_rounded),
-              label: const Text('دسته جدید', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+              label: const Text('دسته جدید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
             ),
           ],
         ),
         const SizedBox(height: 16),
         if (_cats.isEmpty)
-          Text('هنوز دسته‌بندی مولتی‌مدیا ثبت نشده است.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textSecondary))
+          Text('هنوز دسته‌بندی مولتی‌مدیا ثبت نشده است.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary))
         else
           for (final cat in _cats)
             Card(
               margin: const EdgeInsets.only(bottom: 12),
               child: ExpansionTile(
-                title: Text('${cat['title']}', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w700)),
+                title: Text('${cat['title']}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w700)),
                 subtitle: Text(
                   cat['is_free'] == true ? 'رایگان' : 'ماهانه: ${cat['monthly_price'] ?? 0} تومان',
-                  style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12),
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12),
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFFFF6B00)),
@@ -207,7 +207,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                     ListTile(
                       dense: true,
                       leading: Icon(it['is_free'] == true ? Icons.lock_open_rounded : Icons.movie_rounded),
-                      title: Text('${it['title']}', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                      title: Text('${it['title']}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
                       subtitle: Text('${it['url']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                 ],

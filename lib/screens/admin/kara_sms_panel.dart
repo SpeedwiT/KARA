@@ -243,16 +243,16 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
               const SizedBox(height: 12),
               Text(
                 'این آدرس در اپلیکیشن و روی سرور برای دانلود نسخه جدید و ساخت لینک‌ها استفاده می‌شود. اگر دامنه یا پورت عوض شد، همین‌جا اصلاحش کنید.',
-                style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.8, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.8, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: _apiBaseCtrl,
                 keyboardType: TextInputType.url,
-                style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: InputDecoration(
                   hintText: 'https://kara.example.com',
-                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.7), fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.7), fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   filled: true,
                   fillColor: c.bg,
                   prefixIcon: Icon(Icons.link_rounded, color: c.primary, size: 19),
@@ -263,7 +263,7 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                       await Clipboard.setData(ClipboardData(text: _apiBaseCtrl.text.trim()));
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('آدرس کپی شد', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']))),
+                        const SnackBar(content: Text('آدرس کپی شد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']))),
                       );
                     },
                   ),
@@ -277,7 +277,7 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                 context.read<AppProvider>().baseUrl.isEmpty
                     ? 'هنوز تنظیم نشده'
                     : context.read<AppProvider>().baseUrl,
-                style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
             ],
           ),
@@ -293,7 +293,7 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
               const SizedBox(height: 12),
               Text(
                 'پنل پیامک را انتخاب کنید و کلید API آن را وارد کنید تا کدهای ورود و پیام‌های اطلاع‌رسانی ارسال شود.',
-                style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.8, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.8, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
               const SizedBox(height: 16),
               GridView.count(
@@ -327,7 +327,7 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                           color: active ? c.primary : c.textSecondary,
                           fontSize: 12,
                           fontWeight: active ? FontWeight.bold : FontWeight.w600,
-                          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                          fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                         ),
                       ),
                     ),
@@ -340,10 +340,10 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
               TextField(
                 controller: _apiKeyCtrl,
                 obscureText: true,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: InputDecoration(
                   hintText: _keySet ? 'کلید ذخیره شده — برای تغییر، کلید جدید بنویسید' : 'کلید API پنل پیامک',
-                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.7), fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.7), fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   filled: true,
                   fillColor: c.bg,
                   prefixIcon: Icon(Icons.key_rounded, color: c.primary, size: 19),
@@ -356,10 +356,10 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
               TextField(
                 controller: _senderCtrl,
                 keyboardType: TextInputType.text,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: InputDecoration(
                   hintText: _senderHint,
-                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.7), fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.7), fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   filled: true,
                   fillColor: c.bg,
                   prefixIcon: Icon(Icons.phone_rounded, color: c.primary, size: 19),
@@ -374,11 +374,11 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                 contentPadding: EdgeInsets.zero,
                 title: Text(
                   'ارسال پیامک فعال باشد',
-                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 subtitle: Text(
                   'وقتی خاموش است، کدهای ورود فقط در لاگ سرور نوشته می‌شوند.',
-                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
               ),
             ],
@@ -403,7 +403,7 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                   dense: true,
                   title: Text(
                     e.value,
-                    style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 );
               }),
@@ -431,10 +431,10 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                 controller: _testPhoneCtrl,
                 keyboardType: TextInputType.phone,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: InputDecoration(
                   hintText: '09xxxxxxxxx',
-                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.7), fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.7), fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   filled: true,
                   fillColor: c.bg,
                   prefixIcon: Icon(Icons.phone_iphone_rounded, color: c.primary, size: 19),
@@ -447,7 +447,7 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
               TextField(
                 controller: _testBodyCtrl,
                 maxLines: 3,
-                style: TextStyle(color: c.textPrimary, fontSize: 13.5, height: 1.7, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 13.5, height: 1.7, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: c.bg,
@@ -483,9 +483,9 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('گزارش پیامک‌های ارسالی', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                    Text('گزارش پیامک‌های ارسالی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
                     const SizedBox(height: 2),
-                    Text('${faFormatInt(_log.length)} پیامک ثبت شده', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: c.textSecondary)),
+                    Text('${faFormatInt(_log.length)} پیامک ثبت شده', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
                   ],
                 ),
               ),
@@ -523,7 +523,7 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                     ),
                   );
                 },
-                child: const Text('مشاهده گزارش', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, fontWeight: FontWeight.bold)),
+                child: const Text('مشاهده گزارش', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -559,7 +559,7 @@ class _LogRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   faDigits('${row['phone'] ?? ''}'),
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
               ),
               KaraChip(label: statusFa, color: tone, filled: true),
@@ -568,14 +568,14 @@ class _LogRow extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             faDigits('${row['body'] ?? ''}'),
-            style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.7, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.7, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           ),
           if ('${row['error'] ?? ''}'.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 5),
               child: Text(
                 '${row['error']}',
-                style: TextStyle(color: c.danger, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.danger, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
             ),
         ],
@@ -593,7 +593,7 @@ class _Label extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: TextStyle(color: c.textSecondary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+      style: TextStyle(color: c.textSecondary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
     );
   }
 }
@@ -619,7 +619,7 @@ class _OkBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: c.success, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: c.success, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
           ),
         ],

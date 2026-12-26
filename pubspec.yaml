@@ -66,22 +66,22 @@ flutter:
   fonts:
     - family: Estedad
       fonts:
-        - asset: assets/fonts/Vazirmatn-Regular.ttf
-        - asset: assets/fonts/Vazirmatn-Bold.ttf
+        - asset: assets/fonts/Shabnam-Regular.ttf
+        - asset: assets/fonts/Shabnam-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Vazirmatn-Black.ttf
+        - asset: assets/fonts/Shabnam-Black.ttf
           weight: 900
-    - family: Vazirmatn
+    - family: Shabnam
       fonts:
-        - asset: assets/fonts/Vazirmatn-Regular.ttf
-        - asset: assets/fonts/Vazirmatn-Bold.ttf
+        - asset: assets/fonts/Shabnam-Regular.ttf
+        - asset: assets/fonts/Shabnam-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Vazirmatn-Black.ttf
+        - asset: assets/fonts/Shabnam-Black.ttf
           weight: 900
-    - family: PlusJakartaSans
+    - family: Poppins
       fonts:
-        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
-        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+        - asset: assets/fonts/Poppins-Regular.ttf
+        - asset: assets/fonts/Poppins-Bold.ttf
           weight: 700
-        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
+        - asset: assets/fonts/Poppins-ExtraBold.ttf
           weight: 900

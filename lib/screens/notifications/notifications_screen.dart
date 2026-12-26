@@ -120,7 +120,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        title: const Text('اعلان‌ها', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
+        title: const Text('اعلان‌ها', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             tooltip: 'به‌روزرسانی',
@@ -226,7 +226,7 @@ class _NotificationTile extends StatelessWidget {
                       child: Text(
                         '${item['title'] ?? 'اعلان'}',
                         style: TextStyle(
-                          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                          fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                           fontWeight: FontWeight.w700,
                           fontSize: 14,
                           color: c.textPrimary,
@@ -244,13 +244,13 @@ class _NotificationTile extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '${item['body'] ?? ''}'.trim(),
-                  style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, height: 1.7, color: c.textSecondary),
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, height: 1.7, color: c.textSecondary),
                 ),
                 if ('${item['created_jalali'] ?? ''}'.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(
                     '${item['created_jalali']}',
-                    style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, color: c.textSecondary.withValues(alpha: 0.75)),
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary.withValues(alpha: 0.75)),
                   ),
                 ],
               ],

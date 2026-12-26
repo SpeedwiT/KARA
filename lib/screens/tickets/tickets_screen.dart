@@ -120,7 +120,7 @@ class _TicketsScreenState extends State<TicketsScreen> with WidgetsBindingObserv
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        title: const Text('تیکت‌های پشتیبانی', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
+        title: const Text('تیکت‌های پشتیبانی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             tooltip: 'به‌روزرسانی',
@@ -135,7 +135,7 @@ class _TicketsScreenState extends State<TicketsScreen> with WidgetsBindingObserv
         backgroundColor: c.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('تیکت جدید', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
+        label: const Text('تیکت جدید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
       ).animate().scaleXY(begin: 0.85, end: 1, duration: 380.ms, curve: Curves.easeOutBack),
       body: Column(
         children: [
@@ -246,7 +246,7 @@ class _TicketCard extends StatelessWidget {
                   color: c.primary,
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                 ),
               ),
               const SizedBox(width: 8),
@@ -261,7 +261,7 @@ class _TicketCard extends StatelessWidget {
                   ),
                   child: const Text(
                     'جدید',
-                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 ),
             ],
@@ -273,7 +273,7 @@ class _TicketCard extends StatelessWidget {
               color: c.textPrimary,
               fontSize: 14.5,
               fontWeight: FontWeight.bold,
-              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+              fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
             ),
           ),
           if ('${ticket['last_message'] ?? ''}'.isNotEmpty) ...[
@@ -282,7 +282,7 @@ class _TicketCard extends StatelessWidget {
               '${ticket['last_message'] ?? ''}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textSecondary, fontSize: 12.5, height: 1.6, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: c.textSecondary, fontSize: 12.5, height: 1.6, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
           ],
           const SizedBox(height: 10),
@@ -292,14 +292,14 @@ class _TicketCard extends StatelessWidget {
               const SizedBox(width: 3),
               Text(
                 _priorityLabel(priority),
-                style: TextStyle(color: priorityColor, fontSize: 11.5, fontWeight: FontWeight.w600, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: priorityColor, fontSize: 11.5, fontWeight: FontWeight.w600, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
               const Spacer(),
               Icon(Icons.schedule_rounded, size: 13, color: c.textSecondary),
               const SizedBox(width: 4),
               Text(
                 '${ticket['created_jalali'] ?? ''}',
-                style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
             ],
           ),
@@ -398,11 +398,11 @@ class _TicketThreadState extends State<_TicketThread> {
             Text(
               '${widget.ticket['subject'] ?? ''}',
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
             Text(
               '${widget.ticket['code'] ?? ''}',
-              style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
           ],
         ),
@@ -442,7 +442,7 @@ class _TicketThreadState extends State<_TicketThread> {
                                       color: fromAdmin ? Colors.white.withValues(alpha: 0.85) : c.textSecondary,
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
-                                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -452,7 +452,7 @@ class _TicketThreadState extends State<_TicketThread> {
                                       color: fromAdmin ? Colors.white : c.textPrimary,
                                       fontSize: 13.5,
                                       height: 1.7,
-                                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                                     ),
                                   ),
                                   const SizedBox(height: 5),
@@ -461,7 +461,7 @@ class _TicketThreadState extends State<_TicketThread> {
                                     style: TextStyle(
                                       color: (fromAdmin ? Colors.white : c.textSecondary).withValues(alpha: 0.7),
                                       fontSize: 10,
-                                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                                     ),
                                   ),
                                 ],
@@ -479,7 +479,7 @@ class _TicketThreadState extends State<_TicketThread> {
               child: Text(
                 'این تیکت بسته شده است. برای درخواست جدید، تیکت تازه‌ای ثبت کنید.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
             )
           else
@@ -499,10 +499,10 @@ class _TicketThreadState extends State<_TicketThread> {
                         controller: _controller,
                         minLines: 1,
                         maxLines: 4,
-                        style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                        style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         decoration: InputDecoration(
                           hintText: 'پاسخ خود را بنویسید…',
-                          hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                          hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
                       ),
@@ -615,18 +615,18 @@ class _NewTicketSheetState extends State<_NewTicketSheet> {
               const SizedBox(height: 16),
               Text(
                 'ثبت تیکت جدید',
-                style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
               const SizedBox(height: 4),
               Text(
                 'درخواست خود را دقیق بنویسید تا سریع‌تر پاسخ دریافت کنید.',
-                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
               const SizedBox(height: 18),
               TextField(
                 controller: _subject,
                 maxLength: 128,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: const InputDecoration(
                   labelText: 'موضوع',
                   hintText: 'مثلاً: مشکل در اتصال کانفیگ',
@@ -639,7 +639,7 @@ class _NewTicketSheetState extends State<_NewTicketSheet> {
                 minLines: 4,
                 maxLines: 8,
                 maxLength: 3500,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, height: 1.7, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, height: 1.7, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: const InputDecoration(
                   labelText: 'متن پیام',
                   hintText: 'جزئیات مشکل یا درخواست خود را توضیح دهید…',
@@ -649,7 +649,7 @@ class _NewTicketSheetState extends State<_NewTicketSheet> {
               const SizedBox(height: 6),
               Text(
                 'اولویت',
-                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
               const SizedBox(height: 8),
               Wrap(

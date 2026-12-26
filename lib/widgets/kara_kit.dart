@@ -101,7 +101,7 @@ class KaraSectionTitle extends StatelessWidget {
                     color: c.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                   ),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty)
@@ -109,7 +109,7 @@ class KaraSectionTitle extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       subtitle!,
-                      style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                      style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                     ),
                   ),
               ],
@@ -163,7 +163,7 @@ class KaraChip extends StatelessWidget {
               color: filled ? Colors.white : tone,
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
-              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+              fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
             ),
           ),
         ],
@@ -223,19 +223,19 @@ class KaraStatTile extends StatelessWidget {
                 color: c.textPrimary,
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
               ),
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           ),
           if (hint != null)
             Text(
               hint!,
-              style: TextStyle(color: color, fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: color, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
         ],
       ),
@@ -291,7 +291,7 @@ class KaraEmpty extends StatelessWidget {
                 color: c.textPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
               ),
             ),
             if (message != null) ...[
@@ -299,7 +299,7 @@ class KaraEmpty extends StatelessWidget {
               Text(
                 message!,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: c.textSecondary, fontSize: 13, height: 1.7, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textSecondary, fontSize: 13, height: 1.7, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 20), action!],
@@ -331,7 +331,7 @@ class KaraErrorBanner extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: c.textPrimary, fontSize: 13, height: 1.6, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+              style: TextStyle(color: c.textPrimary, fontSize: 13, height: 1.6, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
           ),
           if (onRetry != null)
@@ -339,7 +339,7 @@ class KaraErrorBanner extends StatelessWidget {
               onPressed: onRetry,
               child: Text(
                 'تلاش دوباره',
-                style: TextStyle(color: c.primary, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.primary, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
             ),
         ],
@@ -430,7 +430,7 @@ class KaraPrimaryButton extends StatelessWidget {
                       color: Colors.white,
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                     ),
                   ),
                 ),
@@ -507,7 +507,7 @@ class KaraGhostButton extends StatelessWidget {
                           color: tone,
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                          fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                         ),
                       ),
                     ),
@@ -561,7 +561,7 @@ class KaraFilterTab extends StatelessWidget {
                   color: selected ? Colors.white : c.textSecondary,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                 ),
               ),
               if (count != null && count! > 0) ...[
@@ -578,7 +578,7 @@ class KaraFilterTab extends StatelessWidget {
                       color: selected ? Colors.white : c.primary,
                       fontSize: 10.5,
                       fontWeight: FontWeight.bold,
-                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                     ),
                   ),
                 ),
@@ -638,14 +638,14 @@ class KaraListTile extends StatelessWidget {
                     color: c.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                   ),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                    style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 ],
               ],
@@ -681,8 +681,8 @@ void karaToast(BuildContext context, String message, {bool error = false}) {
             child: Text(
               message,
               style: TextStyle(
-                fontFamily: 'PlusJakartaSans',
-                fontFamilyFallback: const ['Vazirmatn'],
+                fontFamily: 'Poppins',
+                fontFamilyFallback: const ['Shabnam'],
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
                 color: c.textPrimary,

@@ -57,7 +57,7 @@ class _KaraSplashScreenState extends State<KaraSplashScreen> {
               const Text(
                 'کارا',
                 style: TextStyle(
-                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                   fontSize: 44,
                   fontWeight: FontWeight.w900,
                   color: Colors.white,
@@ -71,7 +71,7 @@ class _KaraSplashScreenState extends State<KaraSplashScreen> {
               const Text(
                 'سوپر اپلیکیشن شما',
                 style: TextStyle(
-                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                   fontSize: 15,
                   color: Color(0xFF94A3B8),
                 ),

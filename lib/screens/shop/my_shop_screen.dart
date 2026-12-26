@@ -126,7 +126,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
                         ),
                         onPressed: () => _openProductEditor(context),
                         icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('افزودن', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, fontWeight: FontWeight.bold)),
+                        label: const Text('افزودن', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.bold)),
                       ),
                     ),
                     if (catNames.length > 2) ...[
@@ -143,7 +143,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
                               label: Text(
                                 name,
                                 style: TextStyle(
-                                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: selected ? Colors.white : c.textSecondary,
@@ -176,7 +176,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
                               const SizedBox(width: 6),
                               Text(
                                 '${entry.key} (${faFormatInt(entry.value.length)})',
-                                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary),
                               ),
                             ],
                           ),
@@ -205,7 +205,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
                                 label: Text(
                                   f.label,
                                   style: TextStyle(
-                                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
                                     color: _orderFilter == f.id ? Colors.white : c.textSecondary,
@@ -244,7 +244,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
         backgroundColor: c.bg,
         elevation: 0,
         centerTitle: true,
-        title: const Text('فروشگاه من', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 16)),
+        title: const Text('فروشگاه من', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16)),
         actions: [
           IconButton(
             tooltip: 'افزودن محصول',
@@ -305,7 +305,7 @@ class _ProductCard extends StatelessWidget {
                     color: c.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -313,7 +313,7 @@ class _ProductCard extends StatelessWidget {
                   '${price is int ? karaMoney(price) : 0} تومان'
                   '${stock == null ? ' • نامحدود' : ' • موجودی: $stock'}'
                   '${active ? '' : ' • غیرفعال'}',
-                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
               ],
             ),
@@ -361,7 +361,7 @@ class _OrderCard extends StatelessWidget {
                     color: c.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.bold,
-                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                   ),
                 ),
               ),
@@ -377,14 +377,14 @@ class _OrderCard extends StatelessWidget {
           Text(
             'خریدار: ${stripEmojis('${order['buyer'] ?? '—'}')}'
             '${order['buyer_username'] != null ? ' (@${order['buyer_username']})' : ''}',
-            style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           ),
           if (input.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'نیاز خریدار: ${faDigits(stripEmojis(input))}',
-                style: TextStyle(color: c.textPrimary, fontSize: 12, height: 1.6, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textPrimary, fontSize: 12, height: 1.6, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
             ),
           if (delivery.isNotEmpty)
@@ -412,7 +412,7 @@ class _OrderCard extends StatelessWidget {
                           faDigits(stripEmojis(delivery)),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: c.success, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                          style: TextStyle(color: c.success, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -497,15 +497,15 @@ class _OrderCard extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: KaraColors.of(ctx).card,
-        title: const Text('تحویل سفارش', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 15)),
+        title: const Text('تحویل سفارش', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15)),
         content: TextField(
           controller: ctrl,
           maxLines: 5,
           autofocus: true,
-          style: TextStyle(color: KaraColors.of(ctx).textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+          style: TextStyle(color: KaraColors.of(ctx).textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           decoration: InputDecoration(
             hintText: 'کانفیگ یا توضیحی که به خریدار تحویل می‌دهید',
-            hintStyle: TextStyle(color: KaraColors.of(ctx).textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            hintStyle: TextStyle(color: KaraColors.of(ctx).textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             filled: true,
             fillColor: KaraColors.of(ctx).bg,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -514,11 +514,11 @@ class _OrderCard extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('انصراف', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+            child: const Text('انصراف', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('تحویل', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+            child: const Text('تحویل', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           ),
         ],
       ),
@@ -629,13 +629,13 @@ class _ProductEditorState extends State<_ProductEditor> {
                   color: c.textPrimary,
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 'محصولی که خودتان می‌فروشید؛ مثلاً کانفیگ VPN یا اشتراک.',
-                style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               ),
               const SizedBox(height: 16),
               _Field(c: c, controller: _title, label: 'عنوان محصول', hint: 'کانفیگ VPN'),
@@ -656,7 +656,7 @@ class _ProductEditorState extends State<_ProductEditor> {
                 const SizedBox(height: 12),
                 Text(
                   'دسته‌بندی',
-                  style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+                  style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -709,16 +709,16 @@ class _Field extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+          style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
         ),
         const SizedBox(height: 5),
         TextField(
           controller: controller,
           keyboardType: numeric ? TextInputType.number : TextInputType.text,
-          style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+          style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
+            hintStyle: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             filled: true,
             fillColor: c.card,
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),

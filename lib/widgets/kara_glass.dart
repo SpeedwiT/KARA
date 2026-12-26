@@ -309,7 +309,7 @@ class _KaraGlassFieldState extends State<KaraGlassField> {
             child: Text(
               widget.label!,
               style: TextStyle(
-                fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                 fontSize: 11.5,
                 color: muted,
                 fontWeight: FontWeight.w600,
@@ -354,7 +354,7 @@ class _KaraGlassFieldState extends State<KaraGlassField> {
                   onSubmitted: widget.onSubmitted,
                   inputFormatters: widget.inputFormatters,
                   style: TextStyle(
-                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                     fontSize: 14,
                     color: ink,
                     height: 1.5,
@@ -363,7 +363,7 @@ class _KaraGlassFieldState extends State<KaraGlassField> {
                   decoration: InputDecoration(
                     hintText: widget.hint,
                     hintStyle: TextStyle(
-                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                       fontSize: 13,
                       color: muted.withValues(alpha: 0.65),
                     ),
@@ -460,7 +460,7 @@ class KaraGlassButton extends StatelessWidget {
                     Text(
                       label,
                       style: const TextStyle(
-                        fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+                        fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
@@ -495,7 +495,7 @@ class KaraGreetingBlock extends StatelessWidget {
         Text(
           title,
           style: TextStyle(
-            fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+            fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
             fontSize: 26,
             height: 1.15,
             fontWeight: FontWeight.w900,
@@ -506,7 +506,7 @@ class KaraGreetingBlock extends StatelessWidget {
         Text(
           subtitle,
           style: TextStyle(
-            fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
+            fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
             fontSize: 12.5,
             height: 1.85,
             color: muted,
