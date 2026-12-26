@@ -273,7 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _QuickPill(
-                          label: 'سرویس‌های من',
+                          label: 'سرویس من',
                           icon: Icons.shield_rounded,
                           iconColor: const Color(0xFF3B82F6),
                           bg: tileBg,
@@ -908,7 +908,15 @@ class _KaraDrawer extends StatelessWidget {
                     icon: Icons.info_outline_rounded,
                     label: 'درباره کارا',
                     textColor: c.textPrimary,
-                    onTap: () => onGoTab(4),
+                    onTap: () {
+                      Navigator.pop(context);
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => const _AboutKaraSheet(),
+                      );
+                    },
                   ),
                   // ---- Admin-Only Section (completely hidden from normal users) ----
                   if (app.isAdmin) ...[
@@ -986,6 +994,134 @@ class _ThemePillIcon extends StatelessWidget {
           size: 16,
           color: active ? Colors.white : Colors.grey,
         ),
+      ),
+    );
+  }
+}
+
+class _AboutKaraSheet extends StatefulWidget {
+  const _AboutKaraSheet();
+
+  @override
+  State<_AboutKaraSheet> createState() => _AboutKaraSheetState();
+}
+
+class _AboutKaraSheetState extends State<_AboutKaraSheet> {
+  bool _loading = true;
+  Map<String, dynamic> _info = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/app/about');
+      if (!mounted) return;
+      setState(() {
+        _info = Map<String, dynamic>.from((res['about'] as Map?) ?? res);
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Widget _row(KaraColors c, IconData icon, String label, String value) {
+    if (value.trim().isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.cardBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: c.primary),
+          const SizedBox(width: 10),
+          Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),
+          const Spacer(),
+          Flexible(
+            child: Text(
+              value,
+              textDirection: TextDirection.ltr,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final appName = '${_info['app_name'] ?? 'سوپراپ کارا'}';
+    final desc = '${_info['description'] ?? 'پلتفرم جامع خدمات هوشمند، قندشکن، آگهی، اقامتگاه و کیف‌پول.'}';
+    final creator = '${_info['creator_name'] ?? 'تیم کارا'}';
+    final telegram = '${_info['telegram'] ?? ''}';
+    final instagram = '${_info['instagram'] ?? ''}';
+    final phone = '${_info['phone'] ?? ''}';
+    final website = '${_info['website'] ?? ''}';
+    final version = '${_info['version'] ?? '۱.۰.۰'}';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        border: Border.all(color: c.cardBorder),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 42, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(4))),
+          const SizedBox(height: 18),
+          const KaraLogo(size: 56),
+          const SizedBox(height: 10),
+          Text(appName, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 17, fontWeight: FontWeight.w900, color: c.textPrimary)),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: c.primary.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text('نسخه $version', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: c.primary)),
+          ),
+          const SizedBox(height: 14),
+          if (_loading)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: CircularProgressIndicator(color: c.primary, strokeWidth: 2),
+            )
+          else ...[
+            Text(
+              desc,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, height: 1.7, color: c.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            _row(c, Icons.badge_rounded, 'سازنده', creator),
+            _row(c, Icons.send_rounded, 'تلگرام', telegram),
+            _row(c, Icons.camera_alt_rounded, 'اینستاگرام', instagram),
+            _row(c, Icons.phone_rounded, 'شماره تماس', phone),
+            _row(c, Icons.language_rounded, 'وب‌سایت', website),
+          ],
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('بستن', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w700, color: c.primary)),
+            ),
+          ),
+        ],
       ),
     );
   }

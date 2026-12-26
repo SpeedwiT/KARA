@@ -86,17 +86,17 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> setAdminSession(String token) async {
     _adminToken = token;
-    _isAdmin = true;
     api.adminToken = token;
     await _prefs.setString(_keyAdminToken, token);
-    await _prefs.setBool(_keyIsAdmin, true);
     notifyListeners();
   }
 
   Future<void> clearAdminSession() async {
     _adminToken = null;
+    _isAdmin = false;
     api.adminToken = null;
     await _prefs.remove(_keyAdminToken);
+    await _prefs.setBool(_keyIsAdmin, false);
     notifyListeners();
   }
 

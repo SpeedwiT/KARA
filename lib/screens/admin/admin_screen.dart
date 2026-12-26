@@ -374,6 +374,7 @@ class _AdminShellState extends State<_AdminShell> {
     _AdminTab('مولتی‌مدیا', Icons.movie_creation_rounded),
     _AdminTab('بخش مالی', Icons.account_balance_rounded),
     _AdminTab('سفارش‌ها', Icons.inventory_2_rounded),
+    _AdminTab('رهگیری کد پیگیری', Icons.track_changes_rounded),
   ];
 
   static const _tileColors = <Color>[
@@ -394,6 +395,7 @@ class _AdminShellState extends State<_AdminShell> {
     Color(0xFFE11D48),
     Color(0xFF10B981),
     Color(0xFF0EA5E9),
+    Color(0xFF8B5CF6),
   ];
 
   Widget _currentBody() {
@@ -430,6 +432,8 @@ class _AdminShellState extends State<_AdminShell> {
         return const _FinanceTab();
       case 16:
         return const _OrdersTab();
+      case 17:
+        return const _TrackingTab();
       default:
         return _AdminDashboardHome(
           tabs: _tabList,
@@ -5724,6 +5728,138 @@ class _ServerStatsSheetState extends State<_ServerStatsSheet> {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _TrackingTab extends StatefulWidget {
+  const _TrackingTab();
+
+  @override
+  State<_TrackingTab> createState() => _TrackingTabState();
+}
+
+class _TrackingTabState extends State<_TrackingTab> {
+  final _ctrl = TextEditingController();
+  bool _loading = false;
+  bool _searched = false;
+  List<Map<String, dynamic>> _items = [];
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final code = _ctrl.text.trim();
+    if (code.isEmpty) {
+      karaToast(context, 'کد پیگیری را وارد کنید.', error: true);
+      return;
+    }
+    setState(() { _loading = true; _searched = true; });
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/admin/track?code=${Uri.encodeComponent(code)}');
+      if (!mounted) return;
+      setState(() {
+        _items = _list(res['items']);
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _items = []; _loading = false; });
+      karaToast(context, 'جستجو ناموفق بود.', error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+      children: [
+        KaraCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('رهگیری با کد پیگیری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+              const SizedBox(height: 4),
+              Text('کد پیگیری تراکنش (TXN)، فاکتور (INV)، سرویس (SRV) یا نام کاربری را وارد کنید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: TextField(
+                        controller: _ctrl,
+                        textAlign: TextAlign.left,
+                        onSubmitted: (_) => _search(),
+                        decoration: const InputDecoration(
+                          labelText: 'کد پیگیری',
+                          hintText: 'TXN- / INV- / SRV- / username',
+                          prefixIcon: Icon(Icons.search_rounded),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 50,
+                    child: KaraPrimaryButton(
+                      label: 'رهگیری',
+                      icon: Icons.track_changes_rounded,
+                      onPressed: _loading ? null : _search,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_loading)
+          Center(child: Padding(padding: const EdgeInsets.all(24), child: CircularProgressIndicator(color: c.primary)))
+        else if (_searched && _items.isEmpty)
+          const KaraEmpty(icon: Icons.search_off_rounded, title: 'موردی یافت نشد', message: 'کد پیگیری دیگری را بررسی کنید.')
+        else
+          ..._items.map((it) {
+            final amt = num.tryParse('${it['amount'] ?? 0}') ?? 0;
+            final st = '${it['status'] ?? ''}'.toLowerCase();
+            final stColor = (st == 'active' || st == 'success' || st == 'paid')
+                ? c.success
+                : (st == 'pending' || st == 'review' ? const Color(0xFFF59E0B) : c.danger);
+            final stLabel = (st == 'active' || st == 'success' || st == 'paid')
+                ? 'تکمیل‌شده / موفق'
+                : (st == 'pending' || st == 'review' ? 'در انتظار' : 'لغوشده / ناموفق');
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: KaraCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        KaraChip(label: '${it['kind_label'] ?? ''}', color: c.primary, filled: false),
+                        const Spacer(),
+                        KaraChip(label: stLabel, color: stColor, filled: true),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text('${it['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    const SizedBox(height: 6),
+                    Text('کد پیگیری: ${it['code'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                    Text('کاربر: ${it['user_name'] ?? ''}${'${it['user_phone'] ?? ''}'.isNotEmpty ? ' • ${it['user_phone']}' : ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                    if (amt != 0)
+                      Text('مبلغ: ${faFormatInt(amt.abs())} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700, color: c.primary)),
+                    if ('${it['date_jalali'] ?? ''}'.isNotEmpty)
+                      Text('تاریخ و ساعت: ${faDigits('${it['date_jalali']}')}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
     );
   }
 }

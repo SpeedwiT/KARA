@@ -1110,6 +1110,25 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
   int _walletBalance = 0;
   List<Map<String, dynamic>> _methods = [];
   String? _error;
+  final _usernameCtrl = TextEditingController();
+
+  void _randomUsername() {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    final ms = DateTime.now().microsecondsSinceEpoch;
+    final buf = StringBuffer('kara_');
+    var v = ms;
+    for (int i = 0; i < 6; i++) {
+      buf.write(chars[v % chars.length]);
+      v = (v * 1103515245 + 12345) & 0x7fffffff;
+    }
+    setState(() => _usernameCtrl.text = buf.toString());
+  }
+
+  @override
+  void dispose() {
+    _usernameCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -1175,7 +1194,8 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
     final app = context.read<AppProvider>();
     final planId = int.tryParse('${widget.plan['id']}') ?? 0;
     try {
-      final data = await app.api.buyVpnPlan(planId);
+      final customUser = _usernameCtrl.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_\-]'), '');
+      final data = await app.api.buyVpnPlan(planId, username: customUser.isEmpty ? null : customUser);
       if (!mounted) return;
       Navigator.of(context).pop();
       widget.onPurchased?.call(Map<String, dynamic>.from(data));
@@ -1334,6 +1354,48 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
               children: [
                 Text('ترافیک ${faDigits('${plan['traffic'] ?? ''}')} • ${faFormatInt(num.tryParse('${plan['days'] ?? 0}') ?? 0)} روزه', style: TextStyle(color: c.textPrimary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
                 Text('$priceText تومان', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.cardBorder),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.person_outline_rounded, size: 19, color: c.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: TextField(
+                      controller: _usernameCtrl,
+                      textAlign: TextAlign.left,
+                      style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Poppins'),
+                      decoration: InputDecoration(
+                        hintText: 'نام کاربری سرویس (اختیاری)',
+                        hintStyle: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: _randomUsername,
+                  icon: const Icon(Icons.shuffle_rounded, size: 15),
+                  label: const Text('رندوم', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800)),
+                ),
               ],
             ),
           ),
@@ -1739,6 +1801,62 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                 label: const Text('کپی لینک اشتراک (Sub URL)', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 8),
+            ],
+            if ('${_service['status'] ?? ''}' == 'pending') ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.danger,
+                  side: BorderSide(color: c.danger.withValues(alpha: 0.45)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () async {
+                  final sid = int.tryParse('${_service['id'] ?? _service['service_id'] ?? ''}') ?? 0;
+                  if (sid == 0) return;
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      backgroundColor: KaraColors.of(ctx).card,
+                      title: const Text('لغو سفارش و بازگشت وجه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.bold)),
+                      content: const Text('آیا مطمئن هستید که می‌خواهید این سفارش در انتظار تحویل را لغو کنید؟ مبلغ آن به‌صورت خودکار به کیف پول شما برگشت داده می‌شود.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, height: 1.7)),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: Text('لغو سفارش', style: TextStyle(color: KaraColors.of(ctx).danger, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (ok != true || !mounted) return;
+                  try {
+                    final res = await context.read<AppProvider>().api.post('/api/vpn/services/$sid/cancel', const {});
+                    if (!mounted) return;
+                    Navigator.of(context).pop();
+                    widget.onChanged?.call();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('${res['message'] ?? 'سفارش لغو و مبلغ مسترد شد.'}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                        backgroundColor: c.success,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  } catch (e) {
+                    if (!mounted) return;
+                    final msg = e is KaraApiException ? e.message : 'لغو سفارش ناموفق بود.';
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(msg, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                        backgroundColor: c.danger,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.cancel_outlined),
+                label: const Text('لغو سفارش و بازگشت وجه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
+              ),
             ],
             if (links.isNotEmpty) ...[
               Text('کانفیگ‌ها (${faFormatInt(links.length)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),

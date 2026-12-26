@@ -285,6 +285,8 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
       );
       final rawMethods = (data['methods'] as List? ?? const []);
       final synced = _buildSyncedGateways(rawMethods, cards, coins);
+      final prevBalance = _balance;
+      final shouldCelebrate = silent && !_loading && balance > prevBalance;
       setState(() {
         // A silent poll must not wipe the screen while the user is reading it.
         if (silent) {
@@ -300,6 +302,9 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
         _activeGateways = synced;
         _loading = false;
       });
+      if (shouldCelebrate) {
+        _showChargeCelebration(balance - prevBalance, balance);
+      }
     } catch (_) {
       if (!mounted) return;
       if (silent) return;
@@ -310,6 +315,107 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
         _loading = false;
       });
     }
+  }
+
+  void _showChargeCelebration(int addedAmount, int newBalance) {
+    if (!mounted) return;
+    karaToast(
+      context,
+      'کیف پول شما +${_toman(addedAmount)} تومان شارژ شد! موجودی جدید: ${_toman(newBalance)} تومان',
+    );
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'charge_ok',
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: const Duration(milliseconds: 360),
+      pageBuilder: (ctx, _, __) {
+        Future.delayed(const Duration(milliseconds: 4200), () {
+          if (ctx.mounted && Navigator.of(ctx).canPop()) Navigator.of(ctx).pop();
+        });
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 300,
+              margin: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.55), width: 1.4),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.30),
+                    blurRadius: 32,
+                    spreadRadius: 2,
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.18),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.6), width: 1.8),
+                    ),
+                    child: const Icon(Icons.check_rounded, color: Color(0xFF34D399), size: 38),
+                  ).animate().scale(duration: 420.ms, curve: Curves.easeOutBack),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'کیف پول شما شارژ شد!',
+                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '+${_toman(addedAmount)} تومان',
+                    style: const TextStyle(color: Color(0xFF34D399), fontSize: 22, fontWeight: FontWeight.w900, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  ).animate().fadeIn(delay: 120.ms).slideY(begin: 0.25, end: 0),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'موجودی جدید: ${_toman(newBalance)} تومان',
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF10B981),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('عالیه!', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, anim, __, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
+        return ScaleTransition(scale: curved, child: FadeTransition(opacity: anim, child: child));
+      },
+    );
   }
 
   List<_Gateway> _buildSyncedGateways(
@@ -421,23 +527,28 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
     return _transactions.where((tx) => _txBucket(tx) == _filter).toList();
   }
 
-  int get _lastChargeAmount {
+  Map<String, dynamic>? get _lastChargeTx {
     for (final tx in _transactions) {
       final amount = (tx['amount'] as num?)?.round() ?? 0;
-      if (amount > 0 && _txBucket(tx) == 'charge') return amount;
+      if (amount > 0 && _txBucket(tx) == 'charge') return tx;
     }
-    return 0;
+    for (final tx in _transactions) {
+      final amount = (tx['amount'] as num?)?.round() ?? 0;
+      if (amount > 0) return tx;
+    }
+    return null;
+  }
+
+  int get _lastChargeAmount {
+    final tx = _lastChargeTx;
+    return tx == null ? 0 : ((tx['amount'] as num?)?.round() ?? 0);
   }
 
   String get _lastChargeLabel {
-    for (final tx in _transactions) {
-      final amount = (tx['amount'] as num?)?.round() ?? 0;
-      if (amount > 0 && _txBucket(tx) == 'charge') {
-        final d = _txDate(tx);
-        return d == null ? '—' : _jalaliShort(d);
-      }
-    }
-    return '—';
+    final tx = _lastChargeTx;
+    if (tx == null) return '—';
+    final d = _txDate(tx);
+    return d == null ? '—' : _jalaliShort(d);
   }
 
   void _openDeposit({String? method}) {
@@ -757,7 +868,7 @@ class _BalanceCardState extends State<_BalanceCard> with SingleTickerProviderSta
   @override
   void initState() {
     super.initState();
-    _shimmer = AnimationController(vsync: this, duration: const Duration(milliseconds: 3200))..repeat();
+    _shimmer = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
   }
 
   @override
@@ -770,94 +881,102 @@ class _BalanceCardState extends State<_BalanceCard> with SingleTickerProviderSta
   Widget build(BuildContext context) {
     final c = widget.c;
     return Container(
-      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: c.primaryGradient,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: c.primary.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 6))],
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF111827)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.35),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
-      child: Stack(
-        clipBehavior: Clip.antiAlias,
-        children: [
-          Positioned(
-            top: -60,
-            left: -40,
-            child: Container(
-              width: 190,
-              height: 190,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.08),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -70,
+              left: -50,
+              child: Container(
+                width: 210,
+                height: 210,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFFFF6B00).withValues(alpha: 0.38),
+                      const Color(0xFFFF6B00).withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: _shimmer,
-                builder: (_, __) {
-                  final t = _shimmer.value;
-                  return Align(
-                    alignment: Alignment(-2.2 + 4.4 * t, -0.4),
-                    child: Transform.rotate(
-                      angle: -0.32,
-                      child: Container(
-                        width: 110,
-                        height: 420,
+            Positioned(
+              bottom: -60,
+              right: -40,
+              child: Container(
+                width: 170,
+                height: 170,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                      const Color(0xFF38BDF8).withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.white.withValues(alpha: 0.0),
-                              Colors.white.withValues(alpha: 0.18),
-                              Colors.white.withValues(alpha: 0.0),
-                            ],
-                            begin: Alignment.centerRight,
-                            end: Alignment.centerLeft,
-                          ),
+                          color: const Color(0xFFFF6B00).withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.4)),
+                        ),
+                        child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFFFF8A33), size: 21),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'کیف پول کارا',
+                              style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              'قابل استفاده در تمام سرویس‌ها',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                    ),
-                    child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 22),
+                      Icon(Icons.nfc_rounded, color: Colors.white.withValues(alpha: 0.55), size: 22),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('موجودی کیف پول', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                        const SizedBox(height: 2),
-                        Text(
-                          'قابل استفاده برای سرویس‌های کارا',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
+                  const SizedBox(height: 22),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
@@ -900,7 +1019,9 @@ class _BalanceCardState extends State<_BalanceCard> with SingleTickerProviderSta
               ),
             ],
           ),
+          ),
         ],
+      ),
       ),
     );
   }
@@ -1047,36 +1168,47 @@ class _QuickActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: item.onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-        decoration: BoxDecoration(
-          color: c.glass,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: item.color.withValues(alpha: 0.28)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: item.color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: item.onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: c.cardBorder),
+            boxShadow: c.shadow,
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [item.color.withValues(alpha: 0.20), item.color.withValues(alpha: 0.08)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: item.color.withValues(alpha: 0.22)),
+                ),
+                child: Icon(item.icon, size: 20, color: item.color),
               ),
-              child: Icon(item.icon, size: 19, color: item.color),
-            ),
-            const SizedBox(height: 7),
-            Text(
-              item.label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textPrimary, fontSize: 10, height: 1.25, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+              const SizedBox(height: 8),
+              Text(
+                item.label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: c.textPrimary, fontSize: 10.5, height: 1.25, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -1329,6 +1461,19 @@ class _TxRow extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if ('${tx['product_label'] ?? ''}'.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.11),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: accent.withValues(alpha: 0.25)),
+                        ),
+                        child: Text(
+                          '${tx['product_label']}',
+                          style: TextStyle(color: accent, fontSize: 9.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                      ),
                     if (refCode.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1337,9 +1482,12 @@ class _TxRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(color: c.cardBorder),
                         ),
-                        child: Text(
-                          '#$refCode',
-                          style: TextStyle(color: c.textSecondary, fontSize: 9.5, fontWeight: FontWeight.w600, fontFamily: 'Poppins'),
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            '#$refCode',
+                            style: TextStyle(color: c.textSecondary, fontSize: 9.5, fontWeight: FontWeight.w600, fontFamily: 'Poppins'),
+                          ),
                         ),
                       ),
                     Container(

@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../widgets/kara_kit.dart';
 import '../server_setup_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -29,21 +30,6 @@ class ProfileScreen extends StatelessWidget {
               value: app.isDark,
               onChanged: (_) => app.toggleTheme(),
             ),
-            if (app.isAdmin) ...[
-              _Divider(c: c),
-              _ActionTile(
-                c: c,
-                icon: Icons.dns_rounded,
-                label: 'آدرس سرور API',
-                trailing: Text(
-                  app.baseUrl.isEmpty ? 'تنظیم نشده' : app.baseUrl,
-                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ServerSetupScreen(isEditing: true)),
-                ),
-              ),
-            ],
           ]),
           const SizedBox(height: 16),
           _Section(c: c, title: 'فروشگاه من', children: [
@@ -64,6 +50,21 @@ class ProfileScreen extends StatelessWidget {
           ]),
           const SizedBox(height: 16),
           _Section(c: c, title: 'حساب کاربری', children: [
+            if (app.isLoggedIn && !app.isGuest) ...[
+              _ActionTile(
+                c: c,
+                icon: Icons.edit_note_rounded,
+                label: 'ویرایش اطلاعات حساب',
+                subtitle: 'نام، نام کاربری، استان، شهر، تاریخ تولد و کد ملی',
+                onTap: () => showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => const _EditProfileSheet(),
+                ),
+              ),
+              _Divider(c: c),
+            ],
             _ActionTile(c: c, icon: Icons.notifications_active_rounded, label: 'اعلان‌ها', onTap: () => Navigator.of(context).pushNamed('/notifications')),
             _Divider(c: c),
             _ActionTile(c: c, icon: Icons.confirmation_number_rounded, label: 'تیکت‌های پشتیبانی', onTap: () => Navigator.of(context).pushNamed('/tickets')),
@@ -118,6 +119,154 @@ class ProfileScreen extends StatelessWidget {
     app.api.logout();
     app.logout();
     Navigator.of(context).pushReplacementNamed('/login');
+  }
+}
+
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet();
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  bool _loading = true;
+  bool _saving = false;
+  final _nameCtrl = TextEditingController();
+  final _userCtrl = TextEditingController();
+  final _provCtrl = TextEditingController();
+  final _cityCtrl = TextEditingController();
+  final _birthCtrl = TextEditingController();
+  final _natCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _userCtrl.dispose();
+    _provCtrl.dispose();
+    _cityCtrl.dispose();
+    _birthCtrl.dispose();
+    _natCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/account/profile/details');
+      final p = (res['profile'] as Map?) ?? const {};
+      if (!mounted) return;
+      _nameCtrl.text = '${p['full_name'] ?? ''}';
+      _userCtrl.text = '${p['username'] ?? ''}';
+      _provCtrl.text = '${p['province'] ?? ''}';
+      _cityCtrl.text = '${p['city'] ?? ''}';
+      _birthCtrl.text = '${p['birth_date'] ?? ''}';
+      _natCtrl.text = '${p['national_code'] ?? ''}';
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await context.read<AppProvider>().api.post('/api/account/profile/details', {
+        'full_name': _nameCtrl.text.trim(),
+        'username': _userCtrl.text.trim(),
+        'province': _provCtrl.text.trim(),
+        'city': _cityCtrl.text.trim(),
+        'birth_date': _birthCtrl.text.trim(),
+        'national_code': _natCtrl.text.trim(),
+      });
+      if (!mounted) return;
+      karaToast(context, 'اطلاعات حساب شما با موفقیت ذخیره شد.');
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      karaToast(context, 'ذخیره اطلاعات ناموفق بود.', error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border.all(color: c.cardBorder),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(4)))),
+              const SizedBox(height: 14),
+              Text('ویرایش اطلاعات حساب', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
+              const SizedBox(height: 4),
+              Text('فیلدهای استان، شهر، تاریخ تولد و کد ملی اختیاری هستند.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+              const SizedBox(height: 14),
+              if (_loading)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator(color: c.primary)),
+                )
+              else ...[
+                TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'نام و نام خانوادگی')),
+                const SizedBox(height: 10),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: TextField(controller: _userCtrl, textAlign: TextAlign.left, decoration: const InputDecoration(labelText: 'نام کاربری (انگلیسی)')),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: _provCtrl, decoration: const InputDecoration(labelText: 'استان (اختیاری)'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: _cityCtrl, decoration: const InputDecoration(labelText: 'شهر (اختیاری)'))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: TextField(controller: _birthCtrl, textAlign: TextAlign.left, decoration: const InputDecoration(labelText: 'تاریخ تولد (اختیاری)', hintText: '1375/04/12')),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: TextField(controller: _natCtrl, keyboardType: TextInputType.number, textAlign: TextAlign.left, decoration: const InputDecoration(labelText: 'کد ملی (اختیاری)')),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                KaraPrimaryButton(
+                  label: _saving ? 'در حال ذخیره...' : 'ذخیره اطلاعات',
+                  icon: Icons.save_rounded,
+                  expand: true,
+                  onPressed: _saving ? null : _save,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
