@@ -1746,8 +1746,8 @@ class _PlansTabState extends State<_PlansTab> {
               child: Row(
                 children: [
                   for (final item in const [
-                    (idx: 0, label: 'پلن‌های فروش', icon: Icons.layers_rounded),
-                    (idx: 1, label: 'مدیریت پنل‌ها', icon: Icons.router_rounded),
+                    (idx: 0, label: 'پلن‌های فروش', icon: Icons.shield_rounded),
+                    (idx: 1, label: 'مدیریت پنل‌ها', icon: Icons.dns_rounded),
                     (idx: 2, label: 'وضعیت پنل‌ها', icon: Icons.monitor_heart_rounded),
                   ])
                     Expanded(
@@ -1907,7 +1907,7 @@ class _PlansTabState extends State<_PlansTab> {
                                                       color: (active ? c.primary : c.textSecondary).withValues(alpha: 0.14),
                                                       borderRadius: BorderRadius.circular(11),
                                                     ),
-                                                    child: Icon(Icons.router_rounded, size: 20, color: active ? c.primary : c.textSecondary),
+                                                    child: Icon(Icons.dns_rounded, size: 20, color: active ? c.primary : c.textSecondary),
                                                   ),
                                                   const SizedBox(width: 10),
                                                   Expanded(
@@ -1989,7 +1989,7 @@ class _PlansTabState extends State<_PlansTab> {
                                                       color: (online ? c.success : c.danger).withValues(alpha: 0.14),
                                                       borderRadius: BorderRadius.circular(10),
                                                     ),
-                                                    child: Icon(Icons.router_rounded, size: 19, color: online ? c.success : c.danger),
+                                                    child: Icon(Icons.dns_rounded, size: 19, color: online ? c.success : c.danger),
                                                   ),
                                                   const SizedBox(width: 10),
                                                   Expanded(
@@ -2033,7 +2033,7 @@ class _PlansTabState extends State<_PlansTab> {
                                                 ),
                                               ),
                                               if (test != null) ...[
-                                                const SizedBox(height: 8),
+                                                const SizedBox(height: 10),
                                                 Container(
                                                   width: double.infinity,
                                                   padding: const EdgeInsets.all(10),
@@ -2042,11 +2042,40 @@ class _PlansTabState extends State<_PlansTab> {
                                                     borderRadius: BorderRadius.circular(12),
                                                     border: Border.all(color: (test['ok'] == true ? c.success : c.danger).withValues(alpha: 0.35)),
                                                   ),
-                                                  child: Text(
-                                                    test['ok'] == true
-                                                        ? 'اتصال برقرار است (${faFormatInt(num.tryParse('${test['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)${(test['inbounds'] is List && (test['inbounds'] as List).isNotEmpty) ? '\nاینباندها: ${(test['inbounds'] as List).join(' • ')}' : ''}'
-                                                        : 'خطای اتصال: ${test['error'] ?? 'ناموفق'}',
-                                                    style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, height: 1.6, color: test['ok'] == true ? c.success : c.danger),
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        test['ok'] == true
+                                                            ? 'اتصال برقرار است (${faFormatInt(num.tryParse('${test['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)'
+                                                            : 'خطای اتصال: ${test['error'] ?? 'ناموفق'}',
+                                                        style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, fontWeight: FontWeight.bold, color: test['ok'] == true ? c.success : c.danger),
+                                                      ),
+                                                      if (test['ok'] == true && test['inbounds'] is List && (test['inbounds'] as List).isNotEmpty) ...[
+                                                        const SizedBox(height: 8),
+                                                        Wrap(
+                                                          spacing: 6,
+                                                          runSpacing: 6,
+                                                          children: (test['inbounds'] as List).map((ib) {
+                                                            final name = ib is Map ? '${ib['name'] ?? ''}' : '$ib';
+                                                            final proto = ib is Map ? '${ib['protocol'] ?? ''}'.toUpperCase() : '';
+                                                            final port = ib is Map && ib['port'] != null ? ':${ib['port']}' : '';
+                                                            return Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                                              decoration: BoxDecoration(
+                                                                color: c.card,
+                                                                borderRadius: BorderRadius.circular(8),
+                                                                border: Border.all(color: c.success.withValues(alpha: 0.35)),
+                                                              ),
+                                                              child: Text(
+                                                                proto.isNotEmpty ? '$name • $proto$port' : name,
+                                                                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+                                                              ),
+                                                            );
+                                                          }).toList(),
+                                                        ),
+                                                      ],
+                                                    ],
                                                   ),
                                                 ),
                                               ],
@@ -2089,6 +2118,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
   late final _pathCtrl = TextEditingController();
   late final _user = TextEditingController(text: '${widget.panel?['username'] ?? ''}');
   final _pass = TextEditingController();
+  final _apiToken = TextEditingController();
   late final _subUrl = TextEditingController(text: '${widget.panel?['sub_url'] ?? ''}');
   late String _type = '${widget.panel?['type'] ?? 'marzban'}';
   late bool _active = widget.panel?['is_active'] != false;
@@ -2132,6 +2162,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
     _pathCtrl.dispose();
     _user.dispose();
     _pass.dispose();
+    _apiToken.dispose();
     _subUrl.dispose();
     super.dispose();
   }
@@ -2171,6 +2202,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
         'base_url': baseUrl,
         'username': _user.text.trim(),
         if (_pass.text.isNotEmpty) 'password': _pass.text,
+        if (_apiToken.text.trim().isNotEmpty) 'api_token': _apiToken.text.trim(),
         'sub_url': _subUrl.text.trim(),
         'is_active': _active,
       });
@@ -2211,7 +2243,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
               _AnimatedSelectCard<String>(
                 label: 'نوع پنل',
                 value: _type,
-                icon: Icons.router_rounded,
+                icon: Icons.dns_rounded,
                 options: const [
                   (value: 'nova', label: 'Nova (نوا)', subtitle: 'پنل پرسرعت و هوشمند'),
                   (value: 'xui', label: 'ثنایی (3x-ui)', subtitle: 'Xray 3x-ui پنل'),
@@ -2223,39 +2255,39 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
               const SizedBox(height: 10),
               TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام نمایشی پنل (مثلاً آلمان ۱)')),
               const SizedBox(height: 10),
+              TextField(
+                controller: _hostCtrl,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
+                style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                decoration: const InputDecoration(labelText: 'دامنه یا IP پنل', hintText: 'https://panel.domain.com'),
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
-                    flex: 3,
-                    child: Directionality(
+                    flex: 1,
+                    child: TextField(
+                      controller: _portCtrl,
                       textDirection: TextDirection.ltr,
-                      child: TextField(
-                        controller: _hostCtrl,
-                        decoration: const InputDecoration(labelText: 'دامنه یا IP پنل', hintText: 'https://panel.domain.com'),
-                      ),
+                      textAlign: TextAlign.left,
+                      keyboardType: TextInputType.number,
+                      style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                      decoration: const InputDecoration(labelText: 'پورت', hintText: '2053'),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    flex: 1,
-                    child: Directionality(
+                    flex: 2,
+                    child: TextField(
+                      controller: _pathCtrl,
                       textDirection: TextDirection.ltr,
-                      child: TextField(
-                        controller: _portCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'پورت', hintText: '2053'),
-                      ),
+                      textAlign: TextAlign.left,
+                      style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                      decoration: const InputDecoration(labelText: 'مسیر وب (اختیاری)', hintText: '/subpath'),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 10),
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: TextField(
-                  controller: _pathCtrl,
-                  decoration: const InputDecoration(labelText: 'مسیر وب پنل (Web Path - اختیاری)', hintText: '/subpath'),
-                ),
               ),
               const SizedBox(height: 10),
               Row(
@@ -2277,9 +2309,23 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                 ],
               ),
               const SizedBox(height: 10),
-              Directionality(
+              TextField(
+                controller: _apiToken,
                 textDirection: TextDirection.ltr,
-                child: TextField(controller: _subUrl, decoration: const InputDecoration(labelText: 'آدرس ساب (اختیاری)')),
+                textAlign: TextAlign.left,
+                style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                decoration: const InputDecoration(
+                  labelText: 'کلید API پنل (اختیاری)',
+                  hintText: 'در صورت نیاز پنل به توکن API',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _subUrl,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
+                style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, color: c.textPrimary),
+                decoration: const InputDecoration(labelText: 'آدرس ساب (اختیاری)'),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -2520,7 +2566,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                 _AnimatedSelectCard<int?>(
                   label: 'اتصال به پنل VPN',
                   value: widget.panels.any((p) => p['id'] == _panelId) ? _panelId : null,
-                  icon: Icons.router_rounded,
+                  icon: Icons.dns_rounded,
                   options: [
                     const (value: null, label: 'بدون پنل (پیش‌فرض دسته)', subtitle: 'انتخاب خودکار بر اساس دسته'),
                     ...widget.panels.map((p) => (
