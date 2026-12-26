@@ -600,7 +600,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
                         border: Border.all(color: c.cardBorder),
                       ),
                       child: Text(
-                        'در حال حاضر درگاه فعالی روی ربات ثبت نشده است.',
+                        'در حال حاضر درگاه فعالی ثبت نشده است.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Estedad'),
                       ),

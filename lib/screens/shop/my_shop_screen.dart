@@ -115,7 +115,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
                   children: [
                     KaraSectionTitle(
                       title: 'محصولات من (${faFormatInt(products.length)})',
-                      subtitle: 'دسته‌بندی‌شده و آماده فروش در اپلیکیشن و ربات',
+                      subtitle: 'دسته‌بندی‌شده و آماده فروش در کارا',
                       icon: Icons.inventory_2_rounded,
                       trailing: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(

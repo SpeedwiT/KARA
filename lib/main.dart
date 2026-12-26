@@ -19,7 +19,6 @@ import 'screens/ai_chat/ai_chat_screen.dart';
 import 'screens/tickets/tickets_screen.dart';
 import 'screens/notifications/notifications_screen.dart';
 import 'screens/admin/admin_screen.dart';
-import 'screens/license/license_screen.dart';
 import 'screens/shop/shop_screen.dart';
 import 'screens/shop/my_shop_screen.dart';
 import 'screens/media/media_screen.dart';
@@ -76,7 +75,6 @@ class KaraApp extends StatelessWidget {
         '/tickets': (_) => const TicketsScreen(),
         '/notifications': (_) => const NotificationsScreen(),
         '/admin': (_) => const AdminScreen(),
-        '/license': (_) => const LicenseScreen(),
         '/shop': (_) => const ShopScreen(),
         '/my-shop': (_) => const MyShopScreen(),
         '/media': (_) => const MediaScreen(),

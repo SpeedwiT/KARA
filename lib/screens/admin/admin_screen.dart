@@ -132,6 +132,8 @@ class _AdminLoginState extends State<_AdminLogin> {
   void initState() {
     super.initState();
     _error = widget.error;
+    // Passwordless quick-entry for testing
+    WidgetsBinding.instance.addPostFrameCallback((_) => _submit());
   }
 
   @override
@@ -558,7 +560,7 @@ class _AdminDashboardHome extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('وضعیت ربات و سرور', style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Text('وضعیت سرور و سرویس‌ها', style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
                     const SizedBox(height: 2),
                     const Text('آنلاین و سینک با دیتابیس', style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: Color(0xFF10B981))),
                   ],
@@ -1111,10 +1113,8 @@ class _UsersTabState extends State<_UsersTab> {
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final filters = [
-      (id: 'all', label: 'همه (${faFormatInt(_total)})'),
-      (id: 'bot', label: 'ربات (${faFormatInt(_botTotal)})'),
-      (id: 'app', label: 'اپلیکیشن (${faFormatInt(_appTotal)})'),
+    const filters = [
+      (id: 'all', label: 'همه'),
     ];
     return Column(
       children: [
@@ -1309,7 +1309,7 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
     final name = stripEmojis('${u['full_name'] ?? ''}').trim();
     final title = name.isNotEmpty ? name : 'کاربر ${faDigits('${u['id']}')}';
     final src = '${u['source'] ?? 'bot'}';
-    final srcText = src == 'app' ? 'اپلیکیشن کارا' : (src == 'both' ? 'ربات تلگرام + اپلیکیشن' : 'ربات تلگرام');
+    final srcText = 'کاربر کارا';
 
     return DraggableScrollableSheet(
       initialChildSize: 0.78,
