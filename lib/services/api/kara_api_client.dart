@@ -255,6 +255,14 @@ class KaraApiClient {
   Future<Map<String, dynamic>> post(String path, [Map<String, dynamic> body = const {}]) =>
       _post(path, body);
 
+  Future<Map<String, dynamic>> delete(String path) async {
+    final res = await http.delete(
+      Uri.parse('$baseUrl$path'),
+      headers: _headersFor(path),
+    );
+    return _decode(res);
+  }
+
   // ------------------------------------------------------------------ account
 
   Future<Map<String, dynamic>> getDashboard() async => _get('/api/account/dashboard');

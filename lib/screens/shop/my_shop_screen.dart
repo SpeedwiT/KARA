@@ -552,7 +552,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
           style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: c.textMuted, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+            hintStyle: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             filled: true,
             fillColor: c.card,
             isDense: true,
@@ -724,7 +724,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
             style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
             decoration: InputDecoration(
               hintText: 'جستجو در محصولات فروشگاه...',
-              hintStyle: TextStyle(color: c.textMuted, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+              hintStyle: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               prefixIcon: Icon(Icons.search_rounded, color: c.textSecondary, size: 20),
               filled: true,
               fillColor: c.card,
@@ -850,14 +850,14 @@ class _MyShopScreenState extends State<MyShopScreen> {
                             Text(_catName(int.tryParse('${p['category_id'] ?? 0}') ?? 0), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.5, color: c.textSecondary)),
                             const SizedBox(height: 4),
                             if (oldPrice > price)
-                              Text('${faFormatInt(oldPrice)}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.5, color: c.textMuted, decoration: TextDecoration.lineThrough)),
-                            Text('${faFormatInt(price)} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: active ? _digiRed : c.textMuted)),
+                              Text('${faFormatInt(oldPrice)}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.5, color: c.textSecondary, decoration: TextDecoration.lineThrough)),
+                            Text('${faFormatInt(price)} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: active ? _digiRed : c.textSecondary)),
                             const SizedBox(height: 6),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 InkWell(onTap: () => _openProductSheet(p), child: Icon(Icons.edit_rounded, size: 17, color: c.primary)),
-                                InkWell(onTap: () => _toggleProduct(p), child: Icon(active ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 17, color: active ? c.success : c.textMuted)),
+                                InkWell(onTap: () => _toggleProduct(p), child: Icon(active ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 17, color: active ? c.success : c.textSecondary)),
                                 InkWell(onTap: () => _deleteProduct(int.tryParse('${p['id']}') ?? 0), child: Icon(Icons.delete_outline_rounded, size: 17, color: c.danger)),
                               ],
                             ),

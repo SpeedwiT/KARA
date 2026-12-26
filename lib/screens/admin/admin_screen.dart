@@ -3820,7 +3820,7 @@ class _AdminTicketsTabState extends State<_AdminTicketsTab> {
                                   fontFamilyFallback: const ['Shabnam'],
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w800,
-                                  color: sel ? Colors.white70 : c.textMuted,
+                                  color: sel ? Colors.white70 : c.textSecondary,
                                 ),
                               ),
                             ],
@@ -4290,7 +4290,7 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
           style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: c.textMuted, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+            hintStyle: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             filled: true,
             fillColor: c.surface,
             isDense: true,
@@ -4382,7 +4382,7 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: _selectedUser == null
-                          ? Text('جستجو و انتخاب کاربر با نام، K-ID، ایمیل یا موبایل...', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textMuted))
+                          ? Text('جستجو و انتخاب کاربر با نام، K-ID، ایمیل یا موبایل...', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary))
                           : Text(
                               '${stripEmojis('${_selectedUser!['full_name'] ?? _selectedUser!['username'] ?? 'کاربر'}')} (${_selectedUser!['kara_id'] ?? _selectedUser!['id']})',
                               style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary),
@@ -4416,7 +4416,7 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
                       style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textPrimary),
                       decoration: InputDecoration(
                         hintText: 'جستجو: K-0001، نام، ایمیل یا شماره تماس...',
-                        hintStyle: TextStyle(color: c.textMuted, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        hintStyle: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         prefixIcon: Icon(Icons.search_rounded, size: 18, color: c.primary),
                         filled: true,
                         fillColor: c.card,
@@ -4431,7 +4431,7 @@ class _CreateTicketSheetState extends State<_CreateTicketSheet> {
                     else if (filtered.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(12),
-                        child: Text('کاربری در اپ یافت نشد.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textMuted)),
+                        child: Text('کاربری در اپ یافت نشد.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
                       )
                     else
                       ConstrainedBox(
@@ -4746,7 +4746,7 @@ class _AdsTabState extends State<_AdsTab> {
             style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: cc.textPrimary),
             decoration: InputDecoration(
               hintText: 'دلیل رد آگهی (اختیاری)',
-              hintStyle: TextStyle(color: cc.textMuted, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+              hintStyle: TextStyle(color: cc.textSecondary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
               filled: true,
               fillColor: cc.surface,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: cc.cardBorder)),
@@ -4809,7 +4809,7 @@ class _AdsTabState extends State<_AdsTab> {
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
                     itemBuilder: (_, idx) => ClipRRect(
                       borderRadius: BorderRadius.circular(14),
-                      child: Image.network(imgs[idx], width: 170, height: 140, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: 170, color: c.card, child: Icon(Icons.broken_image_rounded, color: c.textMuted))),
+                      child: Image.network(imgs[idx], width: 170, height: 140, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: 170, color: c.card, child: Icon(Icons.broken_image_rounded, color: c.textSecondary))),
                     ),
                   ),
                 ),
@@ -4890,7 +4890,7 @@ class _AdsTabState extends State<_AdsTab> {
           style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: c.textMuted, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+            hintStyle: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             filled: true,
             fillColor: c.surface,
             isDense: true,
@@ -5221,7 +5221,7 @@ class _AdsTabState extends State<_AdsTab> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: Image.network(_images[idx], width: 80, height: 70, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: 80, height: 70, color: c.surface, child: Icon(Icons.broken_image_rounded, color: c.textMuted))),
+                          child: Image.network(_images[idx], width: 80, height: 70, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: 80, height: 70, color: c.surface, child: Icon(Icons.broken_image_rounded, color: c.textSecondary))),
                         ),
                         Positioned(
                           top: 2,
@@ -5793,7 +5793,7 @@ class _BookingsTabState extends State<_BookingsTab> {
           style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: c.textMuted, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+            hintStyle: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
             filled: true,
             fillColor: c.surface,
             isDense: true,
@@ -6205,7 +6205,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                           width: 88,
                           height: 76,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(width: 88, height: 76, color: c.surface, child: Icon(Icons.broken_image_rounded, color: c.textMuted)),
+                          errorBuilder: (_, __, ___) => Container(width: 88, height: 76, color: c.surface, child: Icon(Icons.broken_image_rounded, color: c.textSecondary)),
                         ),
                       ),
                       Positioned(
@@ -6463,7 +6463,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     _Field('kara_stay_min_nights', 'حداقل شب‌های اقامت', _Kind.number, 'stay'),
     _Field('kara_stay_checkin_time', 'ساعت تحویل (ورود)', _Kind.text, 'stay'),
     _Field('kara_stay_checkout_time', 'ساعت تخلیه (خروج)', _Kind.text, 'stay'),
-    _Field('kara_stay_cancel_policy', 'قوانین لغو و استرداد', _Kind.multiline, 'stay'),
+    _Field('kara_stay_cancel_policy', 'قوانین لغو و استرداد', _Kind.text, 'stay'),
 
     _Field('kara_ai_chat_enabled', 'دستیار هوشمند فعال باشد', _Kind.bool, 'ai'),
     _Field('kara_ai_system_prompt', 'دستورالعمل دستیار هوشمند', _Kind.text, 'ai'),
