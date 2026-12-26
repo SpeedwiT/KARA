@@ -22,6 +22,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
   List<Map<String, dynamic>> _services = [];
   Map<String, dynamic>? _subscription;
   bool _loading = true;
+  bool _vpnEnabled = true;
   bool _connected = false;
   bool _connecting = false;
   int _tab = 0; // 0: خرید سرویس, 1: سرویس‌های من
@@ -87,9 +88,11 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       }
       if (mounted) {
         setState(() {
+          _vpnEnabled = data['vpn_enabled'] != false;
           _plans = List<Map<String, dynamic>>.from(data['plans'] ?? []);
           _subscription = data['subscription'] as Map<String, dynamic>?;
           _services = svcs;
+          if (!_vpnEnabled) _tab = 1;
           _loading = false;
         });
       }
@@ -211,6 +214,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       isScrollControlled: true,
       builder: (_) => _ServiceDetailSheet(
         initialService: service,
+        vpnEnabled: _vpnEnabled,
         onChanged: () => _loadData(silent: true),
       ),
     );
@@ -259,43 +263,66 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Row(
-                    children: [
-                      for (final item in [
-                        (idx: 0, label: 'خرید سرویس'),
-                        (idx: 1, label: 'سرویس‌های من (${faFormatInt(_services.length)})'),
-                      ])
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(left: item.idx == 0 ? 8 : 0),
-                            child: GestureDetector(
-                              onTap: () => setState(() => _tab = item.idx),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 140),
-                                padding: const EdgeInsets.symmetric(vertical: 11),
-                                decoration: BoxDecoration(
-                                  color: _tab == item.idx ? c.primary : c.card,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: _tab == item.idx ? c.primary : c.cardBorder),
-                                ),
-                                child: Text(
-                                  item.label,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontFamily: 'Estedad',
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: _tab == item.idx ? Colors.white : c.textPrimary,
+                  if (!_vpnEnabled)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: c.warning.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: c.warning.withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.pause_circle_outline_rounded, color: c.warning, size: 22),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'فروش و تمدید سرویس‌های جدید موقتاً متوقف شده است. سرویس‌های قبلی شما همچنان قابل مشاهده و مدیریت هستند.',
+                              style: TextStyle(fontFamily: 'Estedad', fontSize: 12, height: 1.6, color: c.textPrimary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Row(
+                      children: [
+                        for (final item in [
+                          (idx: 0, label: 'خرید سرویس'),
+                          (idx: 1, label: 'سرویس‌های من (${faFormatInt(_services.length)})'),
+                        ])
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(left: item.idx == 0 ? 8 : 0),
+                              child: GestureDetector(
+                                onTap: () => setState(() => _tab = item.idx),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 140),
+                                  padding: const EdgeInsets.symmetric(vertical: 11),
+                                  decoration: BoxDecoration(
+                                    color: _tab == item.idx ? c.primary : c.card,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: _tab == item.idx ? c.primary : c.cardBorder),
+                                  ),
+                                  child: Text(
+                                    item.label,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontFamily: 'Estedad',
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: _tab == item.idx ? Colors.white : c.textPrimary,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
                   const SizedBox(height: 14),
-                  if (_tab == 1) ...[
+                  if (_tab == 1 || !_vpnEnabled) ...[
                     if (_services.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(24),
@@ -1232,9 +1259,10 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
 
 class _ServiceDetailSheet extends StatefulWidget {
   final Map<String, dynamic> initialService;
+  final bool vpnEnabled;
   final VoidCallback? onChanged;
 
-  const _ServiceDetailSheet({required this.initialService, this.onChanged});
+  const _ServiceDetailSheet({required this.initialService, this.vpnEnabled = true, this.onChanged});
 
   @override
   State<_ServiceDetailSheet> createState() => _ServiceDetailSheetState();
@@ -1552,9 +1580,12 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    onPressed: _renewing ? null : _renew,
+                    onPressed: (_renewing || !widget.vpnEnabled) ? null : _renew,
                     icon: const Icon(Icons.autorenew_rounded, size: 18),
-                    label: Text(_renewing ? 'در حال تمدید...' : 'تمدید سرویس', style: const TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: Text(
+                      !widget.vpnEnabled ? 'فروش متوقف است' : (_renewing ? 'در حال تمدید...' : 'تمدید سرویس'),
+                      style: const TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ],

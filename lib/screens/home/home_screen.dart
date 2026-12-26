@@ -206,12 +206,13 @@ class _HomeScreenState extends State<HomeScreen> {
         color: const Color(0xFFEC4899),
         onTap: () => _openRoute('/shop'),
       ),
-      _ServiceTileData(
-        label: 'سرویس‌های قندشکن',
-        icon: Icons.shield_rounded,
-        color: const Color(0xFF6366F1),
-        onTap: () => _goTab(1),
-      ),
+      if (_dashboard?['vpn_enabled'] != false)
+        _ServiceTileData(
+          label: 'سرویس‌های قندشکن',
+          icon: Icons.shield_rounded,
+          color: const Color(0xFF6366F1),
+          onTap: () => _goTab(1),
+        ),
       _ServiceTileData(
         label: 'پروفایل',
         icon: Icons.person_rounded,
