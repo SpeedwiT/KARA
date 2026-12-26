@@ -223,7 +223,23 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final selNorm = _selectedProtocol.toLowerCase().replaceAll(' ', '');
+    final presentProtos = <String>{
+      for (final p in _plans) ...() {
+        final catNorm = '${p['category'] ?? ''}'.toLowerCase().replaceAll(' ', '');
+        final raw = (p['protocols'] as List?)?.map((e) => '$e'.toLowerCase().replaceAll(' ', '')).toList() ?? [];
+        final out = <String>{};
+        if (catNorm.contains('wireguard') || catNorm.contains('wg') || raw.any((x) => x.contains('wireguard'))) out.add('WireGuard');
+        if (catNorm.contains('openvpn') || catNorm.contains('ovpn') || raw.any((x) => x.contains('openvpn'))) out.add('OpenVPN');
+        if (catNorm.contains('v2ray') || catNorm.contains('xray') || catNorm.contains('vless') || catNorm.contains('vmess') || raw.any((x) => x.contains('v2ray') || x.contains('vless') || x.contains('vmess'))) out.add('V2Ray');
+        if (out.isEmpty) out.add('V2Ray');
+        return out;
+      }(),
+    };
+    final dynamicProtocols = _protocols.where(presentProtos.contains).toList();
+    final activeProtocol = dynamicProtocols.contains(_selectedProtocol)
+        ? _selectedProtocol
+        : (dynamicProtocols.isNotEmpty ? dynamicProtocols.first : _selectedProtocol);
+    final selNorm = activeProtocol.toLowerCase().replaceAll(' ', '');
     final filteredPlans = _plans.where((p) {
       final catNorm = '${p['category'] ?? ''}'.toLowerCase().replaceAll(' ', '');
       if (catNorm.isNotEmpty) {
@@ -406,7 +422,13 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                       ),
                       const SizedBox(height: 16),
                     ],
-                    _ProtocolSelector(c: c, protocols: _protocols, selected: _selectedProtocol, onSelect: (p) => setState(() => _selectedProtocol = p)),
+                    if (dynamicProtocols.isNotEmpty)
+                      _ProtocolSelector(
+                        c: c,
+                        protocols: dynamicProtocols,
+                        selected: activeProtocol,
+                        onSelect: (p) => setState(() => _selectedProtocol = p),
+                      ),
                     const SizedBox(height: 20),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -728,41 +750,85 @@ class _ProtocolSelector extends StatelessWidget {
 
   const _ProtocolSelector({required this.c, required this.protocols, required this.selected, required this.onSelect});
 
+  ({IconData icon, Color color}) _meta(String p) {
+    final norm = p.toLowerCase();
+    if (norm.contains('wireguard')) return (icon: Icons.vpn_key_rounded, color: const Color(0xFF0EA5E9));
+    if (norm.contains('openvpn')) return (icon: Icons.lock_rounded, color: const Color(0xFF10B981));
+    return (icon: Icons.shield_rounded, color: c.primary);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (protocols.isEmpty) return const SizedBox.shrink();
+    final idx = protocols.indexOf(selected).clamp(0, protocols.length - 1);
+    final activeMeta = _meta(protocols[idx]);
     return Container(
-      padding: const EdgeInsets.all(6),
+      height: 46,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(16),
+        color: c.card,
+        borderRadius: BorderRadius.circular(15),
         border: Border.all(color: c.cardBorder),
+        boxShadow: c.shadow,
       ),
-      child: Row(
-        children: protocols
-            .map((p) => Expanded(
-                  child: GestureDetector(
-                    onTap: () => onSelect(p),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: selected == p ? c.primary : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        p,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: selected == p ? Colors.white : c.textSecondary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final segW = box.maxWidth / protocols.length;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                top: 0,
+                bottom: 0,
+                right: idx * segW,
+                width: segW,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: activeMeta.color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: activeMeta.color.withValues(alpha: 0.4)),
+                  ),
+                ),
+              ),
+              Row(
+                children: protocols.map((p) {
+                  final sel = p == protocols[idx];
+                  final m = _meta(p);
+                  return Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onSelect(p),
+                      child: Center(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(m.icon, size: 15, color: sel ? m.color : c.textSecondary),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                p,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: sel ? m.color : c.textSecondary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'Poppins',
+                                  fontFamilyFallback: const ['Shabnam'],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
-                ))
-            .toList(),
+                  );
+                }).toList(),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

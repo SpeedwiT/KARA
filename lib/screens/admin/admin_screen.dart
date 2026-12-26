@@ -5715,6 +5715,18 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
   bool _npEnabled = false;
   final _npKeyCtrl = TextEditingController();
 
+  bool _cbEnabled = false;
+  final _cbPkgCtrl = TextEditingController();
+  final _cbRsaCtrl = TextEditingController();
+  final _cbTokenCtrl = TextEditingController();
+  final _cbSkuCtrl = TextEditingController(text: 'kara_wallet_');
+
+  bool _mkEnabled = false;
+  final _mkPkgCtrl = TextEditingController();
+  final _mkRsaCtrl = TextEditingController();
+  final _mkTokenCtrl = TextEditingController();
+  final _mkSkuCtrl = TextEditingController(text: 'kara_wallet_');
+
   List<Map<String, dynamic>> _coins = [];
   final Map<String, TextEditingController> _coinCtrls = {};
 
@@ -5732,6 +5744,14 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
     _zpMerchantCtrl.dispose();
     _cpKeyCtrl.dispose();
     _npKeyCtrl.dispose();
+    _cbPkgCtrl.dispose();
+    _cbRsaCtrl.dispose();
+    _cbTokenCtrl.dispose();
+    _cbSkuCtrl.dispose();
+    _mkPkgCtrl.dispose();
+    _mkRsaCtrl.dispose();
+    _mkTokenCtrl.dispose();
+    _mkSkuCtrl.dispose();
     for (final c in _coinCtrls.values) {
       c.dispose();
     }
@@ -5767,6 +5787,20 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
         final np = (gw['nowpayments'] as Map?) ?? const {};
         _npEnabled = np['enabled'] == true;
         _npKeyCtrl.text = '${np['api_key'] ?? ''}';
+
+        final cb = (gw['cafebazaar'] as Map?) ?? const {};
+        _cbEnabled = cb['enabled'] == true;
+        _cbPkgCtrl.text = '${cb['package_name'] ?? ''}';
+        _cbRsaCtrl.text = '${cb['rsa_public_key'] ?? ''}';
+        _cbTokenCtrl.text = '${cb['refresh_token'] ?? ''}';
+        _cbSkuCtrl.text = '${cb['sku_prefix'] ?? 'kara_wallet_'}';
+
+        final mk = (gw['myket'] as Map?) ?? const {};
+        _mkEnabled = mk['enabled'] == true;
+        _mkPkgCtrl.text = '${mk['package_name'] ?? ''}';
+        _mkRsaCtrl.text = '${mk['rsa_public_key'] ?? ''}';
+        _mkTokenCtrl.text = '${mk['access_token'] ?? ''}';
+        _mkSkuCtrl.text = '${mk['sku_prefix'] ?? 'kara_wallet_'}';
 
         _coins = _list(gw['crypto_catalog']);
         for (final coin in _coins) {
@@ -5815,6 +5849,20 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
         'nowpayments': {
           'enabled': _npEnabled,
           'api_key': _npKeyCtrl.text.trim(),
+        },
+        'cafebazaar': {
+          'enabled': _cbEnabled,
+          'package_name': _cbPkgCtrl.text.trim(),
+          'rsa_public_key': _cbRsaCtrl.text.trim(),
+          'refresh_token': _cbTokenCtrl.text.trim(),
+          'sku_prefix': _cbSkuCtrl.text.trim(),
+        },
+        'myket': {
+          'enabled': _mkEnabled,
+          'package_name': _mkPkgCtrl.text.trim(),
+          'rsa_public_key': _mkRsaCtrl.text.trim(),
+          'access_token': _mkTokenCtrl.text.trim(),
+          'sku_prefix': _mkSkuCtrl.text.trim(),
         },
         'crypto_coins': cryptoMap,
       });
@@ -5954,7 +6002,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
                             color: c.primary.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(9),
                           ),
-                          child: Text(sym, style: TextStyle(fontFamily: '', fontSize: 9.5, fontWeight: FontWeight.w900, color: c.primary)),
+                          child: Text(sym, style: TextStyle(fontFamily: 'Poppins', fontSize: 9.5, fontWeight: FontWeight.w800, color: c.primary)),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -5980,6 +6028,82 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
             }),
           ],
         ),
+        const SizedBox(height: 10),
+        _gatewayCard(
+          c: c,
+          title: 'درگاه کافه بازار (پرداخت درون‌برنامه‌ای)',
+          icon: Icons.storefront_rounded,
+          enabled: _cbEnabled,
+          onToggle: (v) => setState(() => _cbEnabled = v),
+          children: [
+            TextField(
+              controller: _cbPkgCtrl,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              decoration: const InputDecoration(labelText: 'نام پکیج (Package Name)', hintText: 'com.example.kara'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _cbRsaCtrl,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'کلید عمومی RSA (Billing Key)'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _cbTokenCtrl,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              decoration: const InputDecoration(labelText: 'توکن احراز هویت / Refresh Token (تأیید سرور)'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _cbSkuCtrl,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              decoration: const InputDecoration(labelText: 'پیشوند شناسه محصول (SKU Prefix)'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _gatewayCard(
+          c: c,
+          title: 'درگاه مایکت (پرداخت درون‌برنامه‌ای)',
+          icon: Icons.shopping_bag_rounded,
+          enabled: _mkEnabled,
+          onToggle: (v) => setState(() => _mkEnabled = v),
+          children: [
+            TextField(
+              controller: _mkPkgCtrl,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              decoration: const InputDecoration(labelText: 'نام پکیج (Package Name)', hintText: 'com.example.kara'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _mkRsaCtrl,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'کلید عمومی RSA مایکت'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _mkTokenCtrl,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              decoration: const InputDecoration(labelText: 'Access Token (X-Access-Token)'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _mkSkuCtrl,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              decoration: const InputDecoration(labelText: 'پیشوند شناسه محصول (SKU Prefix)'),
+            ),
+          ],
+        ),
         const SizedBox(height: 14),
         KaraPrimaryButton(
           label: _saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات درگاه‌ها و کریپتو',
@@ -6000,21 +6124,48 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
     required List<Widget> children,
   }) {
     return KaraCard(
+      borderColor: enabled ? c.primary.withValues(alpha: 0.35) : c.cardBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: enabled ? c.primary : c.textSecondary, size: 22),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: (enabled ? c.primary : c.textSecondary).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: enabled ? c.primary : c.textSecondary, size: 20),
+              ),
               const SizedBox(width: 10),
-              Expanded(child: Text(title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Text(
+                      enabled ? 'فعال و در دسترس کاربران' : 'غیرفعال',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: enabled ? c.success : c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
               Switch(value: enabled, activeColor: c.primary, onChanged: onToggle),
             ],
           ),
-          if (enabled) ...[
-            const SizedBox(height: 10),
-            ...children,
-          ],
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: enabled
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Column(children: children),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );

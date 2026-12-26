@@ -171,9 +171,23 @@ const List<_Gateway> _gateways = [
   _Gateway(
     id: 'crypto',
     name: 'ارز دیجیتال',
-    caption: 'پرداخت با بیت‌کوین',
+    caption: 'پرداخت خودکار کریپتو',
     color: Color(0xFFF59E0B),
     icon: Icons.currency_bitcoin_rounded,
+  ),
+  _Gateway(
+    id: 'cafebazaar',
+    name: 'کافه بازار',
+    caption: 'پرداخت درون‌برنامه‌ای',
+    color: Color(0xFF16A34A),
+    icon: Icons.storefront_rounded,
+  ),
+  _Gateway(
+    id: 'myket',
+    name: 'مایکت',
+    caption: 'پرداخت درون‌برنامه‌ای',
+    color: Color(0xFF2563EB),
+    icon: Icons.shopping_bag_rounded,
   ),
 ];
 
