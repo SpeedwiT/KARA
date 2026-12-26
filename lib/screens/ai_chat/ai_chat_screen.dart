@@ -167,7 +167,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
                 .scaleXY(begin: 0.94, end: 1.06, duration: 1400.ms, curve: Curves.easeInOut),
             const SizedBox(width: 10),
-            const Text('دستیار هوشمند', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+            const Text('دستیار هوشمند', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
           ],
         ),
         actions: [
@@ -274,7 +274,7 @@ class _Bubble extends StatelessWidget {
                   color: mine ? Colors.white : c.textPrimary,
                   fontSize: 13.5,
                   height: 1.75,
-                  fontFamily: 'Estedad',
+                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                 ),
               ),
             ),
@@ -313,10 +313,10 @@ class _Composer extends StatelessWidget {
                 maxLines: 5,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (v) => onSend(),
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 decoration: InputDecoration(
                   hintText: 'پیام خود را بنویسید…',
-                  hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Estedad'),
+                  hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   prefixIcon: Icon(Icons.chat_bubble_outline_rounded, size: 19, color: c.textSecondary),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),

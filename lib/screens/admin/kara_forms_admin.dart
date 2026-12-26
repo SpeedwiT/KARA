@@ -103,7 +103,7 @@ class _KaraFormsAdminPanelState extends State<KaraFormsAdminPanel> {
         builder: (ctx, setD) => AlertDialog(
           title: Text(
             existing == null ? 'افزودن فیلد جدید' : 'ویرایش فیلد',
-            style: const TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800),
+            style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w800),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -142,7 +142,7 @@ class _KaraFormsAdminPanelState extends State<KaraFormsAdminPanel> {
                   ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('اجباری باشد', style: TextStyle(fontFamily: 'Estedad')),
+                  title: const Text('اجباری باشد', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   value: required,
                   onChanged: (v) => setD(() => required = v),
                 ),
@@ -227,7 +227,7 @@ class _KaraFormsAdminPanelState extends State<KaraFormsAdminPanel> {
                 ),
                 onPressed: () => _editField(),
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('افزودن فیلد', style: TextStyle(fontFamily: 'Estedad', fontSize: 13)),
+                label: const Text('افزودن فیلد', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
               ),
             ),
             const SizedBox(width: 10),
@@ -240,7 +240,7 @@ class _KaraFormsAdminPanelState extends State<KaraFormsAdminPanel> {
                 ),
                 onPressed: _saving ? null : _save,
                 icon: const Icon(Icons.save_rounded, size: 18),
-                label: const Text('ذخیره', style: TextStyle(fontFamily: 'Estedad', fontSize: 13)),
+                label: const Text('ذخیره', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13)),
               ),
             ),
           ],
@@ -249,7 +249,7 @@ class _KaraFormsAdminPanelState extends State<KaraFormsAdminPanel> {
         if (_loading)
           const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
         else if (_fields.isEmpty)
-          Text('هیچ فیلد پویایی برای این بخش ثبت نشده است.', style: TextStyle(fontFamily: 'Estedad', color: c.textSecondary))
+          Text('هیچ فیلد پویایی برای این بخش ثبت نشده است.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textSecondary))
         else
           for (var i = 0; i < _fields.length; i++)
             Card(
@@ -257,11 +257,11 @@ class _KaraFormsAdminPanelState extends State<KaraFormsAdminPanel> {
               child: ListTile(
                 title: Text(
                   '${_fields[i]['label']} ${_fields[i]['required'] == true ? '*' : ''}',
-                  style: const TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text(
                   'نوع: ${_fields[i]['type']} · کلید: ${_fields[i]['key']}',
-                  style: const TextStyle(fontFamily: 'Estedad', fontSize: 12),
+                  style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

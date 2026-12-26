@@ -73,7 +73,7 @@ class KaraTheme {
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           padding: const EdgeInsets.symmetric(vertical: 16),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
           elevation: 0,
         ),
       ),
@@ -90,7 +90,7 @@ class KaraTheme {
         indicatorColor: c.primary.withValues(alpha: 0.15),
         iconTheme: WidgetStatePropertyAll(IconThemeData(color: c.textSecondary)),
         labelTextStyle: WidgetStatePropertyAll(
-          TextStyle(fontSize: 11, fontFamily: 'Estedad', color: c.textSecondary),
+          TextStyle(fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textSecondary),
         ),
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.black.withValues(alpha: 0.1),
@@ -104,7 +104,7 @@ class KaraTheme {
         titleTextStyle: TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.bold,
-          fontFamily: 'Estedad',
+          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
           color: c.textPrimary,
         ),
       ),

@@ -131,7 +131,7 @@ class _MediaScreenState extends State<MediaScreen> {
         elevation: 0,
         title: Text(
           _selectedCatId == null ? 'مولتی‌مدیا (فیلم و کلیپ)' : 'لیست ویدیوها',
-          style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800, color: c.textPrimary),
+          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w800, color: c.textPrimary),
         ),
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: c.textPrimary),
@@ -151,7 +151,7 @@ class _MediaScreenState extends State<MediaScreen> {
           ? Center(child: CircularProgressIndicator(color: c.primary))
           : _error != null
               ? Center(
-                  child: Text(_error!, style: TextStyle(fontFamily: 'Estedad', color: c.textSecondary)),
+                  child: Text(_error!, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textSecondary)),
                 )
               : RefreshIndicator(
                   color: c.primary,
@@ -184,12 +184,12 @@ class _MediaScreenState extends State<MediaScreen> {
               children: [
                 const Text(
                   'اشتراک ماهانه کل آرشیو مولتی‌مدیا',
-                  style: TextStyle(fontFamily: 'Estedad', fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
+                  style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'دسترسی ۳۰ روزه به تمام فیلم‌ها و کلیپ‌ها با $_globalPrice تومان',
-                  style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, color: Colors.white.withValues(alpha: 0.9)),
+                  style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, color: Colors.white.withValues(alpha: 0.9)),
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton(
@@ -199,7 +199,7 @@ class _MediaScreenState extends State<MediaScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: () => _subscribe(mode: 'monthly'),
-                  child: const Text('خرید اشتراک ماهانه', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800)),
+                  child: const Text('خرید اشتراک ماهانه', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w800)),
                 ),
               ],
             ),
@@ -210,7 +210,7 @@ class _MediaScreenState extends State<MediaScreen> {
             child: Center(
               child: Text(
                 'هنوز فیلم یا کلیپی در این بخش ثبت نشده است.',
-                style: TextStyle(fontFamily: 'Estedad', color: c.textSecondary, fontSize: 13.5),
+                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textSecondary, fontSize: 13.5),
               ),
             ),
           ),
@@ -235,7 +235,7 @@ class _MediaScreenState extends State<MediaScreen> {
               ),
               title: Text(
                 '${cat['title'] ?? ''}',
-                style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800, color: c.textPrimary),
+                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w800, color: c.textPrimary),
               ),
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -246,7 +246,7 @@ class _MediaScreenState extends State<MediaScreen> {
                           ? 'اشتراک فعال · ${cat['items_count'] ?? 0} فایل'
                           : 'اشتراکی · ${cat['monthly_price'] ?? 0} ت / ماهانه'),
                   style: TextStyle(
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                     fontSize: 12,
                     color: (cat['is_free'] == true || cat['unlocked'] == true)
                         ? const Color(0xFF10B981)
@@ -263,7 +263,7 @@ class _MediaScreenState extends State<MediaScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: () => _subscribe(categoryId: '${cat['id']}', mode: 'monthly'),
-                      child: const Text('خرید', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w700)),
+                      child: const Text('خرید', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w700)),
                     ),
               onTap: () => _loadItems('${cat['id']}'),
             ),
@@ -275,7 +275,7 @@ class _MediaScreenState extends State<MediaScreen> {
   Widget _buildItems(KaraColors c, Color cardBg) {
     if (_items.isEmpty) {
       return Center(
-        child: Text('ویدیویی در این دسته ثبت نشده است.', style: TextStyle(fontFamily: 'Estedad', color: c.textSecondary)),
+        child: Text('ویدیویی در این دسته ثبت نشده است.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textSecondary)),
       );
     }
     return ListView.builder(
@@ -308,13 +308,13 @@ class _MediaScreenState extends State<MediaScreen> {
             ),
             title: Text(
               '${it['title'] ?? ''}',
-              style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w700, color: c.textPrimary),
+              style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w700, color: c.textPrimary),
             ),
             subtitle: Text(
               it['is_free'] == true
                   ? 'رایگان'
                   : (unlocked ? 'قابل پخش و دانلود' : 'نیاز به اشتراک ماهانه'),
-              style: TextStyle(fontFamily: 'Estedad', fontSize: 12, color: c.textSecondary),
+              style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, color: c.textSecondary),
             ),
             trailing: unlocked
                 ? const Icon(Icons.open_in_new_rounded, color: Color(0xFFFF6B00))

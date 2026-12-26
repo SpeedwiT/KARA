@@ -500,7 +500,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: Text('کیف‌پول', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+        title: Text('کیف‌پول', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
         centerTitle: true,
       ),
       body: (!context.watch<AppProvider>().isLoggedIn || context.watch<AppProvider>().isGuest)
@@ -529,13 +529,13 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
                       const SizedBox(height: 14),
                       Text(
                         'ورود به کیف پول',
-                        style: TextStyle(fontFamily: 'Estedad', fontSize: 17, fontWeight: FontWeight.w800, color: c.textPrimary),
+                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 17, fontWeight: FontWeight.w800, color: c.textPrimary),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         'برای مشاهده موجودی، تراکنش‌ها و استفاده از درگاه‌های پرداخت ابتدا وارد حساب کاربری خود شوید یا ثبت‌نام کنید.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, height: 1.7, color: c.textSecondary),
+                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, height: 1.7, color: c.textSecondary),
                       ),
                       const SizedBox(height: 18),
                       SizedBox(
@@ -549,7 +549,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
                           ),
                           onPressed: () => Navigator.of(context).pushNamed('/login'),
                           icon: const Icon(Icons.login_rounded),
-                          label: const Text('ورود / ثبت‌نام', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800)),
+                          label: const Text('ورود / ثبت‌نام', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.w800)),
                         ),
                       ),
                     ],
@@ -586,8 +586,8 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('درگاه‌های پرداخت', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
-                      Text('${_fa(_activeGateways.length.toString())} روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+                      Text('درگاه‌های پرداخت', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                      Text('${_fa(_activeGateways.length.toString())} روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -602,7 +602,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
                       child: Text(
                         'در حال حاضر درگاه فعالی ثبت نشده است.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Estedad'),
+                        style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     )
                   else
@@ -627,8 +627,8 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('تراکنش‌ها', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
-                        Text('${_fa(_transactions.length.toString())} مورد', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+                        Text('تراکنش‌ها', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                        Text('${_fa(_transactions.length.toString())} مورد', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                       ],
                     ),
                   ),
@@ -661,9 +661,9 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
             children: [
               Icon(Icons.receipt_long_rounded, size: 46, color: c.textSecondary.withValues(alpha: 0.6)),
               const SizedBox(height: 12),
-              Text('تراکنشی در این بخش نیست', style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+              Text('تراکنشی در این بخش نیست', style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
               const SizedBox(height: 6),
-              Text('با انتخاب فیلترهای دیگر، تراکنش‌های بیشتری را ببینید', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+              Text('با انتخاب فیلترهای دیگر، تراکنش‌های بیشتری را ببینید', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
             ],
           ),
         ),
@@ -693,7 +693,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
               const SizedBox(width: 6),
               Text(
                 d == null ? entry.key : _jalaliLabel(d),
-                style: TextStyle(color: c.textSecondary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textSecondary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
               const SizedBox(width: 8),
               Expanded(child: Container(height: 1, color: c.cardBorder)),
@@ -827,11 +827,11 @@ class _BalanceCardState extends State<_BalanceCard> with SingleTickerProviderSta
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('موجودی کیف پول', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13, fontFamily: 'Estedad')),
+                        Text('موجودی کیف پول', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                         const SizedBox(height: 2),
                         Text(
                           'قابل استفاده برای سرویس‌های کارا',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 10.5, fontFamily: 'Estedad'),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                         ),
                       ],
                     ),
@@ -848,10 +848,10 @@ class _BalanceCardState extends State<_BalanceCard> with SingleTickerProviderSta
                   children: [
                     Text(
                       _toman(widget.balance),
-                      style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900, fontFamily: 'Estedad'),
+                      style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                     ),
                     const SizedBox(width: 6),
-                    Text('تومان', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                    Text('تومان', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   ],
                 ),
               ),
@@ -908,7 +908,7 @@ class _MiniStat extends StatelessWidget {
             Icon(icon, size: 13, color: Colors.white.withValues(alpha: 0.7)),
             const SizedBox(width: 5),
             Flexible(
-              child: Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10.5, fontFamily: 'Estedad')),
+              child: Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
             ),
           ],
         ),
@@ -916,7 +916,7 @@ class _MiniStat extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+          child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
         ),
       ],
     );
@@ -960,9 +960,9 @@ class _WithdrawButton extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('برداشت از کیف‌پول', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                  Text('برداشت از کیف‌پول', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   const SizedBox(height: 2),
-                  Text('درخواست واریز به کارت بانکی', style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Estedad')),
+                  Text('درخواست واریز به کارت بانکی', style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                 ],
               ),
             ),
@@ -1058,7 +1058,7 @@ class _QuickActionTile extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textPrimary, fontSize: 10, height: 1.25, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+              style: TextStyle(color: c.textPrimary, fontSize: 10, height: 1.25, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             ),
           ],
         ),
@@ -1107,7 +1107,7 @@ class _GatewayTile extends StatelessWidget {
             Text(
               gateway.name,
               textAlign: TextAlign.center,
-              style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+              style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             ),
             const SizedBox(height: 2),
             Text(
@@ -1115,7 +1115,7 @@ class _GatewayTile extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Estedad'),
+              style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             ),
           ],
         ),
@@ -1167,7 +1167,7 @@ class _FilterChips extends StatelessWidget {
                   color: isSelected ? Colors.white : c.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  fontFamily: 'Estedad',
+                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                 ),
               ),
             ),
@@ -1229,14 +1229,14 @@ class _TxRow extends StatelessWidget {
                   title.isEmpty ? _txBucketLabel(bucket) : title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
                 const SizedBox(height: 5),
                 Row(
                   children: [
                     Text(
                       date == null ? '—' : _jalaliShort(date),
-                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                     ),
                     const SizedBox(width: 8),
                     Container(
@@ -1247,7 +1247,7 @@ class _TxRow extends StatelessWidget {
                       ),
                       child: Text(
                         status.label,
-                        style: TextStyle(color: status.color, fontSize: 9.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                        style: TextStyle(color: status.color, fontSize: 9.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     ),
                   ],
@@ -1265,11 +1265,11 @@ class _TxRow extends StatelessWidget {
                   color: isPositive ? c.success : c.danger,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w900,
-                  fontFamily: 'Estedad',
+                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                 ),
               ),
               const SizedBox(height: 2),
-              Text('تومان', style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'Estedad')),
+              Text('تومان', style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
             ],
           ),
         ],
@@ -1344,7 +1344,7 @@ class _DepositSheetState extends State<_DepositSheet> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(fontFamily: 'Estedad')),
+        content: Text(message, style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
         backgroundColor: error ? const Color(0xFFEF4444) : const Color(0xFFFF6B00),
         behavior: SnackBarBehavior.floating,
       ),
@@ -1601,7 +1601,7 @@ class _DepositSheetState extends State<_DepositSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('شارژ کیف‌پول', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                  Text('شارژ کیف‌پول', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Icon(Icons.close_rounded, color: c.textSecondary, size: 22),
@@ -1626,15 +1626,15 @@ class _DepositSheetState extends State<_DepositSheet> {
                       child: TextField(
                         controller: _amountCtrl,
                         keyboardType: TextInputType.number,
-                        style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                        style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                         onChanged: (_) => setState(() => _error = null),
                         decoration: InputDecoration(
                           hintText: 'مبلغ شارژ',
-                          hintStyle: TextStyle(color: c.textSecondary, fontSize: 14, fontFamily: 'Estedad'),
+                          hintStyle: TextStyle(color: c.textSecondary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                           border: InputBorder.none,
                           isDense: true,
                           suffixText: 'تومان',
-                          suffixStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Estedad'),
+                          suffixStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                         ),
                       ),
                     ),
@@ -1663,7 +1663,7 @@ class _DepositSheetState extends State<_DepositSheet> {
                           color: active ? Colors.white : c.textSecondary,
                           fontSize: 11.5,
                           fontWeight: FontWeight.bold,
-                          fontFamily: 'Estedad',
+                          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         ),
                       ),
                     ),
@@ -1673,7 +1673,7 @@ class _DepositSheetState extends State<_DepositSheet> {
               const SizedBox(height: 20),
 
               // methods
-              Text('روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+              Text('روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -1704,7 +1704,7 @@ class _DepositSheetState extends State<_DepositSheet> {
                               color: active ? Colors.white : c.textSecondary,
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              fontFamily: 'Estedad',
+                              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                             ),
                           ),
                         ],
@@ -1735,7 +1735,7 @@ class _DepositSheetState extends State<_DepositSheet> {
                       Expanded(
                         child: Text(
                           _error!,
-                          style: TextStyle(color: c.danger, fontSize: 12, fontFamily: 'Estedad'),
+                          style: TextStyle(color: c.danger, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                         ),
                       ),
                     ],
@@ -1784,7 +1784,7 @@ class _DepositSheetState extends State<_DepositSheet> {
                             )
                           : Text(
                               _ctaLabel,
-                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                             ),
                     ),
                   ),
@@ -1829,12 +1829,12 @@ class _DepositSheetState extends State<_DepositSheet> {
               children: [
                 Text(
                   gateway.name,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   'پس از پرداخت، به درگاه ${gateway.name} هدایت می‌شوید.',
-                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
               ],
             ),
@@ -1859,14 +1859,14 @@ class _DepositSheetState extends State<_DepositSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('شماره کارت مقصد', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad')),
+              Text('شماره کارت مقصد', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       _fa(widget.cardNumber),
-                      style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                      style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                     ),
                   ),
                   GestureDetector(
@@ -1884,15 +1884,15 @@ class _DepositSheetState extends State<_DepositSheet> {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(widget.bankLabel, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad')),
+              Text(widget.bankLabel, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
               const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('مبلغ قابل واریز', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad')),
+                  Text('مبلغ قابل واریز', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   Text(
                     amount == null ? '—' : '${_toman(amount)} تومان',
-                    style: TextStyle(color: c.success, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                    style: TextStyle(color: c.success, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   ),
                 ],
               ),
@@ -1910,28 +1910,28 @@ class _DepositSheetState extends State<_DepositSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('شماره کارت پرداخت‌کننده (اختیاری)', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad')),
+              Text('شماره کارت پرداخت‌کننده (اختیاری)', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
               const SizedBox(height: 8),
               TextField(
                 controller: _payerCardCtrl,
                 keyboardType: TextInputType.number,
-                style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 decoration: InputDecoration(
                   hintText: '6037-....-....-....',
-                  hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Estedad'),
+                  hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   border: InputBorder.none,
                   isDense: true,
                 ),
               ),
               const SizedBox(height: 8),
-              Text('یادداشت / شماره پیگیری (اختیاری)', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad')),
+              Text('یادداشت / شماره پیگیری (اختیاری)', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
               const SizedBox(height: 8),
               TextField(
                 controller: _noteCtrl,
-                style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 decoration: InputDecoration(
                   hintText: 'مثلاً ۱۲۳۴۵۶',
-                  hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Estedad'),
+                  hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   border: InputBorder.none,
                   isDense: true,
                 ),
@@ -1940,7 +1940,7 @@ class _DepositSheetState extends State<_DepositSheet> {
           ),
         ),
         const SizedBox(height: 12),
-        Text('تصویر رسید', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+        Text('تصویر رسید', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
         const SizedBox(height: 8),
         if (_receipt == null)
           GestureDetector(
@@ -1957,9 +1957,9 @@ class _DepositSheetState extends State<_DepositSheet> {
                 children: [
                   Icon(Icons.cloud_upload_rounded, size: 28, color: c.primary),
                   const SizedBox(height: 8),
-                  Text('آپلود تصویر رسید', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                  Text('آپلود تصویر رسید', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   const SizedBox(height: 3),
-                  Text('تصویر از گالری انتخاب می‌شود', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad')),
+                  Text('تصویر از گالری انتخاب می‌شود', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                 ],
               ),
             ),
@@ -1994,9 +1994,9 @@ class _DepositSheetState extends State<_DepositSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('رسید انتخاب شد', style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                      Text('رسید انتخاب شد', style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                       const SizedBox(height: 3),
-                      Text('تصویر با فرمت اصلی ارسال می‌شود', style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Estedad')),
+                      Text('تصویر با فرمت اصلی ارسال می‌شود', style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                     ],
                   ),
                 ),
@@ -2035,7 +2035,7 @@ class _DepositSheetState extends State<_DepositSheet> {
             Expanded(
               child: Text(
                 'پس از ساخت آدرس، مبلغ دقیق و شبکه پرداخت نمایش داده می‌شود.',
-                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
             ),
           ],
@@ -2062,7 +2062,7 @@ class _DepositSheetState extends State<_DepositSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('آدرس کیف پول', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad')),
+                  Text('آدرس کیف پول', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   if (_expiryMinutes != null)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -2076,7 +2076,7 @@ class _DepositSheetState extends State<_DepositSheet> {
                           color: _secondsLeft > 0 ? c.warning : c.danger,
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
-                          fontFamily: 'Estedad',
+                          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         ),
                       ),
                     ),
@@ -2085,7 +2085,7 @@ class _DepositSheetState extends State<_DepositSheet> {
               const SizedBox(height: 8),
               Text(
                 address,
-                style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
               const SizedBox(height: 12),
               Row(
@@ -2126,7 +2126,7 @@ class _DepositSheetState extends State<_DepositSheet> {
                         const SizedBox(width: 6),
                         Text(
                           'کپی آدرس',
-                          style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                          style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                         ),
                       ],
                     ),
@@ -2137,7 +2137,7 @@ class _DepositSheetState extends State<_DepositSheet> {
                 const SizedBox(height: 10),
                 Text(
                   'این آدرس نمایشی است؛ در صورت برقراری اتصال سرور، آدرس واقعی نمایش داده می‌شود.',
-                  style: TextStyle(color: c.warning, fontSize: 11, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.warning, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
               ],
             ],
@@ -2167,14 +2167,14 @@ class _CryptoField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'Estedad')),
+          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           const SizedBox(height: 3),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: TextStyle(color: c.textPrimary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+              style: TextStyle(color: c.textPrimary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             ),
           ),
         ],
@@ -2272,7 +2272,7 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('درخواست برداشت', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                  Text('درخواست برداشت', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Icon(Icons.close_rounded, color: c.textSecondary, size: 22),
@@ -2282,7 +2282,7 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
               const SizedBox(height: 6),
               Text(
                 'مبلغ درخواستی پس از بررسی، به کارت بانکی شما واریز می‌شود.',
-                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
               const SizedBox(height: 18),
               _WithdrawField(
@@ -2317,7 +2317,7 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
                     Expanded(
                       child: Text(
                         'زمان بررسی و واریز: ۲۴ تا ۷۲ ساعت کاری.',
-                        style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                        style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     ),
                   ],
@@ -2327,7 +2327,7 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
                 const SizedBox(height: 12),
                 Text(
                   _error!,
-                  style: TextStyle(color: c.danger, fontSize: 12, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.danger, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
               ],
               if (_success != null) ...[
@@ -2346,7 +2346,7 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
                       Expanded(
                         child: Text(
                           _success!,
-                          style: TextStyle(color: c.success, fontSize: 12, fontFamily: 'Estedad'),
+                          style: TextStyle(color: c.success, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                         ),
                       ),
                     ],
@@ -2373,7 +2373,7 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
                           )
                         : const Text(
                             'ثبت درخواست برداشت',
-                            style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                            style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                           ),
                   ),
                 ),
@@ -2415,16 +2415,16 @@ class _WithdrawField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad')),
+          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           const SizedBox(height: 6),
           TextField(
             controller: controller,
             keyboardType: keyboardType,
             onChanged: onChanged,
-            style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Estedad'),
+            style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: TextStyle(color: c.textSecondary, fontSize: 14, fontFamily: 'Estedad'),
+              hintStyle: TextStyle(color: c.textSecondary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               border: InputBorder.none,
               isDense: true,
             ),
@@ -2475,7 +2475,7 @@ class _ReceiptsSheet extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('رسیدها', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                  Text('رسیدها', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Icon(Icons.close_rounded, color: c.textSecondary, size: 22),
@@ -2488,12 +2488,12 @@ class _ReceiptsSheet extends StatelessWidget {
                   children: [
                     Icon(Icons.receipt_long_rounded, size: 44, color: c.textSecondary.withValues(alpha: 0.6)),
                     const SizedBox(height: 10),
-                    Text('هنوز رسیدی ثبت نشده است', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                    Text('هنوز رسیدی ثبت نشده است', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                     const SizedBox(height: 5),
                     Text(
                       'پس از شارژ کارت به کارت، رسید اینجا نمایش داده می‌شود.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                      style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                     ),
                   ],
                 )
@@ -2530,12 +2530,12 @@ class _ReceiptsSheet extends StatelessWidget {
                                 (tx['title'] ?? 'رسید شارژ').toString(),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                               ),
                               const SizedBox(height: 3),
                               Text(
                                 d == null ? '—' : _jalaliShort(d),
-                                style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Estedad'),
+                                style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                               ),
                             ],
                           ),
@@ -2545,12 +2545,12 @@ class _ReceiptsSheet extends StatelessWidget {
                           children: [
                             Text(
                               _toman(amount),
-                              style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                              style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                             ),
                             const SizedBox(height: 3),
                             Text(
                               status.label,
-                              style: TextStyle(color: status.color, fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                              style: TextStyle(color: status.color, fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                             ),
                           ],
                         ),
@@ -2598,7 +2598,7 @@ class _MyCardSheet extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('کارت من', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                  Text('کارت من', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Icon(Icons.close_rounded, color: c.textSecondary, size: 22),
@@ -2623,14 +2623,14 @@ class _MyCardSheet extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('KARA', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 16, fontWeight: FontWeight.w900, fontFamily: 'Estedad', letterSpacing: 2)),
+                        Text('KARA', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 16, fontWeight: FontWeight.w900, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], letterSpacing: 2)),
                         Icon(Icons.contactless_rounded, color: Colors.white.withValues(alpha: 0.85), size: 24),
                       ],
                     ),
                     const SizedBox(height: 26),
                     Text(
                       _fa('6037-••••-••••-1234'),
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Estedad', letterSpacing: 1.5),
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], letterSpacing: 1.5),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -2639,9 +2639,9 @@ class _MyCardSheet extends StatelessWidget {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('صاحب کارت', style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 9.5, fontFamily: 'Estedad')),
+                            Text('صاحب کارت', style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 9.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                             const SizedBox(height: 3),
-                            Text(holder, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                            Text(holder, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                           ],
                         ),
                         Container(
@@ -2650,7 +2650,7 @@ class _MyCardSheet extends StatelessWidget {
                             color: Colors.white.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text('کارا', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 10.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                          child: Text('کارا', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 10.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                         ),
                       ],
                     ),
@@ -2672,7 +2672,7 @@ class _MyCardSheet extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'این کارت برای پرداخت‌های درون‌برنامه‌ای استفاده می‌شود و رمز دوم آن در اپ قابل مشاهده نیست.',
-                        style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                        style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     ),
                   ],

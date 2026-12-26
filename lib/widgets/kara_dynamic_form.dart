@@ -48,14 +48,14 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
                 initialValue: '${widget.values[key] ?? ''}',
                 maxLines: 3,
                 onChanged: (v) => _set(key, v),
-                style: TextStyle(fontFamily: 'Estedad', color: c.textPrimary),
+                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textPrimary),
                 decoration: _deco(c, label, hint),
               ),
             'number' => TextFormField(
                 initialValue: '${widget.values[key] ?? ''}',
                 keyboardType: TextInputType.number,
                 onChanged: (v) => _set(key, num.tryParse(v) ?? v),
-                style: TextStyle(fontFamily: 'Estedad', color: c.textPrimary),
+                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textPrimary),
                 decoration: _deco(c, label, hint, suffix: unit.isEmpty ? null : unit),
               ),
             'select' => _buildSelect(c, key, label, f),
@@ -63,7 +63,7 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
             'multiselect' => _buildMultiSelect(c, key, label, f),
             'toggle' => SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(label, style: TextStyle(fontFamily: 'Estedad', color: c.textPrimary, fontSize: 13.5)),
+                title: Text(label, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textPrimary, fontSize: 13.5)),
                 value: widget.values[key] == true,
                 activeColor: const Color(0xFFFF6B00),
                 onChanged: (v) => _set(key, v),
@@ -72,7 +72,7 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
             _ => TextFormField(
                 initialValue: '${widget.values[key] ?? ''}',
                 onChanged: (v) => _set(key, v),
-                style: TextStyle(fontFamily: 'Estedad', color: c.textPrimary),
+                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textPrimary),
                 decoration: _deco(c, label, hint),
               ),
           },
@@ -86,7 +86,7 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
       labelText: label,
       hintText: hint.isEmpty ? null : hint,
       suffixText: suffix,
-      labelStyle: TextStyle(fontFamily: 'Estedad', color: c.textSecondary, fontSize: 13),
+      labelStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textSecondary, fontSize: 13),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -105,7 +105,7 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
     return DropdownButtonFormField<String>(
       value: options.contains(cur) ? cur : null,
       items: options
-          .map((o) => DropdownMenuItem(value: o, child: Text(o, style: TextStyle(fontFamily: 'Estedad', color: c.textPrimary))))
+          .map((o) => DropdownMenuItem(value: o, child: Text(o, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textPrimary))))
           .toList(),
       onChanged: (v) => _set(key, v),
       decoration: _deco(c, label, ''),
@@ -126,7 +126,7 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
           child: DropdownButtonFormField<String>(
             value: map.containsKey(parent) ? parent : null,
             items: map.keys
-                .map((p) => DropdownMenuItem(value: p, child: Text(p, style: TextStyle(fontFamily: 'Estedad', color: c.textPrimary))))
+                .map((p) => DropdownMenuItem(value: p, child: Text(p, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textPrimary))))
                 .toList(),
             onChanged: (v) => _set(key, {'parent': v, 'child': null}),
             decoration: _deco(c, label, ''),
@@ -137,7 +137,7 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
           child: DropdownButtonFormField<String>(
             value: children.contains(child) ? child : null,
             items: children
-                .map((ch) => DropdownMenuItem(value: ch, child: Text(ch, style: TextStyle(fontFamily: 'Estedad', color: c.textPrimary))))
+                .map((ch) => DropdownMenuItem(value: ch, child: Text(ch, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: c.textPrimary))))
                 .toList(),
             onChanged: (v) => _set(key, {'parent': parent, 'child': v}),
             decoration: _deco(c, 'انتخاب زیرمجموعه', ''),
@@ -153,7 +153,7 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontFamily: 'Estedad', fontSize: 13, fontWeight: FontWeight.w700, color: c.textSecondary)),
+        Text(label, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13, fontWeight: FontWeight.w700, color: c.textSecondary)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -161,7 +161,7 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
           children: options.map((o) {
             final isOn = selected.contains(o);
             return FilterChip(
-              label: Text(o, style: TextStyle(fontFamily: 'Estedad', color: isOn ? Colors.white : c.textPrimary)),
+              label: Text(o, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: isOn ? Colors.white : c.textPrimary)),
               selected: isOn,
               selectedColor: const Color(0xFFFF6B00),
               onSelected: (v) {
@@ -199,7 +199,7 @@ class _KaraDynamicFormState extends State<KaraDynamicForm> {
         decoration: _deco(c, label, 'انتخاب تاریخ'),
         child: Text(
           val.isEmpty ? 'انتخاب تاریخ' : val,
-          style: TextStyle(fontFamily: 'Estedad', color: val.isEmpty ? c.textSecondary : c.textPrimary),
+          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], color: val.isEmpty ? c.textSecondary : c.textPrimary),
         ),
       ),
     );

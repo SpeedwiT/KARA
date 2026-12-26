@@ -371,7 +371,7 @@ String _friendlyError(Object error) {
                     Text(
                       'کارا',
                       style: TextStyle(
-                        fontFamily: 'Estedad',
+                        fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 34,
                         fontWeight: FontWeight.w900,
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
@@ -382,7 +382,7 @@ String _friendlyError(Object error) {
                     Text(
                       'سوپر اپلیکیشن کارا',
                       style: TextStyle(
-                        fontFamily: 'Estedad',
+                        fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 12.5,
                         color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
                       ),
@@ -644,7 +644,7 @@ class _CredentialsPanel extends StatelessWidget {
                 child: Text(
                   'یا',
                   style: TextStyle(
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                     fontSize: 11.5,
                     color: Colors.white.withValues(alpha: 0.45),
                   ),
@@ -693,7 +693,7 @@ class _GuestButton extends StatelessWidget {
         child: Text(
           'ورود به‌عنوان مهمان',
           style: TextStyle(
-            fontFamily: 'Estedad',
+            fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
             fontSize: 14,
             fontWeight: FontWeight.w700,
             color: isDark ? Colors.white70 : const Color(0xFF334155),
@@ -797,7 +797,7 @@ class _Segment extends StatelessWidget {
                 Text(
                   label,
                   style: TextStyle(
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                     fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: active ? Colors.white : inactiveColor,
@@ -853,7 +853,7 @@ class _OtpPanel extends StatelessWidget {
             'کد تأیید',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'Estedad',
+              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 19,
               fontWeight: FontWeight.w900,
               color: Colors.white,
@@ -864,7 +864,7 @@ class _OtpPanel extends StatelessWidget {
             'کد ۵ رقمی ارسال‌شده به $phone را وارد کنید',
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'Estedad',
+              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 12,
               color: Color(0xFF94A3B8),
             ),
@@ -895,7 +895,7 @@ class _OtpPanel extends StatelessWidget {
                 selectedFillColor: const Color(0xFFFF6B00).withValues(alpha: 0.10),
               ),
               textStyle: const TextStyle(
-                fontFamily: 'Estedad',
+                fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 21,
                 fontWeight: FontWeight.w900,
                 color: Colors.white,
@@ -922,7 +922,7 @@ class _OtpPanel extends StatelessWidget {
               child: Text(
                 'ارسال مجدد تا $resendSeconds ثانیه',
                 style: const TextStyle(
-                  fontFamily: 'Estedad',
+                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                   fontSize: 12,
                   color: Color(0xFF94A3B8),
                 ),
@@ -935,7 +935,7 @@ class _OtpPanel extends StatelessWidget {
                 child: const Text(
                   'ارسال مجدد کد',
                   style: TextStyle(
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFFFF6B00),
@@ -998,7 +998,7 @@ class _VerifiedSheet extends StatelessWidget {
           const Text(
             'با موفقیت تأیید شد',
             style: TextStyle(
-              fontFamily: 'Estedad',
+              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 19,
               fontWeight: FontWeight.w900,
               color: Colors.white,
@@ -1009,7 +1009,7 @@ class _VerifiedSheet extends StatelessWidget {
             message,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'Estedad',
+              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 12.5,
               height: 1.8,
               color: Color(0xFF94A3B8),
@@ -1052,7 +1052,7 @@ class _GoogleButton extends StatelessWidget {
             Text(
               'ورود با گوگل',
               style: TextStyle(
-                fontFamily: 'Estedad',
+                fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 13.5,
                 fontWeight: FontWeight.bold,
                 color: isDark ? Colors.white : const Color(0xFF0F172A),
@@ -1083,7 +1083,7 @@ class _LinkLine extends StatelessWidget {
           Text(
             text,
             style: TextStyle(
-              fontFamily: 'Estedad',
+              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 12.5,
               color: Theme.of(context).brightness == Brightness.dark
                   ? const Color(0xFF94A3B8)
@@ -1094,7 +1094,7 @@ class _LinkLine extends StatelessWidget {
           Text(
             action,
             style: const TextStyle(
-              fontFamily: 'Estedad',
+              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 12.5,
               fontWeight: FontWeight.bold,
               color: Color(0xFFFF6B00),
@@ -1127,7 +1127,7 @@ class _ErrorLine extends StatelessWidget {
             child: Text(
               message,
               style: const TextStyle(
-                fontFamily: 'Estedad',
+                fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 12,
                 color: Color(0xFFFCA5A5),
               ),

@@ -106,7 +106,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
         backgroundColor: c.bg,
         elevation: 0,
         centerTitle: true,
-        title: const Text('لایسنس ربات', style: TextStyle(fontFamily: 'Estedad', fontSize: 16)),
+        title: const Text('لایسنس ربات', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 16)),
         actions: [
           IconButton(
             tooltip: 'بررسی مجدد',
@@ -199,13 +199,13 @@ class _StatusCard extends StatelessWidget {
                         color: c.textPrimary,
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        fontFamily: 'Estedad',
+                        fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '${license['message'] ?? ''}',
-                      style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.7, fontFamily: 'Estedad'),
+                      style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.7, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                     ),
                   ],
                 ),
@@ -224,7 +224,7 @@ class _StatusCard extends StatelessWidget {
                 ),
                 child: Text(
                   'وضعیت: $reason',
-                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
               ),
             ),
@@ -366,7 +366,7 @@ class _SellerCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 'اطلاعات تماس فروشنده در تنظیمات پنل مدیریت ثبت نشده است. با پشتیبانی خود سرور تماس بگیرید.',
-                style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.8, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.8, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
             ),
           if (note.isNotEmpty)
@@ -374,7 +374,7 @@ class _SellerCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 10),
               child: Text(
                 note,
-                style: TextStyle(color: c.textSecondary, fontSize: 11.5, height: 1.8, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textSecondary, fontSize: 11.5, height: 1.8, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
             ),
         ],
@@ -414,7 +414,7 @@ class _ContactRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
             ),
             InkWell(
@@ -460,10 +460,10 @@ class _ActivateCard extends StatelessWidget {
             controller: controller,
             textDirection: TextDirection.ltr,
             autocorrect: false,
-            style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Estedad'),
+            style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             decoration: InputDecoration(
               hintText: 'SVL-...',
-              hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Estedad'),
+              hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               filled: true,
               fillColor: c.bg.withValues(alpha: 0.5),
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
@@ -531,7 +531,7 @@ class _Line extends StatelessWidget {
       children: [
         Text(
           '$label:',
-          style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad'),
+          style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -539,7 +539,7 @@ class _Line extends StatelessWidget {
             value,
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.left,
-            style: TextStyle(color: c.textPrimary, fontSize: 12, fontFamily: 'Estedad'),
+            style: TextStyle(color: c.textPrimary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
           ),
         ),
       ],

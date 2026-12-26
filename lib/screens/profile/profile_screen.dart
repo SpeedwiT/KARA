@@ -37,7 +37,7 @@ class ProfileScreen extends StatelessWidget {
                 label: 'آدرس سرور API',
                 trailing: Text(
                   app.baseUrl.isEmpty ? 'تنظیم نشده' : app.baseUrl,
-                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const ServerSetupScreen(isEditing: true)),
@@ -79,7 +79,7 @@ class ProfileScreen extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: () => _logout(context, app),
                 icon: const Icon(Icons.logout_rounded),
-                label: const Text('خروج از حساب', style: TextStyle(fontFamily: 'Estedad')),
+                label: const Text('خروج از حساب', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: c.danger,
                   side: BorderSide(color: c.danger),
@@ -94,7 +94,7 @@ class ProfileScreen extends StatelessWidget {
               child: ElevatedButton.icon(
                 onPressed: () => Navigator.of(context).pushReplacementNamed('/login'),
                 icon: const Icon(Icons.login_rounded),
-                label: const Text('ورود به حساب', style: TextStyle(fontFamily: 'Estedad')),
+                label: const Text('ورود به حساب', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                 style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
               ),
             ),
@@ -104,7 +104,7 @@ class ProfileScreen extends StatelessWidget {
             onLongPress: () => Navigator.of(context).pushNamed('/admin'),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('نسخه ۱.۰.۰', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+              child: Text('نسخه ۱.۰.۰', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
             ),
           ),
         ],
@@ -151,10 +151,10 @@ class _AvatarCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(phone ?? 'مهمان', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                Text(phone ?? 'مهمان', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                 const SizedBox(height: 6),
                 if (phone != null)
-                  Text('عضو کارا', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad'))
+                  Text('عضو کارا', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']))
                 else
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -167,7 +167,7 @@ class _AvatarCard extends StatelessWidget {
                       ),
                       child: const Text(
                         'وارد شوید!',
-                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, fontFamily: 'Estedad'),
+                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     ),
                   ),
@@ -193,7 +193,7 @@ class _Section extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
-          child: Text(title, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+          child: Text(title, style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
         ),
         Container(
           decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
@@ -218,10 +218,10 @@ class _ActionTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: c.primary, size: 20)),
-      title: Text(label, style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Estedad')),
+      title: Text(label, style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
       subtitle: subtitle == null
           ? null
-          : Text(subtitle!, style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad')),
+          : Text(subtitle!, style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
       trailing: trailing ?? Icon(Icons.chevron_right_rounded, color: c.textSecondary, size: 20),
     );
   }
@@ -239,7 +239,7 @@ class _SwitchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)), child: Icon(icon, color: c.primary, size: 20)),
-      title: Text(label, style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Estedad')),
+      title: Text(label, style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
       trailing: Switch(value: value, onChanged: onChanged, activeColor: c.primary),
     );
   }

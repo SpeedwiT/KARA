@@ -130,7 +130,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       final message = '${data['message'] ?? 'سرویس شما تمدید شد.'}';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message, style: const TextStyle(fontFamily: 'Estedad')),
+          content: Text(message, style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           backgroundColor: KaraColors.of(context).success,
           behavior: SnackBarBehavior.floating,
         ),
@@ -141,7 +141,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       final message = e is KaraApiException ? e.message : 'تمدید سرویس ناموفق بود.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message, style: const TextStyle(fontFamily: 'Estedad')),
+          content: Text(message, style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           backgroundColor: KaraColors.of(context).danger,
           behavior: SnackBarBehavior.floating,
         ),
@@ -152,7 +152,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
   void karaToastLike(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(fontFamily: 'Estedad')),
+        content: Text(message, style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
         backgroundColor: KaraColors.of(context).danger,
         behavior: SnackBarBehavior.floating,
       ),
@@ -240,7 +240,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       appBar: AppBar(
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
-        title: Text('قندشکن', style: TextStyle(color: c.textPrimary, fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+        title: Text('قندشکن', style: TextStyle(color: c.textPrimary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
         centerTitle: true,
         actions: [
           if (_subscription != null)
@@ -279,7 +279,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                           Expanded(
                             child: Text(
                               'فروش و تمدید سرویس‌های جدید موقتاً متوقف شده است. سرویس‌های قبلی شما همچنان قابل مشاهده و مدیریت هستند.',
-                              style: TextStyle(fontFamily: 'Estedad', fontSize: 12, height: 1.6, color: c.textPrimary),
+                              style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, height: 1.6, color: c.textPrimary),
                             ),
                           ),
                         ],
@@ -309,7 +309,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                                     item.label,
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontFamily: 'Estedad',
+                                      fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                                       fontSize: 13,
                                       fontWeight: FontWeight.w800,
                                       color: _tab == item.idx ? Colors.white : c.textPrimary,
@@ -337,7 +337,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                             const SizedBox(height: 10),
                             Text(
                               'هنوز سرویسی خریداری نکرده‌اید.',
-                              style: TextStyle(color: c.textSecondary, fontFamily: 'Estedad', fontSize: 13),
+                              style: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
                             ),
                           ],
                         ),
@@ -376,12 +376,12 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                                     children: [
                                       Text(
                                         faDigits(stripEmojis('${s['title'] ?? 'سرویس'}')),
-                                        style: TextStyle(fontFamily: 'Estedad', fontSize: 14, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 14, fontWeight: FontWeight.bold, color: c.textPrimary),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         'مصرف: ${faDigits(used.toStringAsFixed(1))} از ${total > 0 ? faDigits(total.toStringAsFixed(0)) : 'نامحدود'} گیگ • ${faFormatInt(num.tryParse('$daysLeft') ?? 0)} روز مانده',
-                                        style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: c.textSecondary),
                                       ),
                                     ],
                                   ),
@@ -411,8 +411,8 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('پلن‌های قندشکن', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
-                        Text('انتخاب پلن مناسب', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+                        Text('پلن‌های قندشکن', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                        Text('انتخاب پلن مناسب', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -431,7 +431,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                             Text(
                               'در حال حاضر پلنی برای $_selectedProtocol ثبت نشده است.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: c.textSecondary, fontFamily: 'Estedad', fontSize: 13),
+                              style: TextStyle(color: c.textSecondary, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13),
                             ),
                           ],
                         ),
@@ -503,7 +503,7 @@ class _ConnectCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 connecting ? 'در حال اتصال...' : connected ? 'متصل' : 'قطع',
-                style: TextStyle(color: statusColor, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                style: TextStyle(color: statusColor, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
             ],
           ),
@@ -541,11 +541,11 @@ class _ConnectCard extends StatelessWidget {
           if (subscription != null)
             Text(
               subscription!['server'] as String? ?? '',
-              style: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Estedad'),
+              style: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             ),
           if (subscription != null) ...[
             const SizedBox(height: 4),
-            Text(protocol, style: TextStyle(color: c.primary, fontSize: 12, fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+            Text(protocol, style: TextStyle(color: c.primary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
           ],
         ],
       ),
@@ -598,7 +598,7 @@ class _SubscriptionCard extends StatelessWidget {
                 children: [
                   Icon(Icons.shield_rounded, color: c.primary, size: 18),
                   const SizedBox(width: 8),
-                  Text('اشتراک ${subscription['plan_name']}', style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                  Text('اشتراک ${subscription['plan_name']}', style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                 ],
               ),
               Container(
@@ -613,7 +613,7 @@ class _SubscriptionCard extends StatelessWidget {
                     color: isExpiringSoon ? const Color(0xFFEF4444) : const Color(0xFF10B981),
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                   ),
                 ),
               ),
@@ -623,8 +623,8 @@ class _SubscriptionCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('ترافیک', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
-              Text('${used.toStringAsFixed(1)} / ${total.toStringAsFixed(0)} گیگ', style: TextStyle(color: c.textPrimary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+              Text('ترافیک', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+              Text('${used.toStringAsFixed(1)} / ${total.toStringAsFixed(0)} گیگ', style: TextStyle(color: c.textPrimary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
             ],
           ),
           const SizedBox(height: 8),
@@ -665,7 +665,7 @@ class _SubscriptionCard extends StatelessWidget {
                         : subscription['config_v2ray'] as String? ?? '';
                     Clipboard.setData(ClipboardData(text: config));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('کانفیگ کپی شد', style: const TextStyle(fontFamily: 'Estedad')), backgroundColor: c.primary, behavior: SnackBarBehavior.floating),
+                      SnackBar(content: Text('کانفیگ کپی شد', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])), backgroundColor: c.primary, behavior: SnackBarBehavior.floating),
                     );
                   },
                 ),
@@ -712,7 +712,7 @@ class _ActionBtn extends StatelessWidget {
           children: [
             Icon(icon, size: 18, color: primary ? Colors.white : c.primary),
             const SizedBox(height: 4),
-            Text(label, style: TextStyle(color: primary ? Colors.white : c.textPrimary, fontSize: 10, fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+            Text(label, style: TextStyle(color: primary ? Colors.white : c.textPrimary, fontSize: 10, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
           ],
         ),
       ),
@@ -756,7 +756,7 @@ class _ProtocolSelector extends StatelessWidget {
                           color: selected == p ? Colors.white : c.textSecondary,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          fontFamily: 'Estedad',
+                          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         ),
                       ),
                     ),
@@ -863,7 +863,7 @@ class _PlanCard extends StatelessWidget {
                               cleanName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: c.textPrimary, fontSize: 15.5, fontWeight: FontWeight.w800, fontFamily: 'Estedad'),
+                              style: TextStyle(color: c.textPrimary, fontSize: 15.5, fontWeight: FontWeight.w800, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                             ),
                           ),
                           if (isTop) ...[
@@ -871,7 +871,7 @@ class _PlanCard extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
-                              child: Text('محبوب', style: TextStyle(color: color, fontSize: 9.5, fontWeight: FontWeight.w800, fontFamily: 'Estedad')),
+                              child: Text('محبوب', style: TextStyle(color: color, fontSize: 9.5, fontWeight: FontWeight.w800, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                             ),
                           ],
                         ],
@@ -881,11 +881,11 @@ class _PlanCard extends StatelessWidget {
                         children: [
                           Icon(Icons.data_usage_rounded, size: 13, color: c.textSecondary),
                           const SizedBox(width: 4),
-                          Text(trafficText, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad')),
+                          Text(trafficText, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                           const SizedBox(width: 8),
                           Icon(Icons.schedule_rounded, size: 13, color: c.textSecondary),
                           const SizedBox(width: 4),
-                          Text('$daysText روزه', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad')),
+                          Text('$daysText روزه', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                         ],
                       ),
                     ],
@@ -900,12 +900,12 @@ class _PlanCard extends StatelessWidget {
                         color: c.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
-                        fontFamily: 'Estedad',
+                        fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text('تومان', style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Estedad')),
+                    Text('تومان', style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                   ],
                 ),
               ],
@@ -923,7 +923,7 @@ class _PlanCard extends StatelessWidget {
                   border: isTop ? null : Border.all(color: c.primary.withValues(alpha: 0.5)),
                 ),
                 child: Center(
-                  child: Text('خرید پلن', style: TextStyle(color: isTop ? Colors.white : c.primary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                  child: Text('خرید پلن', style: TextStyle(color: isTop ? Colors.white : c.primary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                 ),
               ),
             ),
@@ -965,7 +965,7 @@ class _QrSheet extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(title, style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+          Text(title, style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(16),
@@ -979,21 +979,21 @@ class _QrSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Text('کد را با اپ V2RayNG یا WireGuard اسکن کنید', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad')),
+          Text('کد را با اپ V2RayNG یا WireGuard اسکن کنید', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           const SizedBox(height: 16),
           GestureDetector(
             onTap: () {
               Clipboard.setData(ClipboardData(text: config));
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('کانفیگ کپی شد', style: const TextStyle(fontFamily: 'Estedad')), backgroundColor: c.primary, behavior: SnackBarBehavior.floating),
+                SnackBar(content: Text('کانفیگ کپی شد', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])), backgroundColor: c.primary, behavior: SnackBarBehavior.floating),
               );
             },
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 14),
               decoration: BoxDecoration(gradient: c.primaryGradient, borderRadius: BorderRadius.circular(14)),
-              child: Center(child: Text('کپی کانفیگ', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'))),
+              child: Center(child: Text('کپی کانفیگ', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']))),
             ),
           ),
         ],
@@ -1066,13 +1066,13 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+              style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(color: c.textSecondary, fontSize: 13, height: 1.7, fontFamily: 'Estedad'),
+              style: TextStyle(color: c.textSecondary, fontSize: 13, height: 1.7, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             ),
             const SizedBox(height: 16),
             if (subUrl.isNotEmpty)
@@ -1081,7 +1081,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                   Clipboard.setData(ClipboardData(text: subUrl));
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('لینک اشتراک کپی شد', style: const TextStyle(fontFamily: 'Estedad')),
+                      content: Text('لینک اشتراک کپی شد', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                       backgroundColor: c.primary,
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -1096,7 +1096,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                   child: Text(
                     subUrl,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: c.primary, fontSize: 11.5, fontFamily: 'Estedad'),
+                    style: TextStyle(color: c.primary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   ),
                 ),
               ),
@@ -1107,7 +1107,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                       Clipboard.setData(ClipboardData(text: l));
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('کانفیگ کپی شد', style: const TextStyle(fontFamily: 'Estedad')),
+                          content: Text('کانفیگ کپی شد', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
                           backgroundColor: c.primary,
                           behavior: SnackBarBehavior.floating,
                         ),
@@ -1130,7 +1130,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                               l.length > 60 ? '${l.substring(0, 60)}…' : l,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                              style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                             ),
                           ),
                           Icon(Icons.copy_rounded, size: 15, color: c.textSecondary),
@@ -1172,7 +1172,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('خرید پلن ${plan['name']}', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+              Text('خرید پلن ${plan['name']}', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
               GestureDetector(onTap: () => Navigator.pop(context), child: Icon(Icons.close_rounded, color: c.textSecondary, size: 22)),
             ],
           ),
@@ -1183,13 +1183,13 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('ترافیک ${plan['traffic']} • ${plan['days']} روزه', style: TextStyle(color: c.textPrimary, fontSize: 12, fontFamily: 'Estedad')),
-                Text('${plan['price']} تومان', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                Text('ترافیک ${plan['traffic']} • ${plan['days']} روزه', style: TextStyle(color: c.textPrimary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
+                Text('${plan['price']} تومان', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          Text('روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+          Text('روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           const SizedBox(height: 10),
           ...methods.map((m) => GestureDetector(
                 onTap: () => setState(() => _method = m['id'] as String),
@@ -1205,7 +1205,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                     children: [
                       Icon(m['icon'] as IconData, size: 20, color: _method == m['id'] ? c.primary : c.textSecondary),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(m['name'] as String, style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Estedad', fontWeight: FontWeight.bold))),
+                      Expanded(child: Text(m['name'] as String, style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold))),
                       if (_method == m['id']) Icon(Icons.check_circle_rounded, size: 20, color: c.primary),
                     ],
                   ),
@@ -1227,7 +1227,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                   Expanded(
                     child: Text(
                       _error!,
-                      style: TextStyle(color: c.danger, fontSize: 12.5, height: 1.6, fontFamily: 'Estedad'),
+                      style: TextStyle(color: c.danger, fontSize: 12.5, height: 1.6, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                     ),
                   ),
                 ],
@@ -1247,7 +1247,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
                       )
-                    : Text('پرداخت و فعال‌سازی', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                    : Text('پرداخت و فعال‌سازی', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
               ),
             ),
           ),
@@ -1295,7 +1295,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
       if (!silent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('وضعیت سرویس از پنل بروزرسانی شد.', style: TextStyle(fontFamily: 'Estedad')),
+            content: const Text('وضعیت سرویس از پنل بروزرسانی شد.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
             backgroundColor: KaraColors.of(context).success,
             behavior: SnackBarBehavior.floating,
           ),
@@ -1313,7 +1313,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     if (planId == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('شناسه پلن برای تمدید یافت نشد.', style: TextStyle(fontFamily: 'Estedad')),
+          content: const Text('شناسه پلن برای تمدید یافت نشد.', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           backgroundColor: KaraColors.of(context).danger,
           behavior: SnackBarBehavior.floating,
         ),
@@ -1329,7 +1329,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${res['message'] ?? 'سرویس تمدید شد.'}', style: const TextStyle(fontFamily: 'Estedad')),
+          content: Text('${res['message'] ?? 'سرویس تمدید شد.'}', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           backgroundColor: KaraColors.of(context).success,
           behavior: SnackBarBehavior.floating,
         ),
@@ -1340,7 +1340,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
       final msg = e is KaraApiException ? e.message : 'تمدید سرویس ناموفق بود.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(msg, style: const TextStyle(fontFamily: 'Estedad')),
+          content: Text(msg, style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           backgroundColor: KaraColors.of(context).danger,
           behavior: SnackBarBehavior.floating,
         ),
@@ -1354,7 +1354,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$label کپی شد.', style: const TextStyle(fontFamily: 'Estedad')),
+        content: Text('$label کپی شد.', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
         backgroundColor: KaraColors.of(context).primary,
         behavior: SnackBarBehavior.floating,
       ),
@@ -1414,12 +1414,12 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                     children: [
                       Text(
                         faDigits(stripEmojis('${_svc['plan_name'] ?? _svc['title'] ?? 'سرویس قندشکن'}')),
-                        style: TextStyle(fontFamily: 'Estedad', fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary),
                       ),
                       if ('${_svc['username'] ?? ''}'.isNotEmpty)
                         Text(
                           'شناسه: ${_svc['username']}',
-                          style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                          style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: c.textSecondary),
                         ),
                     ],
                   ),
@@ -1432,7 +1432,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                   ),
                   child: Text(
                     active ? 'فعال' : ('${_svc['status'] ?? ''}' == 'pending' ? 'در حال آماده‌سازی' : 'منقضی'),
-                    style: TextStyle(fontFamily: 'Estedad', fontSize: 11, fontWeight: FontWeight.bold, color: active ? c.success : c.warning),
+                    style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, fontWeight: FontWeight.bold, color: active ? c.success : c.warning),
                   ),
                 ),
               ],
@@ -1453,11 +1453,11 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                     children: [
                       Text(
                         'مصرف: ${faDigits(used.toStringAsFixed(2))} از ${total > 0 ? '${faDigits(total.toStringAsFixed(0))} گیگابایت' : 'نامحدود'}',
-                        style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary),
                       ),
                       Text(
                         '${faFormatInt(daysLeft)} روز مانده',
-                        style: TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold, color: c.primary),
+                        style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, fontWeight: FontWeight.bold, color: c.primary),
                       ),
                     ],
                   ),
@@ -1475,7 +1475,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                     const SizedBox(height: 8),
                     Text(
                       'تاریخ انقضا: ${faDigits('${_svc['expires_jalali']}')}',
-                      style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                      style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: c.textSecondary),
                     ),
                   ],
                 ],
@@ -1508,12 +1508,12 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                 ),
                 onPressed: () => _copy(subUrl, 'لینک اشتراک (Sub)'),
                 icon: const Icon(Icons.link_rounded),
-                label: const Text('کپی لینک اشتراک (Sub URL)', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+                label: const Text('کپی لینک اشتراک (Sub URL)', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 8),
             ],
             if (links.isNotEmpty) ...[
-              Text('کانفیگ‌ها (${faFormatInt(links.length)})', style: TextStyle(fontFamily: 'Estedad', fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              Text('کانفیگ‌ها (${faFormatInt(links.length)})', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
               const SizedBox(height: 8),
               ...links.asMap().entries.map((e) => InkWell(
                     borderRadius: BorderRadius.circular(12),
@@ -1535,7 +1535,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                               e.value.length > 52 ? '${e.value.substring(0, 52)}…' : e.value,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                              style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11.5, color: c.textSecondary),
                             ),
                           ),
                           Icon(Icons.copy_rounded, size: 17, color: c.primary),
@@ -1552,7 +1552,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                 ),
                 onPressed: () => _copy(links.join('\n'), 'فایل کانفیگ'),
                 icon: const Icon(Icons.download_rounded),
-                label: const Text('کپی / دریافت کامل کانفیگ‌ها', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+                label: const Text('کپی / دریافت کامل کانفیگ‌ها', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 12),
             ],
@@ -1568,7 +1568,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                     ),
                     onPressed: _syncing ? null : () => _sync(),
                     icon: const Icon(Icons.sync_rounded, size: 18),
-                    label: Text(_syncing ? 'در حال بروزرسانی...' : 'بروزرسانی از پنل', style: const TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: Text(_syncing ? 'در حال بروزرسانی...' : 'بروزرسانی از پنل', style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, fontWeight: FontWeight.bold)),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1584,7 +1584,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                     icon: const Icon(Icons.autorenew_rounded, size: 18),
                     label: Text(
                       !widget.vpnEnabled ? 'فروش متوقف است' : (_renewing ? 'در حال تمدید...' : 'تمدید سرویس'),
-                      style: const TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold),
+                      style: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),

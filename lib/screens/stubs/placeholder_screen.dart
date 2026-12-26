@@ -27,10 +27,10 @@ class PlaceholderScreen extends StatelessWidget {
               child: Icon(icon, color: c.primary, size: 38),
             ),
             const SizedBox(height: 20),
-            Text(title, style: TextStyle(color: c.textPrimary, fontSize: 20, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+            Text(title, style: TextStyle(color: c.textPrimary, fontSize: 20, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
             if (subtitle != null) ...[
               const SizedBox(height: 8),
-              Text(subtitle!, style: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Estedad')),
+              Text(subtitle!, style: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
             ],
           ],
         ),

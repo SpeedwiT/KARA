@@ -84,7 +84,7 @@ class _ShopScreenState extends State<ShopScreen> {
         backgroundColor: c.bg,
         elevation: 0,
         centerTitle: true,
-        title: const Text('فروشگاه کارا', style: TextStyle(fontFamily: 'Estedad', fontSize: 16)),
+        title: const Text('فروشگاه کارا', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 16)),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: Colors.white24))
@@ -180,7 +180,7 @@ class _ProductTile extends StatelessWidget {
                     color: c.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                   ),
                 ),
                 if ('${product['description'] ?? ''}'.isNotEmpty)
@@ -190,14 +190,14 @@ class _ProductTile extends StatelessWidget {
                       '${product['description']}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                      style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                     ),
                   ),
                 const SizedBox(height: 4),
                 Text(
                   '${price is int ? karaMoney(price) : 0} تومان'
                   '${stock == null ? '' : ' • موجودی: $stock'}',
-                  style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
               ],
             ),
@@ -239,14 +239,14 @@ class _ProductTile extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: KaraColors.of(ctx).card,
-        title: const Text('اطلاعات خریدار', style: TextStyle(fontFamily: 'Estedad', fontSize: 15)),
+        title: const Text('اطلاعات خریدار', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 15)),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          style: TextStyle(color: KaraColors.of(ctx).textPrimary, fontSize: 13.5, fontFamily: 'Estedad'),
+          style: TextStyle(color: KaraColors.of(ctx).textPrimary, fontSize: 13.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
           decoration: InputDecoration(
             hintText: prompt,
-            hintStyle: TextStyle(color: KaraColors.of(ctx).textSecondary, fontSize: 12.5, fontFamily: 'Estedad'),
+            hintStyle: TextStyle(color: KaraColors.of(ctx).textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
             filled: true,
             fillColor: KaraColors.of(ctx).bg,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -255,11 +255,11 @@ class _ProductTile extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('انصراف', style: TextStyle(fontFamily: 'Estedad')),
+            child: const Text('انصراف', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('ادامه', style: TextStyle(fontFamily: 'Estedad')),
+            child: const Text('ادامه', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           ),
         ],
       ),
@@ -294,7 +294,7 @@ class _OrderTile extends StatelessWidget {
                     color: c.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.bold,
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                   ),
                 ),
               ),
@@ -306,7 +306,7 @@ class _OrderTile extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6),
               child: SelectableText(
                 delivery,
-                style: TextStyle(color: c.textPrimary, fontSize: 12, height: 1.8, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textPrimary, fontSize: 12, height: 1.8, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
             )
           else
@@ -314,7 +314,7 @@ class _OrderTile extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'در انتظار تحویل فروشنده',
-                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
             ),
         ],

@@ -92,7 +92,7 @@ class _StayScreenState extends State<StayScreen> with SingleTickerProviderStateM
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        title: const Text('رزرو اقامت', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+        title: const Text('رزرو اقامت', style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             tooltip: 'به‌روزرسانی',
@@ -112,8 +112,8 @@ class _StayScreenState extends State<StayScreen> with SingleTickerProviderStateM
                   unselectedLabelColor: c.textSecondary,
                   indicatorColor: c.primary,
                   indicatorWeight: 3,
-                  labelStyle: const TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold, fontSize: 14),
-                  unselectedLabelStyle: const TextStyle(fontFamily: 'Estedad', fontSize: 14),
+                  labelStyle: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontWeight: FontWeight.bold, fontSize: 14),
+                  unselectedLabelStyle: const TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 14),
                   tabs: const [Tab(text: 'اقامتگاه‌ها'), Tab(text: 'رزروهای من')],
                 ),
                 Expanded(
@@ -274,7 +274,7 @@ class _ListingCard extends StatelessWidget {
                           color: c.textPrimary,
                           fontSize: 15.5,
                           fontWeight: FontWeight.bold,
-                          fontFamily: 'Estedad',
+                          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         ),
                       ),
                     ),
@@ -283,7 +283,7 @@ class _ListingCard extends StatelessWidget {
                       const SizedBox(width: 3),
                       Text(
                         rating.toStringAsFixed(1),
-                        style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                        style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     ],
                   ],
@@ -298,7 +298,7 @@ class _ListingCard extends StatelessWidget {
                         [item['city'], item['neighborhood']].where((e) => '$e'.isNotEmpty).join('، '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Estedad'),
+                        style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     ),
                   ],
@@ -318,7 +318,7 @@ class _ListingCard extends StatelessWidget {
                           color: c.textSecondary,
                           fontSize: 11.5,
                           decoration: TextDecoration.lineThrough,
-                          fontFamily: 'Estedad',
+                          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -329,13 +329,13 @@ class _ListingCard extends StatelessWidget {
                         color: c.primary,
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        fontFamily: 'Estedad',
+                        fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                       ),
                     ),
                     const SizedBox(width: 3),
                     Text(
                       'تومان / شب',
-                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                     ),
                   ],
                 ),
@@ -424,7 +424,7 @@ class _StayDetailState extends State<_StayDetail> {
               delegate: SliverChildListDelegate([
                 Text(
                   '${item['title'] ?? ''}',
-                  style: TextStyle(color: c.textPrimary, fontSize: 20, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.textPrimary, fontSize: 20, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -434,7 +434,7 @@ class _StayDetailState extends State<_StayDetail> {
                     Expanded(
                       child: Text(
                         '${item['address'] ?? item['city'] ?? ''}',
-                        style: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Estedad'),
+                        style: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     ),
                     if (item['rating'] != null && '${item['rating']}' != '0') ...[
@@ -442,7 +442,7 @@ class _StayDetailState extends State<_StayDetail> {
                       const SizedBox(width: 3),
                       Text(
                         '${item['rating']}',
-                        style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                        style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     ],
                   ],
@@ -468,7 +468,7 @@ class _StayDetailState extends State<_StayDetail> {
                   const KaraSectionTitle(title: 'درباره این اقامتگاه'),
                   Text(
                     '${item['description']}',
-                    style: TextStyle(color: c.textSecondary, fontSize: 13.5, height: 2, fontFamily: 'Estedad'),
+                    style: TextStyle(color: c.textSecondary, fontSize: 13.5, height: 2, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   ),
                 ],
                 if (amenities.isNotEmpty) ...[
@@ -506,19 +506,19 @@ class _StayDetailState extends State<_StayDetail> {
                                   children: [
                                     Text(
                                       '${r['name'] ?? ''}',
-                                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                                     ),
                                     if ('${r['description'] ?? ''}'.isNotEmpty)
                                       Text(
                                         '${r['description']}',
-                                        style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad'),
+                                        style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                                       ),
                                   ],
                                 ),
                               ),
                               Text(
                                 '${karaDigits(karaMoney(num.tryParse('${r['price'] ?? 0}') ?? 0))} تومان',
-                                style: TextStyle(color: c.primary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                style: TextStyle(color: c.primary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                               ),
                             ],
                           ),
@@ -539,7 +539,7 @@ class _StayDetailState extends State<_StayDetail> {
                                   Expanded(
                                     child: Text(
                                       '${r['name'] ?? 'مسافر'}',
-                                      style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                      style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                                     ),
                                   ),
                                   ...List.generate(5, (i) {
@@ -555,7 +555,7 @@ class _StayDetailState extends State<_StayDetail> {
                               const SizedBox(height: 6),
                               Text(
                                 '${r['text'] ?? ''}',
-                                style: TextStyle(color: c.textSecondary, fontSize: 13, height: 1.8, fontFamily: 'Estedad'),
+                                style: TextStyle(color: c.textSecondary, fontSize: 13, height: 1.8, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                               ),
                             ],
                           ),
@@ -584,11 +584,11 @@ class _StayDetailState extends State<_StayDetail> {
                 children: [
                   Text(
                     karaDigits(karaMoney(num.tryParse('${item['price_per_night'] ?? 0}') ?? 0)),
-                    style: TextStyle(color: c.primary, fontSize: 19, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                    style: TextStyle(color: c.primary, fontSize: 19, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   ),
                   Text(
                     'تومان به ازای هر شب',
-                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
+                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   ),
                 ],
               ),
@@ -752,7 +752,7 @@ class _BookingSheetState extends State<_BookingSheet> {
               const SizedBox(height: 16),
               Text(
                 'رزرو ${widget.listing['title'] ?? ''}',
-                style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
               ),
               const SizedBox(height: 18),
               Row(
@@ -784,7 +784,7 @@ class _BookingSheetState extends State<_BookingSheet> {
                     Expanded(
                       child: Text(
                         'تعداد مهمانان',
-                        style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Estedad'),
+                        style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                       ),
                     ),
                     IconButton(
@@ -793,7 +793,7 @@ class _BookingSheetState extends State<_BookingSheet> {
                     ),
                     Text(
                       '$_guests',
-                      style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                      style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                     ),
                     IconButton(
                       onPressed: _guests < maxGuests ? () => setState(() => _guests++) : null,
@@ -806,7 +806,7 @@ class _BookingSheetState extends State<_BookingSheet> {
                 const SizedBox(height: 14),
                 Text(
                   'انتخاب اتاق',
-                  style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -831,14 +831,14 @@ class _BookingSheetState extends State<_BookingSheet> {
               const SizedBox(height: 14),
               TextField(
                 controller: _name,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 decoration: const InputDecoration(labelText: 'نام و نام خانوادگی', hintText: 'نام کامل مهمان'),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Estedad'),
+                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 decoration: const InputDecoration(labelText: 'شماره تماس', hintText: '۰۹۱۲۳۴۵۶۷۸۹'),
               ),
               const SizedBox(height: 18),
@@ -919,7 +919,7 @@ class _BookingsView extends StatelessWidget {
                       Expanded(
                         child: Text(
                           '${b['title'] ?? ''}',
-                          style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                          style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                         ),
                       ),
                       KaraChip(
@@ -932,7 +932,7 @@ class _BookingsView extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     'کد واچر: ${b['code'] ?? ''}',
-                    style: TextStyle(color: c.primary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                    style: TextStyle(color: c.primary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   ),
                   const SizedBox(height: 8),
                   _MetaRow(icon: Icons.login_rounded, text: 'ورود: ${b['check_in_jalali'] ?? ''}'),
@@ -941,7 +941,7 @@ class _BookingsView extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     '${karaDigits(karaMoney(total))} تومان',
-                    style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                    style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                   ),
                 ],
               ),
@@ -967,7 +967,7 @@ class _MetaRow extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: c.textSecondary),
           const SizedBox(width: 6),
-          Text(text, style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Estedad')),
+          Text(text, style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
         ],
       ),
     );
@@ -989,7 +989,7 @@ class _DateBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad')),
+          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'])),
           const SizedBox(height: 4),
           Row(
             children: [
@@ -999,7 +999,7 @@ class _DateBox extends StatelessWidget {
                 child: Text(
                   value,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn']),
                 ),
               ),
             ],
@@ -1027,7 +1027,7 @@ class _CostRow extends StatelessWidget {
             color: strong ? c.textPrimary : c.textSecondary,
             fontSize: strong ? 14 : 12.5,
             fontWeight: strong ? FontWeight.bold : FontWeight.normal,
-            fontFamily: 'Estedad',
+            fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
           ),
         ),
         const Spacer(),
@@ -1037,7 +1037,7 @@ class _CostRow extends StatelessWidget {
             color: strong ? c.primary : c.textPrimary,
             fontSize: strong ? 16 : 13,
             fontWeight: strong ? FontWeight.bold : FontWeight.w600,
-            fontFamily: 'Estedad',
+            fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
           ),
         ),
       ],

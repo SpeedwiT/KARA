@@ -268,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Text(
                             'کارا',
                             style: TextStyle(
-                              fontFamily: 'Estedad',
+                              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                               fontSize: 19,
                               fontWeight: FontWeight.w900,
                               color: c.textPrimary,
@@ -519,7 +519,7 @@ class _QuickPill extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: textColor,
@@ -586,7 +586,7 @@ class _BannerCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                     fontSize: 15.5,
                     fontWeight: FontWeight.w900,
                     color: Colors.white,
@@ -598,7 +598,7 @@ class _BannerCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: 'Estedad',
+                    fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                     fontSize: 11.5,
                     color: Colors.white.withValues(alpha: 0.88),
                   ),
@@ -616,7 +616,7 @@ class _BannerCard extends StatelessWidget {
                     child: Text(
                       banner.cta,
                       style: TextStyle(
-                        fontFamily: 'Estedad',
+                        fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
                         color: banner.colors.first,
@@ -729,7 +729,7 @@ class _SquircleTile extends StatelessWidget {
                     child: Text(
                       data.badge!,
                       style: const TextStyle(
-                        fontFamily: 'Estedad',
+                        fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
@@ -746,7 +746,7 @@ class _SquircleTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'Estedad',
+              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: data.isAccent ? const Color(0xFFFF6B00) : textColor,
@@ -794,7 +794,7 @@ class _DockAction extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontFamily: 'Estedad',
+              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
               color: textColor,
@@ -848,7 +848,7 @@ class _KaraDrawer extends StatelessWidget {
                               Text(
                                 'حساب کاربری',
                                 style: TextStyle(
-                                  fontFamily: 'Estedad',
+                                  fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
                                   color: c.textPrimary,
@@ -862,7 +862,7 @@ class _KaraDrawer extends StatelessWidget {
                           Text(
                             app.phone ?? (app.isGuest ? 'کاربر مهمان' : 'کاربر کارا'),
                             style: TextStyle(
-                              fontFamily: 'Estedad',
+                              fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                               fontSize: 12,
                               color: c.textSecondary,
                             ),
@@ -977,7 +977,7 @@ class _KaraDrawer extends StatelessWidget {
                     Text(
                       'نسخه اپلیکیشن ۱.۰.۰',
                       style: TextStyle(
-                        fontFamily: 'Estedad',
+                        fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 12,
                         color: c.textSecondary,
                       ),
@@ -1046,7 +1046,7 @@ class _DrawerTile extends StatelessWidget {
       title: Text(
         label,
         style: TextStyle(
-          fontFamily: 'Estedad',
+          fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: textColor,
@@ -1079,7 +1079,7 @@ class _LicenseBanner extends StatelessWidget {
             child: Text(
               license['message']?.toString() ?? 'لایسنس ربات فعال نیست.',
               style: const TextStyle(
-                fontFamily: 'Estedad',
+                fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 12.5,
                 color: Color(0xFFEF4444),
                 fontWeight: FontWeight.w700,
