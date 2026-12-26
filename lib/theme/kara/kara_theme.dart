@@ -57,6 +57,13 @@ class KaraTheme {
           borderSide: BorderSide(color: c.primary, width: 2),
         ),
         hintStyle: TextStyle(color: c.textSecondary),
+        labelStyle: TextStyle(
+          fontFamily: 'PlusJakartaSans',
+          fontFamilyFallback: const ['Vazirmatn'],
+          fontSize: 13,
+          color: c.textSecondary,
+        ),
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         prefixIconColor: c.textSecondary,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),

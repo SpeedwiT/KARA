@@ -1900,15 +1900,7 @@ class _PlansTabState extends State<_PlansTab> {
                                             children: [
                                               Row(
                                                 children: [
-                                                  Container(
-                                                    width: 38,
-                                                    height: 38,
-                                                    decoration: BoxDecoration(
-                                                      color: (active ? c.primary : c.textSecondary).withValues(alpha: 0.14),
-                                                      borderRadius: BorderRadius.circular(11),
-                                                    ),
-                                                    child: Icon(Icons.dns_rounded, size: 20, color: active ? c.primary : c.textSecondary),
-                                                  ),
+                                                  _panelBadge('${pnl['type'] ?? ''}', size: 38),
                                                   const SizedBox(width: 10),
                                                   Expanded(
                                                     child: Column(
@@ -1982,15 +1974,7 @@ class _PlansTabState extends State<_PlansTab> {
                                             children: [
                                               Row(
                                                 children: [
-                                                  Container(
-                                                    width: 36,
-                                                    height: 36,
-                                                    decoration: BoxDecoration(
-                                                      color: (online ? c.success : c.danger).withValues(alpha: 0.14),
-                                                      borderRadius: BorderRadius.circular(10),
-                                                    ),
-                                                    child: Icon(Icons.dns_rounded, size: 19, color: online ? c.success : c.danger),
-                                                  ),
+                                                  _panelBadge('${pnl['type'] ?? ''}', size: 36),
                                                   const SizedBox(width: 10),
                                                   Expanded(
                                                     child: Column(
@@ -2053,27 +2037,7 @@ class _PlansTabState extends State<_PlansTab> {
                                                       ),
                                                       if (test['ok'] == true && test['inbounds'] is List && (test['inbounds'] as List).isNotEmpty) ...[
                                                         const SizedBox(height: 8),
-                                                        Wrap(
-                                                          spacing: 6,
-                                                          runSpacing: 6,
-                                                          children: (test['inbounds'] as List).map((ib) {
-                                                            final name = ib is Map ? '${ib['name'] ?? ''}' : '$ib';
-                                                            final proto = ib is Map ? '${ib['protocol'] ?? ''}'.toUpperCase() : '';
-                                                            final port = ib is Map && ib['port'] != null ? ':${ib['port']}' : '';
-                                                            return Container(
-                                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                                                              decoration: BoxDecoration(
-                                                                color: c.card,
-                                                                borderRadius: BorderRadius.circular(8),
-                                                                border: Border.all(color: c.success.withValues(alpha: 0.35)),
-                                                              ),
-                                                              child: Text(
-                                                                proto.isNotEmpty ? '$name • $proto$port' : name,
-                                                                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textPrimary),
-                                                              ),
-                                                            );
-                                                          }).toList(),
-                                                        ),
+                                                        _InboundsWrap(inbounds: test['inbounds'] as List),
                                                       ],
                                                     ],
                                                   ),
@@ -2244,6 +2208,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                 label: 'نوع پنل',
                 value: _type,
                 icon: Icons.dns_rounded,
+                leadingBuilder: (v) => _panelBadge(v, size: 34),
                 options: const [
                   (value: 'nova', label: 'Nova (نوا)', subtitle: 'پنل پرسرعت و هوشمند'),
                   (value: 'xui', label: 'ثنایی (3x-ui)', subtitle: 'Xray 3x-ui پنل'),
@@ -2253,7 +2218,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                 onChanged: (v) => setState(() => _type = v),
               ),
               const SizedBox(height: 10),
-              TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام نمایشی پنل (مثلاً آلمان ۱)')),
+              TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام نمایشی پنل', floatingLabelBehavior: FloatingLabelBehavior.always)),
               const SizedBox(height: 10),
               TextField(
                 controller: _hostCtrl,
@@ -2317,6 +2282,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                 decoration: const InputDecoration(
                   labelText: 'کلید API پنل (اختیاری)',
                   hintText: 'در صورت نیاز پنل به توکن API',
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
                 ),
               ),
               const SizedBox(height: 10),
@@ -2343,11 +2309,20 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: (_testOut!['ok'] == true ? c.success : c.danger).withValues(alpha: 0.4)),
                   ),
-                  child: Text(
-                    _testOut!['ok'] == true
-                        ? 'اتصال موفق (${faFormatInt(num.tryParse('${_testOut!['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)${(_testOut!['inbounds'] is List && (_testOut!['inbounds'] as List).isNotEmpty) ? '\nاینباندهای شناسایی‌شده: ${(_testOut!['inbounds'] as List).map((e) => e is Map ? '${e['name']} (${e['protocol']})' : '$e').join(' • ')}' : ''}'
-                        : 'خطا: ${_testOut!['error'] ?? 'اتصال برقرار نشد'}',
-                    style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, height: 1.6, color: _testOut!['ok'] == true ? c.success : c.danger),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _testOut!['ok'] == true
+                            ? 'اتصال موفق (${faFormatInt(num.tryParse('${_testOut!['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)'
+                            : 'خطا: ${_testOut!['error'] ?? 'اتصال برقرار نشد'}',
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, fontWeight: FontWeight.bold, color: _testOut!['ok'] == true ? c.success : c.danger),
+                      ),
+                      if (_testOut!['ok'] == true && _testOut!['inbounds'] is List && (_testOut!['inbounds'] as List).isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        _InboundsWrap(inbounds: _testOut!['inbounds'] as List),
+                      ],
+                    ],
                   ),
                 ),
               ],
@@ -2698,10 +2673,92 @@ class _PlanSheetState extends State<_PlanSheet> {
   }
 }
 
+Widget _panelBadge(String type, {double size = 36}) {
+  final t = type.toLowerCase();
+  final (String code, List<Color> colors) = switch (t) {
+    'nova' => ('NV', [const Color(0xFFFF6B00), const Color(0xFF8B5CF6)]),
+    'xui' => ('3X', [const Color(0xFF06B6D4), const Color(0xFF2563EB)]),
+    'marzban' => ('MZ', [const Color(0xFF10B981), const Color(0xFF059669)]),
+    'pasarguard' => ('PG', [const Color(0xFF6366F1), const Color(0xFF4F46E5)]),
+    _ => ('PN', [const Color(0xFF64748B), const Color(0xFF475569)]),
+  };
+  return Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+      borderRadius: BorderRadius.circular(size * 0.28),
+      boxShadow: [BoxShadow(color: colors.first.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 2))],
+    ),
+    child: Text(
+      code,
+      style: TextStyle(
+        fontFamily: 'PlusJakartaSans',
+        fontSize: size * 0.34,
+        fontWeight: FontWeight.w900,
+        color: Colors.white,
+        letterSpacing: -0.3,
+      ),
+    ),
+  );
+}
+
+class _InboundsWrap extends StatelessWidget {
+  final List inbounds;
+  const _InboundsWrap({required this.inbounds});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: inbounds.map((ib) {
+        final name = ib is Map ? '${ib['name'] ?? ''}' : '$ib';
+        final proto = ib is Map ? '${ib['protocol'] ?? ''}'.toUpperCase() : '';
+        final port = ib is Map && ib['port'] != null ? ':${ib['port']}' : '';
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: c.success.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (proto.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: c.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    '$proto$port',
+                    style: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 9.5, fontWeight: FontWeight.w800, color: c.primary),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                name,
+                style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
 class _AnimatedSelectCard<T> extends StatefulWidget {
   final String label;
   final T value;
   final IconData icon;
+  final Widget Function(T value)? leadingBuilder;
   final List<({T value, String label, String subtitle})> options;
   final ValueChanged<T> onChanged;
 
@@ -2709,6 +2766,7 @@ class _AnimatedSelectCard<T> extends StatefulWidget {
     required this.label,
     required this.value,
     required this.icon,
+    this.leadingBuilder,
     required this.options,
     required this.onChanged,
   });
@@ -2743,15 +2801,18 @@ class _AnimatedSelectCardState<T> extends State<_AnimatedSelectCard<T>> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: c.primary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
+                  if (widget.leadingBuilder != null)
+                    widget.leadingBuilder!(widget.value)
+                  else
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: c.primary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(widget.icon, size: 18, color: c.primary),
                     ),
-                    child: Icon(widget.icon, size: 18, color: c.primary),
-                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -2790,6 +2851,10 @@ class _AnimatedSelectCardState<T> extends State<_AnimatedSelectCard<T>> {
                             color: isSel ? c.primary.withValues(alpha: 0.10) : Colors.transparent,
                             child: Row(
                               children: [
+                                if (widget.leadingBuilder != null) ...[
+                                  widget.leadingBuilder!(opt.value),
+                                  const SizedBox(width: 10),
+                                ],
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
