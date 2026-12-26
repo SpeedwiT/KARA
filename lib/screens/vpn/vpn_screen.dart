@@ -1802,7 +1802,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
               ),
               const SizedBox(height: 8),
             ],
-            if ('${_service['status'] ?? ''}' == 'pending') ...[
+            if ('${_svc['status'] ?? ''}' == 'pending') ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
@@ -1812,7 +1812,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () async {
-                  final sid = int.tryParse('${_service['id'] ?? _service['service_id'] ?? ''}') ?? 0;
+                  final sid = int.tryParse('${_svc['id'] ?? _svc['service_id'] ?? ''}') ?? 0;
                   if (sid == 0) return;
                   final ok = await showDialog<bool>(
                     context: context,
