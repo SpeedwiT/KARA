@@ -1168,7 +1168,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
 
     if (remaining > 0) {
       Navigator.of(context).pop();
-      context.read<AppProvider>().setTab(2);
+      context.read<AppProvider>().goTab(2);
       return;
     }
     setState(() { _paying = true; _error = null; });
