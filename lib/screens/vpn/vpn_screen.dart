@@ -9,6 +9,7 @@ import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
+import '../../widgets/kara_kit.dart';
 
 class VpnScreen extends StatefulWidget {
   const VpnScreen({super.key});
@@ -80,7 +81,11 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
           final subRes = await app.api.get('/api/vpn/subscription');
           final raw = subRes['items'];
           if (raw is List) {
-            svcs = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+            svcs = raw
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .where((e) => '${e['status'] ?? ''}'.toLowerCase() != 'cancelled')
+                .toList();
           }
         } catch (_) {}
       } else {
@@ -397,19 +402,6 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                         );
                       }),
                   ] else ...[
-                    if (_subscription != null) ...[
-                      GestureDetector(
-                        onTap: () => _openServiceDetail(_subscription!),
-                        child: _SubscriptionCard(
-                          c: c,
-                          subscription: _subscription!,
-                          onQr: _showQrSheet,
-                          selectedProtocol: _selectedProtocol,
-                          onRenew: _renew,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
                     if (dynamicProtocols.isNotEmpty)
                       _ProtocolSelector(
                         c: c,
@@ -1370,18 +1362,20 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                 Icon(Icons.person_outline_rounded, size: 19, color: c.primary),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Directionality(
+                  child: TextField(
+                    controller: _usernameCtrl,
                     textDirection: TextDirection.ltr,
-                    child: TextField(
-                      controller: _usernameCtrl,
-                      textAlign: TextAlign.left,
-                      style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Poppins'),
-                      decoration: InputDecoration(
-                        hintText: 'نام کاربری سرویس (اختیاری)',
-                        hintStyle: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                        border: InputBorder.none,
-                        isDense: true,
-                      ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Poppins'),
+                    decoration: InputDecoration(
+                      hintText: 'نام کاربری (اختیاری)',
+                      hintStyle: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      filled: false,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                      isDense: true,
                     ),
                   ),
                 ),
@@ -1807,27 +1801,104 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: c.danger,
-                  side: BorderSide(color: c.danger.withValues(alpha: 0.45)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  backgroundColor: c.danger.withValues(alpha: 0.06),
+                  side: BorderSide(color: c.danger.withValues(alpha: 0.40)),
+                  minimumSize: const Size.fromHeight(46),
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () async {
                   final sid = int.tryParse('${_svc['id'] ?? _svc['service_id'] ?? ''}') ?? 0;
                   if (sid == 0) return;
-                  final ok = await showDialog<bool>(
+                  final ok = await showGeneralDialog<bool>(
                     context: context,
-                    builder: (ctx) => AlertDialog(
-                      backgroundColor: KaraColors.of(ctx).card,
-                      title: const Text('لغو سفارش و بازگشت وجه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.bold)),
-                      content: const Text('آیا مطمئن هستید که می‌خواهید این سفارش در انتظار تحویل را لغو کنید؟ مبلغ آن به‌صورت خودکار به کیف پول شما برگشت داده می‌شود.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, height: 1.7)),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: Text('لغو سفارش', style: TextStyle(color: KaraColors.of(ctx).danger, fontWeight: FontWeight.bold)),
+                    barrierDismissible: true,
+                    barrierLabel: 'cancel_order',
+                    barrierColor: Colors.black.withValues(alpha: 0.45),
+                    transitionDuration: const Duration(milliseconds: 280),
+                    pageBuilder: (ctx, _, __) {
+                      final cc = KaraColors.of(ctx);
+                      return Center(
+                        child: Material(
+                          color: Colors.transparent,
+                          child: Container(
+                            width: 310,
+                            margin: const EdgeInsets.symmetric(horizontal: 20),
+                            padding: const EdgeInsets.all(22),
+                            decoration: BoxDecoration(
+                              color: cc.card,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: cc.cardBorder),
+                              boxShadow: [
+                                BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 24, offset: const Offset(0, 8)),
+                              ],
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: cc.danger.withValues(alpha: 0.12),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: cc.danger.withValues(alpha: 0.35)),
+                                  ),
+                                  child: Icon(Icons.cancel_rounded, color: cc.danger, size: 30),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'لغو سفارش و بازگشت وجه',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800, color: cc.textPrimary),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'آیا مطمئن هستید که می‌خواهید این سفارش در انتظار تحویل را لغو کنید؟ مبلغ آن به‌صورت خودکار به کیف پول شما برگشت داده می‌شود.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, height: 1.7, color: cc.textSecondary),
+                                ),
+                                const SizedBox(height: 18),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton(
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: cc.textPrimary,
+                                          side: BorderSide(color: cc.cardBorder),
+                                          minimumSize: const Size.fromHeight(44),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                                        ),
+                                        onPressed: () => Navigator.pop(ctx, false),
+                                        child: const Text('انصراف', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w700)),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: cc.danger,
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          minimumSize: const Size.fromHeight(44),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                                        ),
+                                        onPressed: () => Navigator.pop(ctx, true),
+                                        child: const Text('تأیید لغو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
+                      );
+                    },
+                    transitionBuilder: (_, anim, __, child) {
+                      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
+                      return ScaleTransition(scale: curved, child: FadeTransition(opacity: anim, child: child));
+                    },
                   );
                   if (ok != true || !mounted) return;
                   try {
@@ -1835,28 +1906,20 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                     if (!mounted) return;
                     Navigator.of(context).pop();
                     widget.onChanged?.call();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('${res['message'] ?? 'سفارش لغو و مبلغ مسترد شد.'}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                        backgroundColor: c.success,
-                        behavior: SnackBarBehavior.floating,
-                      ),
+                    karaToast(
+                      context,
+                      faDigits('${res['message'] ?? 'سفارش لغو و مبلغ مسترد شد.'}'),
                     );
                   } catch (e) {
                     if (!mounted) return;
                     final msg = e is KaraApiException ? e.message : 'لغو سفارش ناموفق بود.';
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(msg, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                        backgroundColor: c.danger,
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
+                    karaToast(context, faDigits(msg), error: true);
                   }
                 },
-                icon: const Icon(Icons.cancel_outlined),
-                label: const Text('لغو سفارش و بازگشت وجه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
+                icon: const Icon(Icons.cancel_outlined, size: 18),
+                label: const Text('لغو سفارش و بازگشت وجه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800)),
               ),
+              const SizedBox(height: 12),
             ],
             if (links.isNotEmpty) ...[
               Text('کانفیگ‌ها (${faFormatInt(links.length)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
@@ -1908,32 +1971,38 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: c.textPrimary,
+                      backgroundColor: c.card,
                       side: BorderSide(color: c.cardBorder),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      minimumSize: const Size.fromHeight(46),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     onPressed: _syncing ? null : () => _sync(),
                     icon: const Icon(Icons.sync_rounded, size: 18),
                     label: Text(_syncing ? 'در حال بروزرسانی...' : 'بروزرسانی از پنل', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.bold)),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: c.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: (_renewing || !widget.vpnEnabled) ? null : _renew,
-                    icon: const Icon(Icons.autorenew_rounded, size: 18),
-                    label: Text(
-                      !widget.vpnEnabled ? 'فروش متوقف است' : (_renewing ? 'در حال تمدید...' : 'تمدید سرویس'),
-                      style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.bold),
+                if ('${_svc['status'] ?? ''}' != 'pending') ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: c.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size.fromHeight(46),
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: (_renewing || !widget.vpnEnabled) ? null : _renew,
+                      icon: const Icon(Icons.autorenew_rounded, size: 18),
+                      label: Text(
+                        !widget.vpnEnabled ? 'فروش متوقف است' : (_renewing ? 'در حال تمدید...' : 'تمدید سرویس'),
+                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ],

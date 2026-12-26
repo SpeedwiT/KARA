@@ -138,7 +138,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = context.watch<AppProvider>();
     final isDark = c.isDark;
     final tileBg = isDark ? const Color(0xFF1A1D23) : Colors.white;
-    final balance = _dashboard?['balance']?.toString();
+    final rawBal = num.tryParse('${_dashboard?['balance'] ?? ''}')?.round();
+    final balance = rawBal == null
+        ? null
+        : () {
+            const fa = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+            final s = rawBal.abs().toString();
+            final buf = StringBuffer();
+            for (var i = 0; i < s.length; i++) {
+              if (i > 0 && (s.length - i) % 3 == 0) buf.write('٬');
+              buf.write(fa[s.codeUnitAt(i) - 48]);
+            }
+            return '${rawBal < 0 ? '-' : ''}$buf';
+          }();
 
     final tiles = <_ServiceTileData>[
       _ServiceTileData(
@@ -261,7 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Expanded(
                         child: _QuickPill(
-                          label: balance != null ? '$balance تومان' : '۰ تومان',
+                          label: balance != null ? '$balance ت' : '۰ ت',
                           icon: Icons.account_balance_wallet_rounded,
                           iconColor: const Color(0xFFFF6B00),
                           bg: tileBg,
@@ -475,15 +487,20 @@ class _QuickPill extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -667,13 +684,24 @@ class _SquircleTile extends StatelessWidget {
                 ),
                 child: Center(
                   child: Container(
-                    width: 44,
-                    height: 44,
+                    width: 46,
+                    height: 46,
                     decoration: BoxDecoration(
-                      color: data.color.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
+                      gradient: LinearGradient(
+                        colors: [data.color, data.color.withValues(alpha: 0.72)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(15),
+                      boxShadow: [
+                        BoxShadow(
+                          color: data.color.withValues(alpha: isDark ? 0.38 : 0.32),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
-                    child: Icon(data.icon, color: data.color, size: 26),
+                    child: Icon(data.icon, color: Colors.white, size: 24),
                   ),
                 ),
               ),

@@ -763,29 +763,33 @@ class _KaraAnimatedToastState extends State<_KaraAnimatedToast> with SingleTicke
                   ],
                 ),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Container(
-                      width: 28,
-                      height: 28,
+                      width: 30,
+                      height: 30,
                       decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.14),
+                        color: accent.withValues(alpha: 0.16),
                         shape: BoxShape.circle,
+                        border: Border.all(color: accent.withValues(alpha: 0.35)),
                       ),
                       child: Icon(
-                        widget.error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+                        widget.error ? Icons.error_outline_rounded : Icons.check_circle_rounded,
                         color: accent,
-                        size: 17,
+                        size: 18,
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         widget.message,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontFamilyFallback: const ['Shabnam'],
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
+                          height: 1.5,
                           color: c.textPrimary,
                         ),
                       ),

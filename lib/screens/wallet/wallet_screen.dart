@@ -731,6 +731,100 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
                         style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       ),
                     )
+                  else if (_activeGateways.length == 1)
+                    Builder(builder: (_) {
+                      final gw = _activeGateways.first;
+                      return Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(20),
+                        child: InkWell(
+                          onTap: () => _openDeposit(method: gw.id),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Ink(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  gw.color.withValues(alpha: c.isDark ? 0.20 : 0.12),
+                                  c.card,
+                                ],
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: gw.color.withValues(alpha: 0.42), width: 1.3),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: gw.color.withValues(alpha: 0.14),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 50,
+                                  height: 50,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [gw.color, gw.color.withValues(alpha: 0.72)],
+                                      begin: Alignment.topRight,
+                                      end: Alignment.bottomLeft,
+                                    ),
+                                    borderRadius: BorderRadius.circular(15),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: gw.color.withValues(alpha: 0.30),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(gw.icon, size: 25, color: Colors.white),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        gw.name,
+                                        style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        gw.caption,
+                                        style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: gw.color.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: gw.color.withValues(alpha: 0.32)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'پرداخت',
+                                        style: TextStyle(color: gw.color, fontSize: 11.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Icon(Icons.chevron_left_rounded, size: 16, color: gw.color),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ).animate().fadeIn(delay: 160.ms).slideY(begin: 0.08, end: 0);
+                    })
                   else
                     GridView.count(
                       crossAxisCount: 2,
@@ -975,7 +1069,7 @@ class _BalanceCardState extends State<_BalanceCard> with SingleTickerProviderSta
                   const SizedBox(height: 22),
                   FittedBox(
                     fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
+                    alignment: Alignment.center,
                     child: Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
@@ -1037,22 +1131,25 @@ class _MiniStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 13, color: Colors.white.withValues(alpha: 0.7)),
             const SizedBox(width: 5),
             Flexible(
-              child: Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+              child: Text(label, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 5),
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+          alignment: Alignment.center,
+          child: Text(value, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
         ),
       ],
     );
@@ -1444,6 +1541,15 @@ class _TxRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
+                if ('${tx['subtitle'] ?? ''}'.trim().isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    '${tx['subtitle']}'.trim(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.textSecondary, fontSize: 11, height: 1.4, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  ),
+                ],
                 const SizedBox(height: 5),
                 Wrap(
                   spacing: 6,

@@ -6,13 +6,38 @@ import '../../theme/kara/kara_colors.dart';
 import '../../widgets/kara_kit.dart';
 import '../server_setup_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  Map<String, dynamic> _profile = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadProfile());
+  }
+
+  Future<void> _loadProfile() async {
+    final app = context.read<AppProvider>();
+    if (!app.isLoggedIn || app.isGuest) return;
+    try {
+      final res = await app.api.get('/api/account/profile/details');
+      if (!mounted) return;
+      setState(() => _profile = Map<String, dynamic>.from((res['profile'] as Map?) ?? const {}));
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     final app = context.watch<AppProvider>();
+    final fullName = '${_profile['full_name'] ?? ''}'.trim();
+    final karaId = '${_profile['kara_id'] ?? ''}'.trim();
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -20,7 +45,12 @@ class ProfileScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _AvatarCard(c: c, phone: app.phone).animate().fadeIn().scale(begin: const Offset(0.95, 0.95)),
+          _AvatarCard(
+            c: c,
+            phone: app.phone,
+            fullName: fullName.isEmpty ? null : fullName,
+            karaId: karaId.isEmpty ? null : karaId,
+          ).animate().fadeIn().scale(begin: const Offset(0.95, 0.95)),
           const SizedBox(height: 20),
           _Section(c: c, title: 'تنظیمات', children: [
             _SwitchTile(
@@ -54,24 +84,22 @@ class ProfileScreen extends StatelessWidget {
               _ActionTile(
                 c: c,
                 icon: Icons.edit_note_rounded,
-                label: 'ویرایش اطلاعات حساب',
-                subtitle: 'نام، نام کاربری، استان، شهر، تاریخ تولد و کد ملی',
-                onTap: () => showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => const _EditProfileSheet(),
-                ),
+                label: 'ویرایش حساب کاربری',
+                onTap: () async {
+                  final saved = await showModalBottomSheet<bool>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => const _EditProfileSheet(),
+                  );
+                  if (saved == true) _loadProfile();
+                },
               ),
               _Divider(c: c),
             ],
             _ActionTile(c: c, icon: Icons.notifications_active_rounded, label: 'اعلان‌ها', onTap: () => Navigator.of(context).pushNamed('/notifications')),
             _Divider(c: c),
             _ActionTile(c: c, icon: Icons.confirmation_number_rounded, label: 'تیکت‌های پشتیبانی', onTap: () => Navigator.of(context).pushNamed('/tickets')),
-            if (app.isAdmin) ...[
-              _Divider(c: c),
-              _ActionTile(c: c, icon: Icons.admin_panel_settings_rounded, label: 'پنل مدیریت', onTap: () => Navigator.of(context).pushNamed('/admin')),
-            ],
           ]),
           const SizedBox(height: 16),
           if (app.isLoggedIn)
@@ -273,7 +301,9 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
 class _AvatarCard extends StatelessWidget {
   final KaraColors c;
   final String? phone;
-  const _AvatarCard({required this.c, this.phone});
+  final String? fullName;
+  final String? karaId;
+  const _AvatarCard({required this.c, this.phone, this.fullName, this.karaId});
 
   @override
   Widget build(BuildContext context) {
@@ -300,10 +330,35 @@ class _AvatarCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(phone != null ? 'عضو کارا' : 'مهمان', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                const SizedBox(height: 6),
+                Text(
+                  fullName ?? (phone != null ? 'عضو کارا' : 'مهمان'),
+                  style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                ),
+                const SizedBox(height: 5),
                 if (phone != null)
-                  Text(phone!, style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']))
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(phone!, style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                      if (karaId != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: c.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              karaId!,
+                              style: TextStyle(color: c.primary, fontSize: 10.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins'),
+                            ),
+                          ),
+                        ),
+                    ],
+                  )
                 else
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,

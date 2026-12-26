@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 
 /// اعلان‌های اپ — the in-app feed the bot writes to.
@@ -23,9 +24,17 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _items = [];
+  String _category = 'all';
   bool _loading = true;
   String? _error;
   Timer? _poll;
+
+  String _bucketOf(Map<String, dynamic> it) {
+    final ev = '${it['event'] ?? ''}'.toLowerCase();
+    if (ev.contains('payment') || ev.contains('topup') || ev.contains('refund') || ev.contains('wallet')) return 'finance';
+    if (ev.contains('purchase') || ev.contains('renew') || ev.contains('vpn') || ev.contains('cancel') || ev.contains('order')) return 'orders';
+    return 'other';
+  }
 
   @override
   void initState() {
@@ -152,19 +161,100 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
                       title: 'اعلانی وجود ندارد',
                       message: 'اعلان‌های مربوط به پرداخت، تیکت و آگهی‌های شما در این بخش قرار می‌گیرد.',
                     )
-                  : RefreshIndicator(
-                      color: c.primary,
-                      onRefresh: _load,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _items.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) => _NotificationTile(
-                          item: _items[i],
-                          index: i,
-                          onRead: _markRead,
+                  : Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: Container(
+                            height: 44,
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: c.card,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: c.cardBorder),
+                            ),
+                            child: LayoutBuilder(builder: (context, box) {
+                              const cats = [
+                                (id: 'all', label: 'همه'),
+                                (id: 'finance', label: 'مالی'),
+                                (id: 'orders', label: 'سفارش‌ها'),
+                                (id: 'other', label: 'سایر'),
+                              ];
+                              final idx = cats.indexWhere((x) => x.id == _category).clamp(0, cats.length - 1);
+                              final segW = box.maxWidth / cats.length;
+                              return Stack(
+                                children: [
+                                  AnimatedPositioned(
+                                    duration: const Duration(milliseconds: 240),
+                                    curve: Curves.easeOutCubic,
+                                    top: 0,
+                                    bottom: 0,
+                                    right: idx * segW,
+                                    width: segW,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: c.primaryGradient,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                  ),
+                                  Row(
+                                    children: cats.map((cat) {
+                                      final sel = _category == cat.id;
+                                      return Expanded(
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () => setState(() => _category = cat.id),
+                                          child: Center(
+                                            child: Text(
+                                              cat.label,
+                                              style: TextStyle(
+                                                fontFamily: 'Poppins',
+                                                fontFamilyFallback: const ['Shabnam'],
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: sel ? Colors.white : c.textSecondary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                              );
+                            }),
+                          ),
                         ),
-                      ),
+                        Expanded(
+                          child: RefreshIndicator(
+                            color: c.primary,
+                            onRefresh: _load,
+                            child: Builder(builder: (_) {
+                              final filtered = _category == 'all'
+                                  ? _items
+                                  : _items.where((it) => _bucketOf(it) == _category).toList();
+                              if (filtered.isEmpty) {
+                                return const KaraEmpty(
+                                  icon: Icons.notifications_none_rounded,
+                                  title: 'اعلانی در این دسته نیست',
+                                  message: 'برای مشاهده سایر پیام‌ها، دسته «همه» را انتخاب کنید.',
+                                );
+                              }
+                              return ListView.separated(
+                                padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                                itemBuilder: (context, i) => _NotificationTile(
+                                  item: filtered[i],
+                                  index: i,
+                                  onRead: _markRead,
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                      ],
                     ),
     );
   }
@@ -180,7 +270,10 @@ class _NotificationTile extends StatelessWidget {
     'payment': Icons.payments_rounded,
     'payment_ok': Icons.check_circle_rounded,
     'payment_fail': Icons.error_rounded,
+    'refund': Icons.replay_rounded,
+    'cancel': Icons.cancel_rounded,
     'purchase': Icons.shopping_bag_rounded,
+    'purchase_manual': Icons.hourglass_top_rounded,
     'renewal': Icons.autorenew_rounded,
     'topup': Icons.account_balance_wallet_rounded,
     'ticket': Icons.support_agent_rounded,
@@ -191,29 +284,62 @@ class _NotificationTile extends StatelessWidget {
     'vpn': Icons.shield_rounded,
   };
 
+  String _titleFor(String event, String rawTitle) {
+    final t = rawTitle.trim();
+    if (t.isNotEmpty && t != 'اعلان جدید' && t != 'اعلان') return t;
+    switch (event) {
+      case 'refund':
+        return 'بازگشت وجه به کیف‌پول';
+      case 'cancel':
+        return 'لغو سفارش';
+      case 'purchase_manual':
+        return 'سفارش ثبت شد (در انتظار تحویل)';
+      case 'purchase':
+        return 'خرید و فعال‌سازی سرویس';
+      case 'topup':
+        return 'شارژ کیف‌پول';
+      case 'payment_ok':
+        return 'پرداخت موفق';
+      case 'payment_fail':
+        return 'پرداخت ناموفق';
+      default:
+        return t.isNotEmpty ? t : 'اعلان جدید';
+    }
+  }
+
+  Color _colorFor(String event, KaraColors c) {
+    if (event.contains('fail') || event == 'cancel') return c.danger;
+    if (event == 'refund') return const Color(0xFF0EA5E9);
+    if (event == 'purchase_manual') return const Color(0xFFF59E0B);
+    if (event.startsWith('payment') || event.contains('ok')) return c.success;
+    return c.primary;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final event = '${item['event'] ?? ''}';
+    final event = '${item['event'] ?? ''}'.toLowerCase();
     final unread = item['read'] != true;
     final icon = _icons[event] ?? Icons.notifications_rounded;
-    final color = event.contains('fail') ? c.danger : (event.startsWith('payment') || event.contains('ok') ? c.success : c.primary);
+    final color = _colorFor(event, c);
+    final displayTitle = _titleFor(event, '${item['title'] ?? ''}');
 
     return KaraCard(
       padding: const EdgeInsets.all(14),
-      borderColor: unread ? c.primary.withValues(alpha: 0.45) : null,
+      borderColor: unread ? color.withValues(alpha: 0.45) : c.cardBorder,
       onTap: unread ? () => onRead(item) : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: color.withValues(alpha: 0.25)),
             ),
-            child: Icon(icon, color: color, size: 21),
+            child: Icon(icon, color: color, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -224,11 +350,11 @@ class _NotificationTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '${item['title'] ?? 'اعلان'}',
+                        faDigits(displayTitle),
                         style: TextStyle(
                           fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
                           color: c.textPrimary,
                         ),
                       ),
@@ -237,20 +363,26 @@ class _NotificationTile extends StatelessWidget {
                       Container(
                         width: 8,
                         height: 8,
-                        decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
                       ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
-                  '${item['body'] ?? ''}'.trim(),
-                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, height: 1.7, color: c.textSecondary),
+                  faDigits('${item['body'] ?? ''}'.trim()),
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, height: 1.65, color: c.textSecondary),
                 ),
                 if ('${item['created_jalali'] ?? ''}'.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    '${item['created_jalali']}',
-                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary.withValues(alpha: 0.75)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.schedule_rounded, size: 12.5, color: c.textSecondary.withValues(alpha: 0.75)),
+                      const SizedBox(width: 4),
+                      Text(
+                        faDigits('${item['created_jalali']}'),
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary.withValues(alpha: 0.85)),
+                      ),
+                    ],
                   ),
                 ],
               ],
@@ -260,7 +392,7 @@ class _NotificationTile extends StatelessWidget {
       ),
     )
         .animate()
-        .fadeIn(duration: 320.ms, delay: (40 * index).ms)
-        .slideY(begin: 0.06, end: 0, duration: 320.ms, curve: Curves.easeOutCubic);
+        .fadeIn(duration: 300.ms, delay: (35 * index).ms)
+        .slideY(begin: 0.06, end: 0, duration: 300.ms, curve: Curves.easeOutCubic);
   }
 }

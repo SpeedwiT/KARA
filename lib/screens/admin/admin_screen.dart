@@ -356,6 +356,9 @@ class _AdminShellState extends State<_AdminShell> {
     } catch (_) {}
   }
 
+  static const _drawerIndices = <int>[0, 17, 7, 12, 13, 8, 9, 10];
+  static const _homeIndices = <int>[1, 2, 16, 15, 5, 3, 4, 6, 11, 14];
+
   static const _tabList = <_AdminTab>[
     _AdminTab('داشبورد مدیریت', Icons.dashboard_rounded),
     _AdminTab('کاربران', Icons.people_rounded),
@@ -485,8 +488,9 @@ class _AdminShellState extends State<_AdminShell> {
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.symmetric(vertical: 6),
-                  itemCount: _tabList.length,
-                  itemBuilder: (context, i) {
+                  itemCount: _drawerIndices.length,
+                  itemBuilder: (context, pos) {
+                    final i = _drawerIndices[pos];
                     final active = _index == i;
                     return ListTile(
                       selected: active,
@@ -644,9 +648,9 @@ class _AdminDashboardHome extends StatelessWidget {
             mainAxisSpacing: 14,
             childAspectRatio: 0.92,
           ),
-          itemCount: tabs.length - 1,
+          itemCount: _AdminShellState._homeIndices.length,
           itemBuilder: (context, idx) {
-            final i = idx + 1;
+            final i = _AdminShellState._homeIndices[idx];
             final color = colors[i % colors.length];
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -666,13 +670,24 @@ class _AdminDashboardHome extends StatelessWidget {
                     ),
                     child: Center(
                       child: Container(
-                        width: 42,
-                        height: 42,
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(13),
+                          gradient: LinearGradient(
+                            colors: [color, color.withValues(alpha: 0.72)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: color.withValues(alpha: isDark ? 0.38 : 0.30),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        child: Icon(tabs[i].icon, color: color, size: 24),
+                        child: Icon(tabs[i].icon, color: Colors.white, size: 23),
                       ),
                     ),
                   ),
@@ -5741,6 +5756,7 @@ class _TrackingTab extends StatefulWidget {
 
 class _TrackingTabState extends State<_TrackingTab> {
   final _ctrl = TextEditingController();
+  String _prefix = 'TXN-';
   bool _loading = false;
   bool _searched = false;
   List<Map<String, dynamic>> _items = [];
@@ -5752,11 +5768,14 @@ class _TrackingTabState extends State<_TrackingTab> {
   }
 
   Future<void> _search() async {
-    final code = _ctrl.text.trim();
-    if (code.isEmpty) {
-      karaToast(context, 'کد پیگیری را وارد کنید.', error: true);
+    final raw = _ctrl.text.trim();
+    if (raw.isEmpty) {
+      karaToast(context, 'ادامه کد پیگیری را وارد کنید.', error: true);
       return;
     }
+    final code = (_prefix.isNotEmpty && !raw.toUpperCase().startsWith(_prefix.toUpperCase()))
+        ? '$_prefix$raw'
+        : raw;
     setState(() { _loading = true; _searched = true; });
     try {
       final res = await context.read<AppProvider>().api.get('/api/admin/track?code=${Uri.encodeComponent(code)}');
@@ -5772,9 +5791,37 @@ class _TrackingTabState extends State<_TrackingTab> {
     }
   }
 
+  Widget _detailRow(KaraColors c, IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 7),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: c.textSecondary),
+          const SizedBox(width: 7),
+          Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+          const Spacer(),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700, color: c.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    const prefixes = [
+      (id: 'TXN-', label: 'TXN-'),
+      (id: 'INV-', label: 'INV-'),
+      (id: 'SRV-', label: 'SRV-'),
+      (id: '', label: 'سایر'),
+    ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
       children: [
@@ -5782,42 +5829,100 @@ class _TrackingTabState extends State<_TrackingTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('رهگیری با کد پیگیری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
-              const SizedBox(height: 4),
-              Text('کد پیگیری تراکنش (TXN)، فاکتور (INV)، سرویس (SRV) یا نام کاربری را وارد کنید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
-              const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(
-                    child: Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: TextField(
-                        controller: _ctrl,
-                        textAlign: TextAlign.left,
-                        onSubmitted: (_) => _search(),
-                        decoration: const InputDecoration(
-                          labelText: 'کد پیگیری',
-                          hintText: 'TXN- / INV- / SRV- / username',
-                          prefixIcon: Icon(Icons.search_rounded),
-                        ),
-                      ),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: c.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
+                    child: Icon(Icons.track_changes_rounded, color: c.primary, size: 22),
                   ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 50,
-                    child: KaraPrimaryButton(
-                      label: 'رهگیری',
-                      icon: Icons.track_changes_rounded,
-                      onPressed: _loading ? null : _search,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('رهگیری هوشمند سفارش', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                        Text('پیشوند را انتخاب کرده و ادامه کد پیگیری را وارد کنید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                      ],
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 14),
+              Row(
+                children: prefixes.map((pf) {
+                  final sel = _prefix == pf.id;
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: pf.id != '' ? 6 : 0),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _prefix = pf.id),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            gradient: sel ? c.primaryGradient : null,
+                            color: sel ? null : c.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: sel ? Colors.transparent : c.cardBorder),
+                          ),
+                          child: Text(
+                            pf.label,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: pf.id.isEmpty ? 'Shabnam' : 'Poppins',
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: sel ? Colors.white : c.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: TextField(
+                  controller: _ctrl,
+                  textAlign: TextAlign.left,
+                  onSubmitted: (_) => _search(),
+                  style: TextStyle(fontFamily: 'Poppins', fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary),
+                  decoration: InputDecoration(
+                    labelText: 'کد پیگیری',
+                    prefixText: _prefix.isEmpty ? null : _prefix,
+                    prefixStyle: TextStyle(fontFamily: 'Poppins', fontSize: 14, fontWeight: FontWeight.w900, color: c.primary),
+                    hintText: _prefix.isEmpty ? 'نام کاربری یا شناسه' : 'مثلاً d8f1637c7a',
+                    suffixIcon: _ctrl.text.isEmpty
+                        ? null
+                        : IconButton(
+                            onPressed: () {
+                              _ctrl.clear();
+                              setState(() {});
+                            },
+                            icon: Icon(Icons.close_rounded, color: c.textSecondary, size: 18),
+                          ),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(height: 12),
+              KaraPrimaryButton(
+                label: _loading ? 'در حال جستجو...' : 'رهگیری لحظه‌ای',
+                icon: Icons.search_rounded,
+                expand: true,
+                onPressed: _loading ? null : _search,
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         if (_loading)
           Center(child: Padding(padding: const EdgeInsets.all(24), child: CircularProgressIndicator(color: c.primary)))
         else if (_searched && _items.isEmpty)
@@ -5835,6 +5940,7 @@ class _TrackingTabState extends State<_TrackingTab> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: KaraCard(
+                borderColor: stColor.withValues(alpha: 0.35),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -5846,14 +5952,15 @@ class _TrackingTabState extends State<_TrackingTab> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Text('${it['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Text('${it['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
                     const SizedBox(height: 6),
-                    Text('کد پیگیری: ${it['code'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
-                    Text('کاربر: ${it['user_name'] ?? ''}${'${it['user_phone'] ?? ''}'.isNotEmpty ? ' • ${it['user_phone']}' : ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                    Divider(color: c.cardBorder, height: 1),
+                    _detailRow(c, Icons.qr_code_2_rounded, 'کد پیگیری', '${it['code'] ?? ''}'),
+                    _detailRow(c, Icons.person_rounded, 'کاربر', '${it['user_name'] ?? ''}${'${it['user_phone'] ?? ''}'.isNotEmpty ? ' • ${it['user_phone']}' : ''}'),
                     if (amt != 0)
-                      Text('مبلغ: ${faFormatInt(amt.abs())} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700, color: c.primary)),
+                      _detailRow(c, Icons.payments_rounded, 'مبلغ پرداختی', '${faFormatInt(amt.abs())} تومان'),
                     if ('${it['date_jalali'] ?? ''}'.isNotEmpty)
-                      Text('تاریخ و ساعت: ${faDigits('${it['date_jalali']}')}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                      _detailRow(c, Icons.schedule_rounded, 'تاریخ و ساعت', faDigits('${it['date_jalali']}')),
                   ],
                 ),
               ),
@@ -6081,61 +6188,127 @@ class _OrdersTabState extends State<_OrdersTab> {
                             final isDone = st == 'active';
                             final stColor = isDone ? c.success : (isPending ? const Color(0xFFF59E0B) : c.danger);
                             final stLabel = isDone ? 'تکمیل‌شده' : (isPending ? 'در انتظار تحویل' : 'لغوشده');
+                            final rawTitle = '${o['title'] ?? ''}'.trim();
+                            final cleanTitle = rawTitle.contains('·')
+                                ? rawTitle.split('·').first.trim()
+                                : (rawTitle.contains('•') ? rawTitle.split('•').first.trim() : rawTitle);
                             return Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.only(bottom: 12),
                               child: KaraCard(
+                                borderColor: isPending ? stColor.withValues(alpha: 0.35) : c.cardBorder,
+                                padding: const EdgeInsets.all(14),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
                                     Row(
                                       children: [
                                         Container(
-                                          width: 40,
-                                          height: 40,
+                                          width: 42,
+                                          height: 42,
                                           decoration: BoxDecoration(
                                             color: stColor.withValues(alpha: 0.14),
                                             borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(color: stColor.withValues(alpha: 0.25)),
                                           ),
-                                          child: Icon(Icons.shield_rounded, color: stColor, size: 20),
+                                          child: Icon(Icons.shield_rounded, color: stColor, size: 21),
                                         ),
                                         const SizedBox(width: 10),
                                         Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text('${o['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                                              Text('${o['user_name'] ?? ''} • شناسه: ${o['code'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
-                                            ],
+                                          child: Text(
+                                            cleanTitle.isEmpty ? 'سفارش قندشکن' : cleanTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary),
                                           ),
                                         ),
+                                        const SizedBox(width: 8),
                                         KaraChip(label: stLabel, color: stColor, filled: true),
                                       ],
                                     ),
-                                    if ('${o['created_jalali'] ?? ''}'.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        faDigits('${o['created_jalali']}'),
-                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary),
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: c.surface,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: c.cardBorder),
                                       ),
-                                    ],
+                                      child: Column(
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Icon(Icons.person_outline_rounded, size: 14, color: c.textSecondary),
+                                              const SizedBox(width: 6),
+                                              Text('کاربر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                                              const Spacer(),
+                                              Text('${o['user_name'] ?? '—'}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              Icon(Icons.qr_code_rounded, size: 14, color: c.textSecondary),
+                                              const SizedBox(width: 6),
+                                              Text('کد پیگیری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                                              const Spacer(),
+                                              Directionality(
+                                                textDirection: TextDirection.ltr,
+                                                child: Text('${o['code'] ?? '—'}', style: TextStyle(fontFamily: 'Poppins', fontSize: 11.5, fontWeight: FontWeight.w700, color: c.primary)),
+                                              ),
+                                            ],
+                                          ),
+                                          if ('${o['created_jalali'] ?? ''}'.isNotEmpty) ...[
+                                            const SizedBox(height: 6),
+                                            Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                                            const SizedBox(height: 6),
+                                            Row(
+                                              children: [
+                                                Icon(Icons.schedule_rounded, size: 14, color: c.textSecondary),
+                                                const SizedBox(width: 6),
+                                                Text('تاریخ و ساعت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                                                const Spacer(),
+                                                Text(faDigits('${o['created_jalali']}'), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                                              ],
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
                                     if (isPending) ...[
-                                      const SizedBox(height: 10),
+                                      const SizedBox(height: 12),
                                       Row(
                                         children: [
                                           Expanded(
-                                            child: KaraPrimaryButton(
-                                              label: 'تحویل محصول',
-                                              icon: Icons.send_rounded,
-                                              expand: true,
+                                            flex: 2,
+                                            child: ElevatedButton.icon(
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: c.primary,
+                                                foregroundColor: Colors.white,
+                                                elevation: 0,
+                                                minimumSize: const Size.fromHeight(44),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                              ),
                                               onPressed: () => _deliver(o),
+                                              icon: const Icon(Icons.send_rounded, size: 17),
+                                              label: const Text('تحویل محصول', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800)),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
-                                          KaraGhostButton(
-                                            label: 'لغو',
-                                            icon: Icons.close_rounded,
-                                            color: c.danger,
-                                            onPressed: () => _cancel(o),
+                                          Expanded(
+                                            child: OutlinedButton.icon(
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: c.danger,
+                                                backgroundColor: c.danger.withValues(alpha: 0.06),
+                                                side: BorderSide(color: c.danger.withValues(alpha: 0.38)),
+                                                minimumSize: const Size.fromHeight(44),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                              ),
+                                              onPressed: () => _cancel(o),
+                                              icon: const Icon(Icons.close_rounded, size: 17),
+                                              label: const Text('لغو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700)),
+                                            ),
                                           ),
                                         ],
                                       ),
