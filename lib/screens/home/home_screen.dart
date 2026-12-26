@@ -958,13 +958,6 @@ class _KaraDrawer extends StatelessWidget {
                       iconColor: const Color(0xFFFF6B00),
                       onTap: () => onOpenRoute('/admin'),
                     ),
-                    _DrawerTile(
-                      icon: Icons.vpn_key_rounded,
-                      label: 'لایسنس ربات',
-                      textColor: const Color(0xFF06B6D4),
-                      iconColor: const Color(0xFF06B6D4),
-                      onTap: () => onOpenRoute('/license'),
-                    ),
                   ],
                 ],
               ),

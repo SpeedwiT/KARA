@@ -314,7 +314,7 @@ class _AdminShellState extends State<_AdminShell> {
   static const _tabList = <_AdminTab>[
     _AdminTab('داشبورد مدیریت', Icons.dashboard_rounded),
     _AdminTab('کاربران', Icons.people_rounded),
-    _AdminTab('پلن‌های قندشکن', Icons.shield_rounded),
+    _AdminTab('مدیریت قندشکن', Icons.shield_rounded),
     _AdminTab('تیکت‌ها', Icons.support_agent_rounded),
     _AdminTab('آگهی‌ها', Icons.storefront_rounded),
     _AdminTab('پرداخت‌ها', Icons.payments_rounded),
@@ -421,7 +421,7 @@ class _AdminShellState extends State<_AdminShell> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('پنل مدیریت کارا', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.w800, color: c.textPrimary, fontSize: 14)),
-                          const Text('متصل به ربات', style: TextStyle(fontFamily: 'Estedad', fontSize: 11, color: Color(0xFF10B981))),
+                          const Text('اپلیکیشن مستقل کارا', style: TextStyle(fontFamily: 'Estedad', fontSize: 11, color: Color(0xFF10B981))),
                         ],
                       ),
                     ),
@@ -1073,27 +1073,9 @@ class _UsersTabState extends State<_UsersTab> {
     return 'ک';
   }
 
-  String _sourceLabel(String src) {
-    switch (src) {
-      case 'app':
-        return 'اپلیکیشن';
-      case 'both':
-        return 'ربات + اپ';
-      default:
-        return 'ربات تلگرام';
-    }
-  }
+  String _sourceLabel(String src) => 'کاربر کارا';
 
-  Color _sourceColor(String src, KaraColors c) {
-    switch (src) {
-      case 'app':
-        return const Color(0xFF8B5CF6);
-      case 'both':
-        return const Color(0xFF10B981);
-      default:
-        return const Color(0xFF3B82F6);
-    }
-  }
+  Color _sourceColor(String src, KaraColors c) => c.primary;
 
   void _openUserProfile(Map<String, dynamic> u) {
     final id = int.tryParse('${u['id']}') ?? 0;
@@ -1159,39 +1141,15 @@ class _UsersTabState extends State<_UsersTab> {
             ),
           ),
         ),
-        SizedBox(
-          height: 38,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: filters.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (_, i) {
-              final f = filters[i];
-              final selected = _source == f.id;
-              return ChoiceChip(
-                label: Text(
-                  f.label,
-                  style: TextStyle(
-                    fontFamily: 'Estedad',
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: selected ? Colors.white : c.textSecondary,
-                  ),
-                ),
-                selected: selected,
-                selectedColor: c.primary,
-                backgroundColor: c.card,
-                side: BorderSide(color: selected ? c.primary : c.cardBorder),
-                onSelected: (_) {
-                  setState(() {
-                    _source = f.id;
-                    _page = 1;
-                  });
-                  _load();
-                },
-              );
-            },
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Text(
+                'کل کاربران: ${faFormatInt(_total)}',
+                style: TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold, color: c.textSecondary),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 8),
@@ -1556,7 +1514,12 @@ class _PlansTab extends StatefulWidget {
 
 class _PlansTabState extends State<_PlansTab> {
   List<Map<String, dynamic>> _plans = [];
+  List<Map<String, dynamic>> _panels = [];
   bool _loading = true;
+  int _subTab = 0; // 0: پلن‌های فروش, 1: پنل‌های متصل, 2: وضعیت پنل‌ها
+  String _protoFilter = 'all';
+  final Map<int, Map<String, dynamic>> _testResults = {};
+  final Set<int> _testingIds = {};
 
   @override
   void initState() {
@@ -1566,10 +1529,15 @@ class _PlansTabState extends State<_PlansTab> {
 
   Future<void> _load() async {
     try {
-      final data = await context.read<AppProvider>().api.adminPlans();
+      final api = context.read<AppProvider>().api;
+      final results = await Future.wait([
+        api.adminPlans(),
+        api.get('/api/admin/vpn/panels'),
+      ]);
       if (!mounted) return;
       setState(() {
-        _plans = _list(data['items'] ?? data['plans']);
+        _plans = _list(results[0]['items'] ?? results[0]['plans']);
+        _panels = _list(results[1]['items']);
         _loading = false;
       });
     } catch (_) {
@@ -1577,17 +1545,17 @@ class _PlansTabState extends State<_PlansTab> {
     }
   }
 
-  Future<void> _edit(Map<String, dynamic>? plan) async {
+  Future<void> _editPlan(Map<String, dynamic>? plan) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _PlanSheet(plan: plan),
+      builder: (_) => _PlanSheet(plan: plan, panels: _panels),
     );
     if (saved == true) _load();
   }
 
-  Future<void> _delete(Map<String, dynamic> plan) async {
+  Future<void> _deletePlan(Map<String, dynamic> plan) async {
     final id = int.tryParse('${plan['id']}') ?? 0;
     final ok = await showDialog<bool>(
       context: context,
@@ -1595,7 +1563,7 @@ class _PlansTabState extends State<_PlansTab> {
         backgroundColor: KaraColors.of(ctx).card,
         title: const Text('حذف پلن', style: TextStyle(fontFamily: 'Estedad')),
         content: Text(
-          'پلن «${plan['name'] ?? ''}» از فهرست خرید کاربران حذف می‌شود. سرویس‌های خریداری‌شده دست‌نخورده می‌مانند.',
+          'پلن «${stripEmojis('${plan['name'] ?? ''}')}» از فهرست خرید کاربران حذف می‌شود.',
           style: const TextStyle(fontFamily: 'Estedad', fontSize: 13.5, height: 1.7),
         ),
         actions: [
@@ -1618,83 +1586,485 @@ class _PlansTabState extends State<_PlansTab> {
     }
   }
 
+  Future<void> _editPanel(Map<String, dynamic>? panel) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _VpnPanelSheet(panel: panel),
+    );
+    if (saved == true) _load();
+  }
+
+  Future<void> _deletePanel(Map<String, dynamic> panel) async {
+    final id = int.tryParse('${panel['id']}') ?? 0;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: KaraColors.of(ctx).card,
+        title: const Text('حذف پنل', style: TextStyle(fontFamily: 'Estedad')),
+        content: Text('پنل «${panel['name'] ?? ''}» حذف شود؟', style: const TextStyle(fontFamily: 'Estedad')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('حذف', style: TextStyle(color: KaraColors.of(ctx).danger))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/vpn/panels/$id/delete', const {});
+      if (!mounted) return;
+      karaToast(context, 'پنل حذف شد.');
+      _load();
+    } catch (_) {
+      if (mounted) karaToast(context, 'حذف پنل ناموفق بود.', error: true);
+    }
+  }
+
+  Future<void> _testPanel(int id) async {
+    setState(() => _testingIds.add(id));
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/admin/vpn/panels/$id/test', const {});
+      if (!mounted) return;
+      setState(() => _testResults[id] = res);
+    } catch (e) {
+      if (mounted) setState(() => _testResults[id] = {'ok': false, 'error': '$e'});
+    } finally {
+      if (mounted) setState(() => _testingIds.remove(id));
+    }
+  }
+
+  String _panelTypeLabel(String t) {
+    switch (t.toLowerCase()) {
+      case 'nova':
+        return 'Nova (نوا)';
+      case 'xui':
+        return 'ثنایی (3x-ui)';
+      case 'marzban':
+        return 'مرزبان (Marzban)';
+      case 'pasarguard':
+        return 'پاسارگارد (Pasarguard)';
+      default:
+        return t.toUpperCase();
+    }
+  }
+
+  String _panelNameById(dynamic pid) {
+    if (pid == null) return 'تعیین‌نشده';
+    for (final pnl in _panels) {
+      if ('${pnl['id']}' == '$pid') return '${pnl['name'] ?? ''}';
+    }
+    return 'پنل #${faDigits('$pid')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    final filteredPlans = _protoFilter == 'all'
+        ? _plans
+        : _plans.where((p) {
+            final protos = (p['protocols'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ?? [];
+            final cat = '${p['category'] ?? ''}'.toLowerCase();
+            return protos.contains(_protoFilter) || cat.contains(_protoFilter);
+          }).toList();
+
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _edit(null),
-        backgroundColor: c.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('پلن جدید', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
-      ),
-      body: _loading
-          ? Center(child: CircularProgressIndicator(color: c.primary))
-          : _plans.isEmpty
-              ? const KaraEmpty(
-                  icon: Icons.shield_outlined,
-                  title: 'پلنی ثبت نشده است',
-                  message: 'با دکمه «پلن جدید» اولین پلن VPN خود را بسازید.',
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
-                  itemCount: _plans.length,
-                  itemBuilder: (context, i) {
-                    final p = _plans[i];
-                    final active = p['is_active'] != false;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: KaraCard(
-                        onTap: () => _edit(p),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(9),
-                              decoration: BoxDecoration(
-                                color: (active ? c.primary : c.textSecondary).withValues(alpha: 0.13),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(Icons.shield_rounded, size: 18, color: active ? c.primary : c.textSecondary),
+      floatingActionButton: _subTab == 2
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _subTab == 0 ? _editPlan(null) : _editPanel(null),
+              backgroundColor: c.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: Text(_subTab == 0 ? 'پلن جدید' : 'اتصال پنل جدید', style: const TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+            ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(
+              children: [
+                for (final item in const [
+                  (idx: 0, label: 'پلن‌های فروش'),
+                  (idx: 1, label: 'اتصال پنل‌ها'),
+                  (idx: 2, label: 'وضعیت پنل‌ها'),
+                ])
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: item.idx < 2 ? 6 : 0),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _subTab = item.idx),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 140),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _subTab == item.idx ? c.primary : c.card,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: _subTab == item.idx ? c.primary : c.cardBorder),
+                          ),
+                          child: Text(
+                            item.label,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Estedad',
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: _subTab == item.idx ? Colors.white : c.textSecondary,
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${p['name'] ?? p['title'] ?? ''}',
-                                    style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
-                                  ),
-                                  Text(
-                                    '${p['traffic'] ?? ''} • ${p['days'] ?? 0} روز • ${p['protocol_labels'] is List ? (p['protocol_labels'] as List).join('، ') : ''}',
-                                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Estedad'),
-                                  ),
-                                  Text(
-                                    '${karaDigits(karaMoney(num.tryParse('${p['price'] ?? 0}') ?? 0))} تومان',
-                                    style: TextStyle(color: c.primary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () => _delete(p),
-                              icon: Icon(Icons.delete_outline_rounded, color: c.danger, size: 20),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    );
-                  },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (_subTab == 0)
+            SizedBox(
+              height: 36,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  for (final pf in const [
+                    (id: 'all', label: 'همه'),
+                    (id: 'v2ray', label: 'V2Ray'),
+                    (id: 'wireguard', label: 'WireGuard'),
+                    (id: 'openvpn', label: 'OpenVPN'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: ChoiceChip(
+                        label: Text(pf.label, style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: _protoFilter == pf.id ? Colors.white : c.textSecondary)),
+                        selected: _protoFilter == pf.id,
+                        selectedColor: c.primary,
+                        backgroundColor: c.card,
+                        side: BorderSide(color: _protoFilter == pf.id ? c.primary : c.cardBorder),
+                        onSelected: (_) => setState(() => _protoFilter = pf.id),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: _loading
+                ? Center(child: CircularProgressIndicator(color: c.primary))
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    color: c.primary,
+                    child: _subTab == 0
+                        ? (filteredPlans.isEmpty
+                            ? const KaraEmpty(icon: Icons.shield_outlined, title: 'پلنی ثبت نشده است', message: 'با دکمه «پلن جدید» اولین پلن را بسازید.')
+                            : ListView.builder(
+                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                                itemCount: filteredPlans.length,
+                                itemBuilder: (context, i) {
+                                  final p = filteredPlans[i];
+                                  final active = p['is_active'] != false;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: KaraCard(
+                                      onTap: () => _editPlan(p),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.all(9),
+                                            decoration: BoxDecoration(
+                                              color: (active ? c.primary : c.textSecondary).withValues(alpha: 0.13),
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: Icon(Icons.shield_rounded, size: 18, color: active ? c.primary : c.textSecondary),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  faDigits(stripEmojis('${p['name'] ?? p['title'] ?? ''}')),
+                                                  style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                                ),
+                                                Text(
+                                                  '${faDigits('${p['traffic'] ?? ''}')} • ${faFormatInt(num.tryParse('${p['days'] ?? 0}') ?? 0)} روز • پنل: ${_panelNameById(p['panel_id'])}',
+                                                  style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                                                ),
+                                                Text(
+                                                  '${faFormatInt(num.tryParse('${p['price'] ?? 0}') ?? 0)} تومان',
+                                                  style: TextStyle(color: c.primary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          IconButton(
+                                            onPressed: () => _deletePlan(p),
+                                            icon: Icon(Icons.delete_outline_rounded, color: c.danger, size: 20),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ))
+                        : _subTab == 1
+                            ? (_panels.isEmpty
+                                ? const KaraEmpty(icon: Icons.hub_outlined, title: 'پنلی متصل نیست', message: 'پنل Nova، ثنایی (3x-ui)، مرزبان یا پاسارگارد را متصل کنید.')
+                                : ListView.builder(
+                                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                                    itemCount: _panels.length,
+                                    itemBuilder: (context, i) {
+                                      final pnl = _panels[i];
+                                      final active = pnl['is_active'] != false;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(bottom: 10),
+                                        child: KaraCard(
+                                          onTap: () => _editPanel(pnl),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.all(10),
+                                                decoration: BoxDecoration(
+                                                  color: (active ? c.primary : c.textSecondary).withValues(alpha: 0.13),
+                                                  borderRadius: BorderRadius.circular(12),
+                                                ),
+                                                child: Icon(Icons.hub_rounded, size: 20, color: active ? c.primary : c.textSecondary),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      '${pnl['name'] ?? ''} (${_panelTypeLabel('${pnl['type'] ?? ''}')})',
+                                                      style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Estedad'),
+                                                    ),
+                                                    Text(
+                                                      '${pnl['base_url'] ?? ''}',
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Estedad'),
+                                                    ),
+                                                    Text(
+                                                      'اکانت‌های متصل: ${faFormatInt(num.tryParse('${pnl['services_count'] ?? 0}') ?? 0)}',
+                                                      style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'Estedad'),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              IconButton(
+                                                onPressed: () => _deletePanel(pnl),
+                                                icon: Icon(Icons.delete_outline_rounded, color: c.danger, size: 20),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ))
+                            : (_panels.isEmpty
+                                ? const KaraEmpty(icon: Icons.monitor_heart_outlined, title: 'پنلی ثبت نشده', message: 'ابتدا از تب «اتصال پنل‌ها» یک پنل اضافه کنید.')
+                                : ListView.builder(
+                                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                                    itemCount: _panels.length,
+                                    itemBuilder: (context, i) {
+                                      final pnl = _panels[i];
+                                      final id = int.tryParse('${pnl['id']}') ?? 0;
+                                      final testing = _testingIds.contains(id);
+                                      final test = _testResults[id];
+                                      final online = test != null ? (test['ok'] == true) : (pnl['online'] == true);
+                                      return Padding(
+                                        padding: const EdgeInsets.only(bottom: 10),
+                                        child: KaraCard(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      '${pnl['name'] ?? ''} • ${_panelTypeLabel('${pnl['type'] ?? ''}')}',
+                                                      style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                                    ),
+                                                  ),
+                                                  KaraChip(
+                                                    label: online ? 'آنلاین' : 'آفلاین',
+                                                    color: online ? c.success : c.danger,
+                                                    filled: true,
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                '${pnl['base_url'] ?? ''} • سرویس‌ها: ${faFormatInt(num.tryParse('${pnl['services_count'] ?? 0}') ?? 0)}',
+                                                style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                                              ),
+                                              if (test != null) ...[
+                                                const SizedBox(height: 8),
+                                                Text(
+                                                  test['ok'] == true
+                                                      ? 'تست موفق (${faFormatInt(num.tryParse('${test['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)${(test['inbounds'] is List && (test['inbounds'] as List).isNotEmpty) ? ' • اینباندها: ${(test['inbounds'] as List).take(3).join('، ')}' : ''}'
+                                                      : 'خطا: ${test['error'] ?? 'ناموفق'}',
+                                                  style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: test['ok'] == true ? c.success : c.danger),
+                                                ),
+                                              ],
+                                              const SizedBox(height: 10),
+                                              SizedBox(
+                                                width: double.infinity,
+                                                child: KaraGhostButton(
+                                                  label: testing ? 'در حال تست...' : 'تست اتصال و همگام‌سازی',
+                                                  icon: Icons.bolt_rounded,
+                                                  color: c.primary,
+                                                  onPressed: testing ? null : () => _testPanel(id),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  )),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VpnPanelSheet extends StatefulWidget {
+  final Map<String, dynamic>? panel;
+  const _VpnPanelSheet({this.panel});
+
+  @override
+  State<_VpnPanelSheet> createState() => _VpnPanelSheetState();
+}
+
+class _VpnPanelSheetState extends State<_VpnPanelSheet> {
+  late final _name = TextEditingController(text: '${widget.panel?['name'] ?? ''}');
+  late final _url = TextEditingController(text: '${widget.panel?['base_url'] ?? ''}');
+  late final _user = TextEditingController(text: '${widget.panel?['username'] ?? ''}');
+  final _pass = TextEditingController();
+  late final _subUrl = TextEditingController(text: '${widget.panel?['sub_url'] ?? ''}');
+  late String _type = '${widget.panel?['type'] ?? 'marzban'}';
+  late bool _active = widget.panel?['is_active'] != false;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _url.dispose();
+    _user.dispose();
+    _pass.dispose();
+    _subUrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_name.text.trim().isEmpty || _url.text.trim().isEmpty || _user.text.trim().isEmpty) {
+      karaToast(context, 'نام، آدرس و نام کاربری پنل الزامی است.', error: true);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/vpn/panels', {
+        if (widget.panel != null) 'id': widget.panel!['id'],
+        'name': _name.text.trim(),
+        'type': _type,
+        'base_url': _url.text.trim(),
+        'username': _user.text.trim(),
+        if (_pass.text.isNotEmpty) 'password': _pass.text,
+        'sub_url': _subUrl.text.trim(),
+        'is_active': _active,
+      });
+      if (!mounted) return;
+      karaToast(context, 'پنل ذخیره شد.');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        karaToast(context, 'ذخیره پنل ناموفق بود: ${_extractError(e)}', error: true);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border.all(color: c.cardBorder),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.panel == null ? 'اتصال پنل VPN جدید' : 'ویرایش پنل VPN',
+                style: TextStyle(fontFamily: 'Estedad', fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                value: _type,
+                decoration: const InputDecoration(labelText: 'نوع پنل'),
+                items: const [
+                  DropdownMenuItem(value: 'nova', child: Text('Nova (نوا)')),
+                  DropdownMenuItem(value: 'xui', child: Text('ثنایی (3x-ui)')),
+                  DropdownMenuItem(value: 'marzban', child: Text('مرزبان (Marzban)')),
+                  DropdownMenuItem(value: 'pasarguard', child: Text('پاسارگارد (Pasarguard)')),
+                ],
+                onChanged: (v) => setState(() => _type = v ?? 'marzban'),
+              ),
+              const SizedBox(height: 10),
+              TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام نمایشی پنل (مثلاً آلمان ۱)')),
+              const SizedBox(height: 10),
+              TextField(controller: _url, decoration: const InputDecoration(labelText: 'آدرس پنل (https://panel.domain:port)')),
+              const SizedBox(height: 10),
+              TextField(controller: _user, decoration: const InputDecoration(labelText: 'نام کاربری ادمین پنل')),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _pass,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'رمز عبور پنل',
+                  hintText: widget.panel != null ? 'برای تغییر بنویسید' : null,
                 ),
+              ),
+              const SizedBox(height: 10),
+              TextField(controller: _subUrl, decoration: const InputDecoration(labelText: 'آدرس ساب (اختیاری)')),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('پنل فعال باشد', style: TextStyle(fontFamily: 'Estedad', fontSize: 13)),
+                value: _active,
+                activeColor: c.primary,
+                onChanged: (v) => setState(() => _active = v),
+              ),
+              const SizedBox(height: 10),
+              KaraPrimaryButton(
+                label: _saving ? 'در حال ذخیره...' : 'ذخیره پنل',
+                icon: Icons.save_rounded,
+                expand: true,
+                onPressed: _saving ? null : _save,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
 class _PlanSheet extends StatefulWidget {
   final Map<String, dynamic>? plan;
-  const _PlanSheet({this.plan});
+  final List<Map<String, dynamic>> panels;
+  const _PlanSheet({this.plan, required this.panels});
 
   @override
   State<_PlanSheet> createState() => _PlanSheetState();
@@ -1707,6 +2077,7 @@ class _PlanSheetState extends State<_PlanSheet> {
   late final _days = TextEditingController(text: '${widget.plan?['days'] ?? 30}');
   late final _users = TextEditingController(text: '${widget.plan?['user_limit'] ?? 1}');
   late final _description = TextEditingController(text: '${widget.plan?['description'] ?? ''}');
+  late int? _panelId = int.tryParse('${widget.plan?['panel_id'] ?? ''}');
   late final _protocols = <String>{
     ...((widget.plan?['protocols'] as List?)?.map((e) => '$e').toList() ??
         const ['v2ray', 'wireguard', 'openvpn'])
@@ -1742,6 +2113,7 @@ class _PlanSheetState extends State<_PlanSheet> {
         'user_limit': int.tryParse(_users.text.trim()) ?? 0,
         'description': _description.text.trim(),
         'protocols': _protocols.toList(),
+        if (_panelId != null) 'panel_id': _panelId,
         'is_active': true,
       });
       if (!mounted) return;
@@ -1841,7 +2213,23 @@ class _PlanSheetState extends State<_PlanSheet> {
                 style: TextStyle(color: c.textPrimary, fontSize: 14, height: 1.7, fontFamily: 'Estedad'),
                 decoration: const InputDecoration(labelText: 'توضیحات'),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              if (widget.panels.isNotEmpty) ...[
+                DropdownButtonFormField<int?>(
+                  value: widget.panels.any((p) => p['id'] == _panelId) ? _panelId : null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'اتصال به پنل VPN'),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('بدون پنل (پیش‌فرض دسته)')),
+                    ...widget.panels.map((p) => DropdownMenuItem<int?>(
+                          value: int.tryParse('${p['id']}'),
+                          child: Text('${p['name']} (${p['type']})', overflow: TextOverflow.ellipsis),
+                        )),
+                  ],
+                  onChanged: (v) => setState(() => _panelId = v),
+                ),
+                const SizedBox(height: 12),
+              ],
               Text('پروتکل‌ها', style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Estedad')),
               const SizedBox(height: 8),
               Wrap(

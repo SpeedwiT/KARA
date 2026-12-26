@@ -61,16 +61,6 @@ class ProfileScreen extends StatelessWidget {
               label: 'فروشگاه کارا',
               onTap: () => Navigator.of(context).pushNamed('/shop'),
             ),
-            if (app.isAdmin) ...[
-              _Divider(c: c),
-              _ActionTile(
-                c: c,
-                icon: Icons.vpn_key_rounded,
-                label: 'لایسنس ربات',
-                subtitle: 'وضعیت، تمدید و فعال‌سازی',
-                onTap: () => Navigator.of(context).pushNamed('/license'),
-              ),
-            ],
           ]),
           const SizedBox(height: 16),
           _Section(c: c, title: 'حساب کاربری', children: [

@@ -19,10 +19,12 @@ class VpnScreen extends StatefulWidget {
 
 class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
   List<Map<String, dynamic>> _plans = [];
+  List<Map<String, dynamic>> _services = [];
   Map<String, dynamic>? _subscription;
   bool _loading = true;
   bool _connected = false;
   bool _connecting = false;
+  int _tab = 0; // 0: خرید سرویس, 1: سرویس‌های من
   String _selectedProtocol = 'V2Ray';
   late AnimationController _pulseCtrl;
 
@@ -71,10 +73,23 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
     final app = context.read<AppProvider>();
     try {
       final data = await app.api.getVpnPlans();
+      List<Map<String, dynamic>> svcs = _services;
+      if (app.isLoggedIn && !app.isGuest) {
+        try {
+          final subRes = await app.api.get('/api/vpn/subscription');
+          final raw = subRes['items'];
+          if (raw is List) {
+            svcs = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+          }
+        } catch (_) {}
+      } else {
+        svcs = [];
+      }
       if (mounted) {
         setState(() {
           _plans = List<Map<String, dynamic>>.from(data['plans'] ?? []);
           _subscription = data['subscription'] as Map<String, dynamic>?;
+          _services = svcs;
           _loading = false;
         });
       }
@@ -179,7 +194,25 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => _PlanPurchaseSheet(plan: plan),
+      builder: (_) => _PlanPurchaseSheet(
+        plan: plan,
+        onPurchased: (service) {
+          _loadData(silent: true);
+          _openServiceDetail(service);
+        },
+      ),
+    );
+  }
+
+  void _openServiceDetail(Map<String, dynamic> service) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => _ServiceDetailSheet(
+        initialService: service,
+        onChanged: () => _loadData(silent: true),
+      ),
     );
   }
 
@@ -226,53 +259,164 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (_subscription != null) ...[
-                    _SubscriptionCard(
-                      c: c,
-                      subscription: _subscription!,
-                      onQr: _showQrSheet,
-                      selectedProtocol: _selectedProtocol,
-                      onRenew: _renew,
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  _ProtocolSelector(c: c, protocols: _protocols, selected: _selectedProtocol, onSelect: (p) => setState(() => _selectedProtocol = p)),
-                  const SizedBox(height: 20),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('پلن‌های قندشکن', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
-                      Text('انتخاب پلن مناسب', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+                      for (final item in [
+                        (idx: 0, label: 'خرید سرویس'),
+                        (idx: 1, label: 'سرویس‌های من (${faFormatInt(_services.length)})'),
+                      ])
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(left: item.idx == 0 ? 8 : 0),
+                            child: GestureDetector(
+                              onTap: () => setState(() => _tab = item.idx),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 140),
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                decoration: BoxDecoration(
+                                  color: _tab == item.idx ? c.primary : c.card,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: _tab == item.idx ? c.primary : c.cardBorder),
+                                ),
+                                child: Text(
+                                  item.label,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Estedad',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: _tab == item.idx ? Colors.white : c.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  if (filteredPlans.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: c.card,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: c.cardBorder),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(Icons.shield_outlined, size: 42, color: c.textSecondary),
-                          const SizedBox(height: 10),
-                          Text(
-                            'در حال حاضر پلنی برای $_selectedProtocol روی ربات ثبت نشده است.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: c.textSecondary, fontFamily: 'Estedad', fontSize: 13),
+                  const SizedBox(height: 14),
+                  if (_tab == 1) ...[
+                    if (_services.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: c.card,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: c.cardBorder),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(Icons.shield_outlined, size: 42, color: c.textSecondary),
+                            const SizedBox(height: 10),
+                            Text(
+                              'هنوز سرویسی خریداری نکرده‌اید.',
+                              style: TextStyle(color: c.textSecondary, fontFamily: 'Estedad', fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ..._services.map((s) {
+                        final active = '${s['status'] ?? ''}' == 'active';
+                        final used = (s['used_gb'] as num?)?.toDouble() ?? 0.0;
+                        final total = (s['data_limit_gb'] as num?)?.toDouble() ?? 0.0;
+                        final daysLeft = s['remaining_days'] ?? 0;
+                        return GestureDetector(
+                          onTap: () => _openServiceDetail(s),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: c.card,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: active ? c.success.withValues(alpha: 0.4) : c.cardBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: (active ? c.success : c.warning).withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  child: Icon(Icons.shield_rounded, color: active ? c.success : c.warning, size: 22),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        faDigits(stripEmojis('${s['title'] ?? 'سرویس'}')),
+                                        style: TextStyle(fontFamily: 'Estedad', fontSize: 14, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'مصرف: ${faDigits(used.toStringAsFixed(1))} از ${total > 0 ? faDigits(total.toStringAsFixed(0)) : 'نامحدود'} گیگ • ${faFormatInt(num.tryParse('$daysLeft') ?? 0)} روز مانده',
+                                        style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(Icons.chevron_left_rounded, color: c.primary),
+                              ],
+                            ),
                           ),
-                        ],
+                        );
+                      }),
+                  ] else ...[
+                    if (_subscription != null) ...[
+                      GestureDetector(
+                        onTap: () => _openServiceDetail(_subscription!),
+                        child: _SubscriptionCard(
+                          c: c,
+                          subscription: _subscription!,
+                          onQr: _showQrSheet,
+                          selectedProtocol: _selectedProtocol,
+                          onRenew: _renew,
+                        ),
                       ),
-                    )
-                  else
-                    ...filteredPlans.asMap().entries.map((e) => _PlanCard(
-                      c: c,
-                      plan: e.value,
-                      index: e.key,
-                      onBuy: () => _showPlanPurchase(e.value),
-                    ).animate().fadeIn(delay: (e.key * 60).ms).slideY(begin: 0.08, end: 0)),
+                      const SizedBox(height: 16),
+                    ],
+                    _ProtocolSelector(c: c, protocols: _protocols, selected: _selectedProtocol, onSelect: (p) => setState(() => _selectedProtocol = p)),
+                    const SizedBox(height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('پلن‌های قندشکن', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Estedad')),
+                        Text('انتخاب پلن مناسب', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Estedad')),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (filteredPlans.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: c.card,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: c.cardBorder),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(Icons.shield_outlined, size: 42, color: c.textSecondary),
+                            const SizedBox(height: 10),
+                            Text(
+                              'در حال حاضر پلنی برای $_selectedProtocol ثبت نشده است.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: c.textSecondary, fontFamily: 'Estedad', fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ...filteredPlans.asMap().entries.map((e) => _PlanCard(
+                        c: c,
+                        plan: e.value,
+                        index: e.key,
+                        onBuy: () => _showPlanPurchase(e.value),
+                      ).animate().fadeIn(delay: (e.key * 60).ms).slideY(begin: 0.08, end: 0)),
+                  ],
                 ],
               ),
             ),
@@ -833,8 +977,9 @@ class _QrSheet extends StatelessWidget {
 
 class _PlanPurchaseSheet extends StatefulWidget {
   final Map<String, dynamic> plan;
+  final ValueChanged<Map<String, dynamic>>? onPurchased;
 
-  const _PlanPurchaseSheet({required this.plan});
+  const _PlanPurchaseSheet({required this.plan, this.onPurchased});
 
   @override
   State<_PlanPurchaseSheet> createState() => _PlanPurchaseSheetState();
@@ -845,7 +990,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
   bool _paying = false;
   String? _error;
 
-  /// Buys the plan with the wallet balance and shows the delivered config.
+  /// Buys the plan with the wallet balance and opens the service detail page.
   Future<void> _pay() async {
     if (_paying) return;
     setState(() { _paying = true; _error = null; });
@@ -854,25 +999,8 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
     try {
       final data = await app.api.buyVpnPlan(planId);
       if (!mounted) return;
-      final links = (data['links'] as List?)?.whereType<String>().toList() ?? const <String>[];
-      final message = '${data['message'] ?? 'سرویس شما فعال شد.'}';
       Navigator.of(context).pop();
-      if (links.isNotEmpty) {
-        _showResult(
-          title: 'سرویس فعال شد',
-          message: message,
-          links: links,
-          subUrl: '${data['sub_url'] ?? ''}',
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message, style: const TextStyle(fontFamily: 'Estedad')),
-            backgroundColor: KaraColors.of(context).success,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      widget.onPurchased?.call(Map<String, dynamic>.from(data));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -1097,6 +1225,342 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ServiceDetailSheet extends StatefulWidget {
+  final Map<String, dynamic> initialService;
+  final VoidCallback? onChanged;
+
+  const _ServiceDetailSheet({required this.initialService, this.onChanged});
+
+  @override
+  State<_ServiceDetailSheet> createState() => _ServiceDetailSheetState();
+}
+
+class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
+  late Map<String, dynamic> _svc = Map<String, dynamic>.from(widget.initialService);
+  bool _syncing = false;
+  bool _renewing = false;
+
+  int get _serviceId => int.tryParse('${_svc['service_id'] ?? _svc['id'] ?? 0}') ?? 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync(silent: true);
+  }
+
+  Future<void> _sync({bool silent = false}) async {
+    if (_serviceId == 0) return;
+    if (!silent) setState(() => _syncing = true);
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/vpn/services/$_serviceId/sync', const {});
+      if (!mounted) return;
+      final svc = res['service'];
+      if (svc is Map) {
+        setState(() => _svc = Map<String, dynamic>.from(svc));
+        widget.onChanged?.call();
+      }
+      if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('وضعیت سرویس از پنل بروزرسانی شد.', style: TextStyle(fontFamily: 'Estedad')),
+            backgroundColor: KaraColors.of(context).success,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      // keep initial
+    } finally {
+      if (mounted && !silent) setState(() => _syncing = false);
+    }
+  }
+
+  Future<void> _renew() async {
+    final planId = int.tryParse('${_svc['plan_id'] ?? 0}') ?? 0;
+    if (planId == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('شناسه پلن برای تمدید یافت نشد.', style: TextStyle(fontFamily: 'Estedad')),
+          backgroundColor: KaraColors.of(context).danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    setState(() => _renewing = true);
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/vpn/renew', {
+        'plan_id': planId,
+        'service_id': _serviceId,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${res['message'] ?? 'سرویس تمدید شد.'}', style: const TextStyle(fontFamily: 'Estedad')),
+          backgroundColor: KaraColors.of(context).success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      await _sync(silent: true);
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e is KaraApiException ? e.message : 'تمدید سرویس ناموفق بود.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg, style: const TextStyle(fontFamily: 'Estedad')),
+          backgroundColor: KaraColors.of(context).danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _renewing = false);
+    }
+  }
+
+  void _copy(String text, String label) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$label کپی شد.', style: const TextStyle(fontFamily: 'Estedad')),
+        backgroundColor: KaraColors.of(context).primary,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final active = '${_svc['status'] ?? ''}' == 'active';
+    final used = (_svc['traffic_used'] as num?)?.toDouble() ?? (_svc['used_gb'] as num?)?.toDouble() ?? 0.0;
+    final total = (_svc['traffic_total'] as num?)?.toDouble() ?? (_svc['data_limit_gb'] as num?)?.toDouble() ?? 0.0;
+    final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
+    final daysLeft = int.tryParse('${_svc['days_left'] ?? _svc['remaining_days'] ?? 0}') ?? 0;
+    final subUrl = '${_svc['sub_url'] ?? ''}'.trim();
+    final links = (_svc['links'] as List?)?.map((e) => '$e').where((e) => e.isNotEmpty).toList() ?? const <String>[];
+    final qrData = subUrl.isNotEmpty ? subUrl : (links.isNotEmpty ? links.first : '');
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (_, sc) => Container(
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border.all(color: c.cardBorder),
+        ),
+        child: ListView(
+          controller: sc,
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: (active ? c.success : c.warning).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(Icons.shield_rounded, color: active ? c.success : c.warning, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        faDigits(stripEmojis('${_svc['plan_name'] ?? _svc['title'] ?? 'سرویس قندشکن'}')),
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                      ),
+                      if ('${_svc['username'] ?? ''}'.isNotEmpty)
+                        Text(
+                          'شناسه: ${_svc['username']}',
+                          style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                        ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: (active ? c.success : c.warning).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    active ? 'فعال' : ('${_svc['status'] ?? ''}' == 'pending' ? 'در حال آماده‌سازی' : 'منقضی'),
+                    style: TextStyle(fontFamily: 'Estedad', fontSize: 11, fontWeight: FontWeight.bold, color: active ? c.success : c.warning),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.cardBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'مصرف: ${faDigits(used.toStringAsFixed(2))} از ${total > 0 ? '${faDigits(total.toStringAsFixed(0))} گیگابایت' : 'نامحدود'}',
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                      ),
+                      Text(
+                        '${faFormatInt(daysLeft)} روز مانده',
+                        style: TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold, color: c.primary),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: total > 0 ? ratio : 0.15,
+                      minHeight: 8,
+                      backgroundColor: c.cardBorder,
+                      color: ratio > 0.85 ? c.danger : c.primary,
+                    ),
+                  ),
+                  if (_svc['expires_jalali'] != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'تاریخ انقضا: ${faDigits('${_svc['expires_jalali']}')}',
+                      style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (qrData.isNotEmpty) ...[
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                  child: QrImageView(
+                    data: qrData,
+                    size: 165,
+                    backgroundColor: Colors.white,
+                    eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Color(0xFF0F141C)),
+                    dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Color(0xFF0F141C)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (subUrl.isNotEmpty) ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.primary,
+                  side: BorderSide(color: c.primary.withValues(alpha: 0.5)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _copy(subUrl, 'لینک اشتراک (Sub)'),
+                icon: const Icon(Icons.link_rounded),
+                label: const Text('کپی لینک اشتراک (Sub URL)', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (links.isNotEmpty) ...[
+              Text('کانفیگ‌ها (${faFormatInt(links.length)})', style: TextStyle(fontFamily: 'Estedad', fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              const SizedBox(height: 8),
+              ...links.asMap().entries.map((e) => InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _copy(e.value, 'کانفیگ ${faFormatInt(e.key + 1)}'),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.vpn_key_rounded, size: 18, color: c.primary),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              e.value.length > 52 ? '${e.value.substring(0, 52)}…' : e.value,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: 'Estedad', fontSize: 11.5, color: c.textSecondary),
+                            ),
+                          ),
+                          Icon(Icons.copy_rounded, size: 17, color: c.primary),
+                        ],
+                      ),
+                    ),
+                  )),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.success,
+                  side: BorderSide(color: c.success.withValues(alpha: 0.5)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _copy(links.join('\n'), 'فایل کانفیگ'),
+                icon: const Icon(Icons.download_rounded),
+                label: const Text('کپی / دریافت کامل کانفیگ‌ها', style: TextStyle(fontFamily: 'Estedad', fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: c.textPrimary,
+                      side: BorderSide(color: c.cardBorder),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _syncing ? null : () => _sync(),
+                    icon: const Icon(Icons.sync_rounded, size: 18),
+                    label: Text(_syncing ? 'در حال بروزرسانی...' : 'بروزرسانی از پنل', style: const TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: c.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _renewing ? null : _renew,
+                    icon: const Icon(Icons.autorenew_rounded, size: 18),
+                    label: Text(_renewing ? 'در حال تمدید...' : 'تمدید سرویس', style: const TextStyle(fontFamily: 'Estedad', fontSize: 12, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
