@@ -20,7 +20,8 @@ class AppTheme {
       brightness: c.brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: c.bg,
-      fontFamily: 'Estedad',
+      fontFamily: 'PlusJakartaSans',
+      fontFamilyFallback: const ['Vazirmatn'],
       splashFactory: InkSparkle.splashFactory,
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,

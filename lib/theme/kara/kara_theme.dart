@@ -21,9 +21,25 @@ class KaraTheme {
         onSurface: c.textPrimary,
       ),
       textTheme: base.textTheme.apply(
-        fontFamily: 'Estedad',
+        fontFamily: 'PlusJakartaSans',
+        fontFamilyFallback: const ['Vazirmatn'],
         bodyColor: c.textPrimary,
         displayColor: c.textPrimary,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: c.card,
+        contentTextStyle: TextStyle(
+          fontFamily: 'PlusJakartaSans',
+          fontFamilyFallback: const ['Vazirmatn'],
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: c.textPrimary,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: c.cardBorder),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

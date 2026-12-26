@@ -322,7 +322,6 @@ class _AdminShellState extends State<_AdminShell> {
     _AdminTab('پرداخت‌ها', Icons.payments_rounded),
     _AdminTab('رزروها', Icons.hotel_rounded),
     _AdminTab('تنظیمات', Icons.tune_rounded),
-    _AdminTab('سرورها', Icons.dns_rounded),
     _AdminTab('سلامت', Icons.monitor_heart_rounded),
     _AdminTab('پشتیبان‌گیری', Icons.backup_rounded),
     _AdminTab('امنیت', Icons.security_rounded),
@@ -340,7 +339,6 @@ class _AdminShellState extends State<_AdminShell> {
     Color(0xFFF59E0B),
     Color(0xFF8B5CF6),
     Color(0xFFEC4899),
-    Color(0xFF64748B),
     Color(0xFF6366F1),
     Color(0xFFEF4444),
     Color(0xFF14B8A6),
@@ -368,20 +366,18 @@ class _AdminShellState extends State<_AdminShell> {
       case 7:
         return const _SettingsTab();
       case 8:
-        return const _ServersTab();
-      case 9:
         return const _HealthTab();
-      case 10:
+      case 9:
         return const _BackupTab();
-      case 11:
+      case 10:
         return const _SecurityTab();
-      case 12:
+      case 11:
         return const _ShopTab();
-      case 13:
+      case 12:
         return const KaraSmsPanel();
-      case 14:
+      case 13:
         return const KaraFormsAdminPanel();
-      case 15:
+      case 14:
         return const KaraMediaAdminPanel();
       default:
         return _AdminDashboardHome(
@@ -1683,41 +1679,59 @@ class _PlansTabState extends State<_PlansTab> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Row(
-              children: [
-                for (final item in const [
-                  (idx: 0, label: 'پلن‌های فروش'),
-                  (idx: 1, label: 'اتصال پنل‌ها'),
-                  (idx: 2, label: 'وضعیت پنل‌ها'),
-                ])
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(left: item.idx < 2 ? 6 : 0),
+            child: Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.cardBorder),
+              ),
+              child: Row(
+                children: [
+                  for (final item in const [
+                    (idx: 0, label: 'پلن‌های فروش', icon: Icons.local_offer_rounded),
+                    (idx: 1, label: 'اتصال پنل‌ها', icon: Icons.hub_rounded),
+                    (idx: 2, label: 'وضعیت پنل‌ها', icon: Icons.monitor_heart_rounded),
+                  ])
+                    Expanded(
                       child: GestureDetector(
                         onTap: () => setState(() => _subTab = item.idx),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 140),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          duration: const Duration(milliseconds: 160),
+                          curve: Curves.easeOutCubic,
+                          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                           decoration: BoxDecoration(
-                            color: _subTab == item.idx ? c.primary : c.card,
+                            gradient: _subTab == item.idx ? c.primaryGradient : null,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: _subTab == item.idx ? c.primary : c.cardBorder),
+                            boxShadow: _subTab == item.idx
+                                ? [BoxShadow(color: c.primary.withValues(alpha: 0.28), blurRadius: 10, offset: const Offset(0, 3))]
+                                : null,
                           ),
-                          child: Text(
-                            item.label,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'Estedad',
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: _subTab == item.idx ? Colors.white : c.textSecondary,
-                            ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(item.icon, size: 15, color: _subTab == item.idx ? Colors.white : c.textSecondary),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Estedad',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: _subTab == item.idx ? Colors.white : c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           if (_subTab == 0)
@@ -2011,16 +2025,17 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                 style: TextStyle(fontFamily: 'Estedad', fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary),
               ),
               const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
+              _AnimatedSelectCard<String>(
+                label: 'نوع پنل',
                 value: _type,
-                decoration: const InputDecoration(labelText: 'نوع پنل'),
-                items: const [
-                  DropdownMenuItem(value: 'nova', child: Text('Nova (نوا)')),
-                  DropdownMenuItem(value: 'xui', child: Text('ثنایی (3x-ui)')),
-                  DropdownMenuItem(value: 'marzban', child: Text('مرزبان (Marzban)')),
-                  DropdownMenuItem(value: 'pasarguard', child: Text('پاسارگارد (Pasarguard)')),
+                icon: Icons.hub_rounded,
+                options: const [
+                  (value: 'nova', label: 'Nova (نوا)', subtitle: 'پنل پرسرعت و هوشمند'),
+                  (value: 'xui', label: 'ثنایی (3x-ui)', subtitle: 'Xray 3x-ui پنل'),
+                  (value: 'marzban', label: 'مرزبان (Marzban)', subtitle: 'پنل استاندارد مرزبان'),
+                  (value: 'pasarguard', label: 'پاسارگارد (Pasarguard)', subtitle: 'پنل پاسارگارد'),
                 ],
-                onChanged: (v) => setState(() => _type = v ?? 'marzban'),
+                onChanged: (v) => setState(() => _type = v),
               ),
               const SizedBox(height: 10),
               TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام نمایشی پنل (مثلاً آلمان ۱)')),
@@ -2072,7 +2087,9 @@ class _PlanSheet extends StatefulWidget {
 
 class _PlanSheetState extends State<_PlanSheet> {
   late final _name = TextEditingController(text: '${widget.plan?['name'] ?? widget.plan?['title'] ?? ''}');
-  late final _price = TextEditingController(text: '${widget.plan?['price'] ?? ''}');
+  late final _price = TextEditingController(
+    text: widget.plan?['price'] != null ? faFormatInt(num.tryParse('${widget.plan?['price']}') ?? 0) : '',
+  );
   late final _dataGb = TextEditingController(text: '${widget.plan?['data_gb'] ?? 0}');
   late final _days = TextEditingController(text: '${widget.plan?['days'] ?? 30}');
   late final _users = TextEditingController(text: '${widget.plan?['user_limit'] ?? 1}');
@@ -2107,10 +2124,10 @@ class _PlanSheetState extends State<_PlanSheet> {
       await context.read<AppProvider>().api.adminSavePlan({
         if (widget.plan != null) 'id': widget.plan!['id'],
         'name': _name.text.trim(),
-        'price': int.tryParse(_price.text.trim()) ?? 0,
-        'data_gb': int.tryParse(_dataGb.text.trim()) ?? 0,
-        'days': int.tryParse(_days.text.trim()) ?? 0,
-        'user_limit': int.tryParse(_users.text.trim()) ?? 0,
+        'price': int.tryParse(_SettingsTabState._asciiDigits(_price.text).replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+        'data_gb': int.tryParse(_SettingsTabState._asciiDigits(_dataGb.text).replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+        'days': int.tryParse(_SettingsTabState._asciiDigits(_days.text).replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+        'user_limit': int.tryParse(_SettingsTabState._asciiDigits(_users.text).replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
         'description': _description.text.trim(),
         'protocols': _protocols.toList(),
         if (_panelId != null) 'panel_id': _panelId,
@@ -2169,6 +2186,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                     child: TextField(
                       controller: _price,
                       keyboardType: TextInputType.number,
+                      inputFormatters: [_PersianCommaFormatter()],
                       style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Estedad'),
                       decoration: const InputDecoration(labelText: 'قیمت (تومان)'),
                     ),
@@ -2215,52 +2233,206 @@ class _PlanSheetState extends State<_PlanSheet> {
               ),
               const SizedBox(height: 12),
               if (widget.panels.isNotEmpty) ...[
-                DropdownButtonFormField<int?>(
+                _AnimatedSelectCard<int?>(
+                  label: 'اتصال به پنل VPN',
                   value: widget.panels.any((p) => p['id'] == _panelId) ? _panelId : null,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'اتصال به پنل VPN'),
-                  items: [
-                    const DropdownMenuItem<int?>(value: null, child: Text('بدون پنل (پیش‌فرض دسته)')),
-                    ...widget.panels.map((p) => DropdownMenuItem<int?>(
+                  icon: Icons.hub_rounded,
+                  options: [
+                    const (value: null, label: 'بدون پنل (پیش‌فرض دسته)', subtitle: 'انتخاب خودکار بر اساس دسته'),
+                    ...widget.panels.map((p) => (
                           value: int.tryParse('${p['id']}'),
-                          child: Text('${p['name']} (${p['type']})', overflow: TextOverflow.ellipsis),
+                          label: '${p['name']}',
+                          subtitle: '${p['type']}'.toUpperCase(),
                         )),
                   ],
                   onChanged: (v) => setState(() => _panelId = v),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
               ],
-              Text('پروتکل‌ها', style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Estedad')),
+              Text('انتخاب پروتکل تحویل', style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, fontFamily: 'Estedad')),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _allProtocols.entries.map((e) {
-                  final selected = _protocols.contains(e.key);
-                  return KaraChip(
-                    label: e.value,
-                    color: selected ? c.primary : c.textSecondary,
-                    filled: selected,
-                    onTap: () => setState(() {
-                      if (selected) {
-                        _protocols.remove(e.key);
-                      } else {
-                        _protocols.add(e.key);
-                      }
-                    }),
-                  );
-                }).toList(),
+              Row(
+                children: [
+                  for (final p in const [
+                    (id: 'v2ray', label: 'V2Ray', icon: Icons.bolt_rounded),
+                    (id: 'wireguard', label: 'WireGuard', icon: Icons.vpn_lock_rounded),
+                    (id: 'openvpn', label: 'OpenVPN', icon: Icons.shield_rounded),
+                  ])
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(left: p.id != 'openvpn' ? 8 : 0),
+                        child: GestureDetector(
+                          onTap: () => setState(() {
+                            if (_protocols.contains(p.id) && _protocols.length > 1) {
+                              _protocols.remove(p.id);
+                            } else {
+                              _protocols.add(p.id);
+                            }
+                          }),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                            decoration: BoxDecoration(
+                              gradient: _protocols.contains(p.id) ? c.primaryGradient : null,
+                              color: _protocols.contains(p.id) ? null : c.card,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: _protocols.contains(p.id) ? Colors.transparent : c.cardBorder,
+                              ),
+                              boxShadow: _protocols.contains(p.id)
+                                  ? [BoxShadow(color: c.primary.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3))]
+                                  : null,
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(p.icon, size: 20, color: _protocols.contains(p.id) ? Colors.white : c.textSecondary),
+                                const SizedBox(height: 5),
+                                Text(
+                                  p.label,
+                                  style: TextStyle(
+                                    fontFamily: 'PlusJakartaSans',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: _protocols.contains(p.id) ? Colors.white : c.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 20),
               KaraPrimaryButton(
                 label: 'ذخیره پلن',
                 icon: Icons.save_rounded,
                 loading: _saving,
+                expand: true,
                 onPressed: _save,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AnimatedSelectCard<T> extends StatefulWidget {
+  final String label;
+  final T value;
+  final IconData icon;
+  final List<({T value, String label, String subtitle})> options;
+  final ValueChanged<T> onChanged;
+
+  const _AnimatedSelectCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.options,
+    required this.onChanged,
+  });
+
+  @override
+  State<_AnimatedSelectCard<T>> createState() => _AnimatedSelectCardState<T>();
+}
+
+class _AnimatedSelectCardState<T> extends State<_AnimatedSelectCard<T>> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final selected = widget.options.firstWhere(
+      (o) => o.value == widget.value,
+      orElse: () => widget.options.first,
+    );
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _open ? c.primary : c.cardBorder, width: _open ? 1.5 : 1),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: c.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(widget.icon, size: 18, color: c.primary),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.label, style: TextStyle(fontFamily: 'Estedad', fontSize: 10.5, color: c.textSecondary)),
+                        Text(selected.label, style: TextStyle(fontFamily: 'Estedad', fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                      ],
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0.0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(Icons.keyboard_arrow_down_rounded, color: c.primary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            child: _open
+                ? Column(
+                    children: [
+                      Divider(color: c.cardBorder, height: 1),
+                      ...widget.options.map((opt) {
+                        final isSel = opt.value == widget.value;
+                        return InkWell(
+                          onTap: () {
+                            widget.onChanged(opt.value);
+                            setState(() => _open = false);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                            color: isSel ? c.primary.withValues(alpha: 0.10) : Colors.transparent,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(opt.label, style: TextStyle(fontFamily: 'Estedad', fontSize: 13, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: isSel ? c.primary : c.textPrimary)),
+                                      if (opt.subtitle.isNotEmpty)
+                                        Text(opt.subtitle, style: TextStyle(fontFamily: 'PlusJakartaSans', fontFamilyFallback: const ['Vazirmatn'], fontSize: 10.5, color: c.textSecondary)),
+                                    ],
+                                  ),
+                                ),
+                                if (isSel) Icon(Icons.check_circle_rounded, size: 18, color: c.primary),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
       ),
     );
   }

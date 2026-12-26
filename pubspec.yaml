@@ -66,8 +66,22 @@ flutter:
   fonts:
     - family: Estedad
       fonts:
-        - asset: assets/fonts/Estedad-Regular.ttf
-        - asset: assets/fonts/Estedad-Bold.ttf
+        - asset: assets/fonts/Vazirmatn-Regular.ttf
+        - asset: assets/fonts/Vazirmatn-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Estedad-Black.ttf
+        - asset: assets/fonts/Vazirmatn-Black.ttf
+          weight: 900
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Regular.ttf
+        - asset: assets/fonts/Vazirmatn-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Vazirmatn-Black.ttf
+          weight: 900
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
           weight: 900

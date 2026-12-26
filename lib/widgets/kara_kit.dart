@@ -678,11 +678,21 @@ void karaToast(BuildContext context, String message, {bool error = false}) {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(message, style: const TextStyle(fontFamily: 'Estedad', fontSize: 13.5)),
+            child: Text(
+              message,
+              style: TextStyle(
+                fontFamily: 'PlusJakartaSans',
+                fontFamilyFallback: const ['Vazirmatn'],
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: c.textPrimary,
+              ),
+            ),
           ),
         ],
       ),
       backgroundColor: c.card,
+      elevation: 6,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
