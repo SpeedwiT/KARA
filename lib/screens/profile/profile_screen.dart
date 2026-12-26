@@ -151,10 +151,10 @@ class _AvatarCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(phone ?? 'مهمان', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                Text(phone != null ? 'عضو کارا' : 'مهمان', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
                 const SizedBox(height: 6),
                 if (phone != null)
-                  Text('عضو کارا', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']))
+                  Text(phone!, style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']))
                 else
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,

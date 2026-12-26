@@ -173,53 +173,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: () => _openRoute('/rates'),
       ),
       _ServiceTileData(
-        label: 'پشتیبانی AI',
-        icon: Icons.smart_toy_rounded,
-        color: const Color(0xFF06B6D4),
-        onTap: () => _openRoute('/ai-chat'),
-      ),
-      _ServiceTileData(
-        label: 'تیکت‌ها',
-        icon: Icons.support_agent_rounded,
-        color: const Color(0xFF3B82F6),
-        onTap: () => _openRoute('/tickets'),
-      ),
-      _ServiceTileData(
-        label: 'اعلان‌ها',
-        icon: Icons.notifications_active_rounded,
-        color: const Color(0xFF10B981),
-        onTap: () => _openRoute('/notifications'),
-      ),
-      _ServiceTileData(
-        label: _showMore ? 'کمتر' : 'همه خدمات',
-        icon: Icons.grid_view_rounded,
-        color: const Color(0xFFFF6B00),
-        isAccent: true,
-        onTap: () => setState(() => _showMore = !_showMore),
-      ),
-    ];
-
-    final extraTiles = <_ServiceTileData>[
-      _ServiceTileData(
         label: 'فروشگاه',
         icon: Icons.local_mall_rounded,
         color: const Color(0xFFEC4899),
         onTap: () => _openRoute('/shop'),
       ),
-      if (_dashboard?['vpn_enabled'] != false)
-        _ServiceTileData(
-          label: 'سرویس‌های قندشکن',
-          icon: Icons.shield_rounded,
-          color: const Color(0xFF6366F1),
-          onTap: () => _goTab(1),
-        ),
-      _ServiceTileData(
-        label: 'پروفایل',
-        icon: Icons.person_rounded,
-        color: const Color(0xFF14B8A6),
-        onTap: () => _goTab(4),
-      ),
     ];
+
+    final extraTiles = <_ServiceTileData>[];
 
     return Scaffold(
       key: _scaffoldKey,
@@ -300,7 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Expanded(
                         child: _QuickPill(
-                          label: balance != null ? 'کیف پول · $balance ت' : 'کیف پول',
+                          label: balance != null ? '$balance تومان' : '۰ تومان',
                           icon: Icons.account_balance_wallet_rounded,
                           iconColor: const Color(0xFFFF6B00),
                           bg: tileBg,
@@ -312,7 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _QuickPill(
-                          label: 'قندشکن',
+                          label: 'سرویس‌های من',
                           icon: Icons.shield_rounded,
                           iconColor: const Color(0xFF3B82F6),
                           bg: tileBg,
@@ -920,10 +881,16 @@ class _KaraDrawer extends StatelessWidget {
                     },
                   ),
                   _DrawerTile(
-                    icon: Icons.notifications_none_rounded,
-                    label: 'صندوق پیام',
+                    icon: Icons.notifications_active_rounded,
+                    label: 'اعلان‌ها',
                     textColor: c.textPrimary,
                     onTap: () => onOpenRoute('/notifications'),
+                  ),
+                  _DrawerTile(
+                    icon: Icons.smart_toy_rounded,
+                    label: 'پشتیبانی AI',
+                    textColor: c.textPrimary,
+                    onTap: () => onOpenRoute('/ai-chat'),
                   ),
                   _DrawerTile(
                     icon: Icons.support_agent_rounded,

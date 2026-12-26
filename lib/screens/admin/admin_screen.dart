@@ -312,6 +312,49 @@ class _AdminShell extends StatefulWidget {
 class _AdminShellState extends State<_AdminShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   int _index = 0;
+  Timer? _alertTimer;
+  int _lastAlertId = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _pollAlerts();
+    _alertTimer = Timer.periodic(const Duration(seconds: 8), (_) => _pollAlerts());
+  }
+
+  @override
+  void dispose() {
+    _alertTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _pollAlerts() async {
+    if (!mounted) return;
+    try {
+      final after = _lastAlertId < 0 ? 0 : _lastAlertId;
+      final res = await context.read<AppProvider>().api.get('/api/admin/alerts?after_id=$after');
+      if (!mounted) return;
+      final latestId = int.tryParse('${res['latest_id'] ?? 0}') ?? 0;
+      if (_lastAlertId < 0) {
+        // First sync: seed watermark without flooding old alerts.
+        _lastAlertId = latestId;
+        return;
+      }
+      final items = _list(res['items']);
+      if (items.isNotEmpty) {
+        final newest = items.last;
+        final kind = '${newest['kind'] ?? ''}';
+        final title = '${newest['title'] ?? 'اعلان جدید'}';
+        final body = '${newest['body'] ?? ''}';
+        karaToast(
+          context,
+          body.isNotEmpty ? '$title — $body' : title,
+          error: kind == 'manual_order',
+        );
+      }
+      if (latestId > _lastAlertId) _lastAlertId = latestId;
+    } catch (_) {}
+  }
 
   static const _tabList = <_AdminTab>[
     _AdminTab('داشبورد مدیریت', Icons.dashboard_rounded),
@@ -330,6 +373,7 @@ class _AdminShellState extends State<_AdminShell> {
     _AdminTab('فرم‌ساز', Icons.dynamic_form_rounded),
     _AdminTab('مولتی‌مدیا', Icons.movie_creation_rounded),
     _AdminTab('بخش مالی', Icons.account_balance_rounded),
+    _AdminTab('سفارش‌ها', Icons.inventory_2_rounded),
   ];
 
   static const _tileColors = <Color>[
@@ -349,6 +393,7 @@ class _AdminShellState extends State<_AdminShell> {
     Color(0xFFA855F7),
     Color(0xFFE11D48),
     Color(0xFF10B981),
+    Color(0xFF0EA5E9),
   ];
 
   Widget _currentBody() {
@@ -383,6 +428,8 @@ class _AdminShellState extends State<_AdminShell> {
         return const KaraMediaAdminPanel();
       case 15:
         return const _FinanceTab();
+      case 16:
+        return const _OrdersTab();
       default:
         return _AdminDashboardHome(
           tabs: _tabList,
@@ -5677,6 +5724,295 @@ class _ServerStatsSheetState extends State<_ServerStatsSheet> {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _OrdersTab extends StatefulWidget {
+  const _OrdersTab();
+
+  @override
+  State<_OrdersTab> createState() => _OrdersTabState();
+}
+
+class _OrdersTabState extends State<_OrdersTab> {
+  bool _loading = true;
+  String _filter = 'all';
+  Map<String, dynamic> _counts = const {'all': 0, 'pending': 0, 'active': 0, 'cancelled': 0};
+  List<Map<String, dynamic>> _items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/admin/orders?status=$_filter');
+      if (!mounted) return;
+      setState(() {
+        _counts = Map<String, dynamic>.from((res['counts'] as Map?) ?? const {});
+        _items = _list(res['items']);
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _deliver(Map<String, dynamic> order) async {
+    final linksCtrl = TextEditingController(text: ((order['links'] as List?) ?? const []).join('\n'));
+    final subCtrl = TextEditingController(text: '${order['sub_url'] ?? ''}');
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final c = KaraColors.of(ctx);
+        bool busy = false;
+        return StatefulBuilder(builder: (ctx, setS) {
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border.all(color: c.cardBorder),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(4)))),
+                  const SizedBox(height: 14),
+                  Text('تحویل دستی سفارش — ${order['title']}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                  const SizedBox(height: 4),
+                  Text('شناسه: ${order['code']} • ${order['user_name']}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: subCtrl,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    decoration: const InputDecoration(labelText: 'لینک اشتراک (Sub URL - اختیاری)'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: linksCtrl,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    maxLines: 4,
+                    decoration: const InputDecoration(labelText: 'لینک کانفیگ‌ها (هر لینک در یک خط)'),
+                  ),
+                  const SizedBox(height: 14),
+                  KaraPrimaryButton(
+                    label: busy ? 'در حال ثبت...' : 'ثبت و تحویل به کاربر',
+                    icon: Icons.check_circle_rounded,
+                    expand: true,
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            setS(() => busy = true);
+                            try {
+                              await context.read<AppProvider>().api.post('/api/admin/orders/${order['id']}/deliver', {
+                                'links': linksCtrl.text.trim(),
+                                'sub_url': subCtrl.text.trim(),
+                              });
+                              if (ctx.mounted) Navigator.pop(ctx, true);
+                            } catch (_) {
+                              setS(() => busy = false);
+                              if (ctx.mounted) karaToast(ctx, 'ثبت تحویل ناموفق بود.', error: true);
+                            }
+                          },
+                  ),
+                ],
+              ),
+            ),
+          );
+        });
+      },
+    );
+    linksCtrl.dispose();
+    subCtrl.dispose();
+    if (saved == true && mounted) {
+      karaToast(context, 'سفارش با موفقیت تحویل داده شد.');
+      _load();
+    }
+  }
+
+  Future<void> _cancel(Map<String, dynamic> order) async {
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/orders/${order['id']}/cancel', const {});
+      if (!mounted) return;
+      karaToast(context, 'سفارش لغو شد.');
+      _load();
+    } catch (_) {
+      if (mounted) karaToast(context, 'لغو سفارش ناموفق بود.', error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    const tabs = [
+      (id: 'all', label: 'همه'),
+      (id: 'pending', label: 'در انتظار'),
+      (id: 'active', label: 'تکمیل‌شده'),
+      (id: 'cancelled', label: 'لغوشده'),
+    ];
+    final activeIdx = tabs.indexWhere((t) => t.id == _filter).clamp(0, tabs.length - 1);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.cardBorder),
+            ),
+            child: LayoutBuilder(builder: (context, box) {
+              final segW = box.maxWidth / tabs.length;
+              return Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    top: 0,
+                    bottom: 0,
+                    right: activeIdx * segW,
+                    width: segW,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: c.primaryGradient,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (final t in tabs)
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              setState(() => _filter = t.id);
+                              _load();
+                            },
+                            child: Center(
+                              child: Text(
+                                '${t.label} (${faFormatInt(num.tryParse('${_counts[t.id] ?? 0}') ?? 0)})',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontFamilyFallback: const ['Shabnam'],
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _filter == t.id ? Colors.white : c.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            }),
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? Center(child: CircularProgressIndicator(color: c.primary))
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  color: c.primary,
+                  child: _items.isEmpty
+                      ? const KaraEmpty(icon: Icons.inventory_2_outlined, title: 'سفارشی یافت نشد', message: 'در این دسته فعلاً سفارشی ثبت نشده است.')
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
+                          itemCount: _items.length,
+                          itemBuilder: (_, i) {
+                            final o = _items[i];
+                            final st = '${o['status'] ?? ''}'.toLowerCase();
+                            final isPending = st == 'pending';
+                            final isDone = st == 'active';
+                            final stColor = isDone ? c.success : (isPending ? const Color(0xFFF59E0B) : c.danger);
+                            final stLabel = isDone ? 'تکمیل‌شده' : (isPending ? 'در انتظار تحویل' : 'لغوشده');
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: KaraCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            color: stColor.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: Icon(Icons.shield_rounded, color: stColor, size: 20),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text('${o['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                                              Text('${o['user_name'] ?? ''} • شناسه: ${o['code'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                                            ],
+                                          ),
+                                        ),
+                                        KaraChip(label: stLabel, color: stColor, filled: true),
+                                      ],
+                                    ),
+                                    if ('${o['created_jalali'] ?? ''}'.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        faDigits('${o['created_jalali']}'),
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary),
+                                      ),
+                                    ],
+                                    if (isPending) ...[
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: KaraPrimaryButton(
+                                              label: 'تحویل محصول',
+                                              icon: Icons.send_rounded,
+                                              expand: true,
+                                              onPressed: () => _deliver(o),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          KaraGhostButton(
+                                            label: 'لغو',
+                                            icon: Icons.close_rounded,
+                                            color: c.danger,
+                                            onPressed: () => _cancel(o),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+        ),
+      ],
     );
   }
 }

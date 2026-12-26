@@ -1177,35 +1177,65 @@ class _FilterChips extends StatelessWidget {
       ('payment', 'پرداخت'),
       ('withdraw', 'برداشت'),
     ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: filters.map((f) {
-          final isSelected = selected == f.$1;
-          return GestureDetector(
-            onTap: () => onSelect(f.$1),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              margin: const EdgeInsetsDirectional.only(end: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                gradient: isSelected ? c.primaryGradient : null,
-                color: isSelected ? null : c.surface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: isSelected ? Colors.transparent : c.cardBorder),
-              ),
-              child: Text(
-                f.$2,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : c.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+    final idx = filters.indexWhere((f) => f.$1 == selected).clamp(0, filters.length - 1);
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.cardBorder),
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final segW = box.maxWidth / filters.length;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                top: 0,
+                bottom: 0,
+                right: idx * segW,
+                width: segW,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: c.primaryGradient,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(color: c.primary.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 2)),
+                    ],
+                  ),
                 ),
               ),
-            ),
+              Row(
+                children: filters.map((f) {
+                  final isSelected = selected == f.$1;
+                  return Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onSelect(f.$1),
+                      child: Center(
+                        child: Text(
+                          f.$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isSelected ? Colors.white : c.textSecondary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            fontFamily: 'Poppins',
+                            fontFamilyFallback: const ['Shabnam'],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
           );
-        }).toList(),
+        },
       ),
     );
   }
@@ -1221,14 +1251,33 @@ class _TxRow extends StatelessWidget {
 
   const _TxRow({required this.c, required this.tx});
 
+  String _prettyTitle(String raw, String bucket) {
+    final lower = raw.trim().toLowerCase();
+    if (lower.isEmpty || lower == 'purchase') return 'خرید سرویس قندشکن';
+    if (lower == 'renew') return 'تمدید سرویس';
+    if (lower == 'topup' || lower == 'charge' || lower == 'deposit') return 'شارژ کیف پول';
+    if (lower == 'withdraw') return 'برداشت از کیف پول';
+    if (lower == 'refund') return 'بازگشت وجه';
+    return raw;
+  }
+
   @override
   Widget build(BuildContext context) {
     final amount = (tx['amount'] as num?)?.round() ?? 0;
     final isPositive = amount > 0;
     final status = _txStatus(tx, c);
     final bucket = _txBucket(tx);
-    final title = (tx['title'] ?? tx['description'] ?? tx['name'] ?? '').toString();
+    final rawTitle = (tx['title'] ?? tx['description'] ?? tx['name'] ?? '').toString();
+    final refCode = (tx['ref_code'] ?? '').toString();
     final date = _txDate(tx);
+    final dateJalali = (tx['date_jalali'] ?? '').toString().trim();
+    final dateLabel = dateJalali.isNotEmpty
+        ? _fa(dateJalali)
+        : (date == null ? '—' : '${_jalaliShort(date)} • ${_fa('${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}')}');
+    final accent = isPositive ? c.success : (bucket == 'purchase' ? c.primary : c.danger);
+    final icon = isPositive
+        ? Icons.arrow_downward_rounded
+        : (bucket == 'purchase' ? Icons.shopping_bag_rounded : Icons.arrow_upward_rounded);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1237,21 +1286,20 @@ class _TxRow extends StatelessWidget {
         color: c.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: c.cardBorder),
+        boxShadow: c.shadow,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: (isPositive ? c.success : c.danger).withValues(alpha: 0.12),
+              color: accent.withValues(alpha: 0.13),
               borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: accent.withValues(alpha: 0.22)),
             ),
-            child: Icon(
-              isPositive ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-              color: isPositive ? c.success : c.danger,
-              size: 20,
-            ),
+            child: Icon(icon, color: accent, size: 21),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1259,28 +1307,50 @@ class _TxRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title.isEmpty ? _txBucketLabel(bucket) : title,
+                  _prettyTitle(rawTitle, bucket),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 5),
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      date == null ? '—' : _jalaliShort(date),
-                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.schedule_rounded, size: 12, color: c.textSecondary),
+                        const SizedBox(width: 3),
+                        Text(
+                          dateLabel,
+                          style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
+                    if (refCode.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: c.cardBorder),
+                        ),
+                        child: Text(
+                          '#$refCode',
+                          style: TextStyle(color: c.textSecondary, fontSize: 9.5, fontWeight: FontWeight.w600, fontFamily: 'Poppins'),
+                        ),
+                      ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
                         color: status.color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(7),
                       ),
                       child: Text(
                         status.label,
-                        style: TextStyle(color: status.color, fontSize: 9.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        style: TextStyle(color: status.color, fontSize: 9.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       ),
                     ),
                   ],

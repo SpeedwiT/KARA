@@ -258,18 +258,6 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
         surfaceTintColor: Colors.transparent,
         title: Text('قندشکن', style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
         centerTitle: true,
-        actions: [
-          if (_subscription != null)
-            IconButton(
-              icon: Icon(Icons.qr_code_rounded, color: c.primary),
-              onPressed: () {
-                final config = _selectedProtocol == 'WireGuard'
-                    ? _subscription!['config_wireguard'] as String? ?? ''
-                    : _subscription!['config_v2ray'] as String? ?? '';
-                _showQrSheet(config, 'کانفیگ $_selectedProtocol');
-              },
-            ),
-        ],
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: c.primary))
@@ -620,19 +608,36 @@ class _SubscriptionCard extends StatelessWidget {
                 children: [
                   Icon(Icons.shield_rounded, color: c.primary, size: 18),
                   const SizedBox(width: 8),
-                  Text('اشتراک ${subscription['plan_name']}', style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('اشتراک ${subscription['plan_name']}', style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                      if ('${subscription['username'] ?? subscription['code'] ?? ''}'.isNotEmpty)
+                        Text(
+                          'کد پیگیری: ${subscription['username'] ?? subscription['code']}',
+                          style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                    ],
+                  ),
                 ],
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isExpiringSoon ? const Color(0xFFEF4444).withValues(alpha: 0.15) : const Color(0xFF10B981).withValues(alpha: 0.15),
+                  color: ('${subscription['status'] ?? ''}' == 'pending'
+                          ? const Color(0xFFF59E0B)
+                          : (isExpiringSoon ? const Color(0xFFEF4444) : const Color(0xFF10B981)))
+                      .withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '$daysLeft روز مانده',
+                  '${subscription['status'] ?? ''}' == 'pending'
+                      ? 'در انتظار تحویل'
+                      : '${faFormatInt(daysLeft)} روز مانده',
                   style: TextStyle(
-                    color: isExpiringSoon ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                    color: '${subscription['status'] ?? ''}' == 'pending'
+                        ? const Color(0xFFF59E0B)
+                        : (isExpiringSoon ? const Color(0xFFEF4444) : const Color(0xFF10B981)),
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
@@ -1045,7 +1050,26 @@ class _QrSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Text('کد را با اپ V2RayNG یا WireGuard اسکن کنید', textAlign: TextAlign.center, style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+          Text(
+            () {
+              final lc = config.trim().toLowerCase();
+              if (lc.contains('[interface]') || lc.startsWith('wireguard://') || lc.startsWith('wg://')) {
+                return 'کد را با اپلیکیشن WireGuard اسکن کنید';
+              }
+              if (lc.contains('dev tun') || lc.contains('openvpn') || lc.startsWith('client\n')) {
+                return 'کانفیگ را در اپلیکیشن OpenVPN Connect وارد کنید';
+              }
+              if (lc.startsWith('vless://') || lc.startsWith('vmess://') || lc.startsWith('trojan://') || lc.startsWith('ss://') || lc.startsWith('ssr://')) {
+                return 'کد را با اپلیکیشن V2RayNG، v2rayN یا Happ اسکن کنید';
+              }
+              if (lc.startsWith('http://') || lc.startsWith('https://')) {
+                return 'این لینک اشتراک (Sub) را در اپلیکیشن سازگار اضافه کنید';
+              }
+              return 'کد را در اپلیکیشن سازگار با پروتکل سرویس اسکن کنید';
+            }(),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+          ),
           const SizedBox(height: 16),
           GestureDetector(
             onTap: () {
@@ -1079,13 +1103,74 @@ class _PlanPurchaseSheet extends StatefulWidget {
 }
 
 class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
-  String _method = 'zarinpal';
+  String _method = 'wallet';
+  bool _useWallet = true;
   bool _paying = false;
+  bool _loadingMethods = true;
+  int _walletBalance = 0;
+  List<Map<String, dynamic>> _methods = [];
   String? _error;
 
-  /// Buys the plan with the wallet balance and opens the service detail page.
+  @override
+  void initState() {
+    super.initState();
+    _loadMethods();
+  }
+
+  Future<void> _loadMethods() async {
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/wallet');
+      final raw = (res['methods'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ?? [];
+      final bal = int.tryParse('${res['balance'] ?? 0}') ?? 0;
+      const meta = <String, Map<String, dynamic>>{
+        'zarinpal': {'name': 'زرین‌پال', 'icon': Icons.account_balance_rounded, 'color': Color(0xFFD97706)},
+        'cubepay': {'name': 'کیوبی‌پی', 'icon': Icons.credit_card_rounded, 'color': Color(0xFF06B6D4)},
+        'card': {'name': 'کارت به کارت', 'icon': Icons.payments_rounded, 'color': Color(0xFF10B981)},
+        'nowpayments': {'name': 'ارز دیجیتال خودکار', 'icon': Icons.currency_bitcoin_rounded, 'color': Color(0xFFF59E0B)},
+        'crypto': {'name': 'ارز دیجیتال خودکار', 'icon': Icons.currency_bitcoin_rounded, 'color': Color(0xFFF59E0B)},
+        'cafebazaar': {'name': 'کافه بازار', 'icon': Icons.storefront_rounded, 'color': Color(0xFF16A34A)},
+        'myket': {'name': 'مایکت', 'icon': Icons.shopping_bag_rounded, 'color': Color(0xFF2563EB)},
+      };
+      final list = <Map<String, dynamic>>[];
+      final seen = <String>{};
+      for (final m in raw) {
+        final key = m == 'crypto' ? 'nowpayments' : m;
+        if (seen.contains(key) || !meta.containsKey(m)) continue;
+        seen.add(key);
+        list.add({'id': key, ...meta[m]!});
+      }
+      if (!mounted) return;
+      final price = int.tryParse('${widget.plan['price'] ?? 0}') ?? 0;
+      setState(() {
+        _walletBalance = bal;
+        _useWallet = bal > 0;
+        _methods = list;
+        if (bal >= price && price > 0) {
+          _method = 'wallet';
+        } else if (list.isNotEmpty) {
+          _method = '${list.first['id']}';
+        } else {
+          _method = 'wallet';
+        }
+        _loadingMethods = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingMethods = false);
+    }
+  }
+
+  /// Buys the plan with the wallet balance (or redirects to charge remaining amount).
   Future<void> _pay() async {
     if (_paying) return;
+    final price = int.tryParse('${widget.plan['price'] ?? 0}') ?? 0;
+    final walletDeduction = _useWallet ? (_walletBalance > price ? price : _walletBalance) : 0;
+    final remaining = (price - walletDeduction).clamp(0, price);
+
+    if (remaining > 0) {
+      Navigator.of(context).pop();
+      context.read<AppProvider>().setTab(2);
+      return;
+    }
     setState(() { _paying = true; _error = null; });
     final app = context.read<AppProvider>();
     final planId = int.tryParse('${widget.plan['id']}') ?? 0;
@@ -1216,12 +1301,10 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
     final c = KaraColors.of(context);
     final plan = widget.plan;
     final color = Color(plan['color'] as int? ?? 0xFFF97316);
-    final methods = [
-      {'id': 'zarinpal', 'name': 'زرین‌پال', 'icon': Icons.account_balance_wallet_rounded},
-      {'id': 'cubipal', 'name': 'کوبی‌پال', 'icon': Icons.credit_card_rounded},
-      {'id': 'card', 'name': 'کارت به کارت', 'icon': Icons.credit_score_rounded},
-      {'id': 'crypto', 'name': 'کریپتو (NowPayments)', 'icon': Icons.currency_bitcoin_rounded},
-    ];
+    final price = int.tryParse('${plan['price'] ?? 0}') ?? 0;
+    final priceText = faFormatInt(price);
+    final walletDeduction = _useWallet ? (_walletBalance > price ? price : _walletBalance) : 0;
+    final remaining = (price - walletDeduction).clamp(0, price);
 
     return Container(
       margin: const EdgeInsets.all(12),
@@ -1249,34 +1332,106 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('ترافیک ${plan['traffic']} • ${plan['days']} روزه', style: TextStyle(color: c.textPrimary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                Text('${plan['price']} تومان', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                Text('ترافیک ${faDigits('${plan['traffic'] ?? ''}')} • ${faFormatInt(num.tryParse('${plan['days'] ?? 0}') ?? 0)} روزه', style: TextStyle(color: c.textPrimary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                Text('$priceText تومان', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Text('روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-          const SizedBox(height: 10),
-          ...methods.map((m) => GestureDetector(
-                onTap: () => setState(() => _method = m['id'] as String),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: _method == m['id'] ? c.primary.withValues(alpha: 0.12) : c.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _method == m['id'] ? c.primary : c.cardBorder, width: _method == m['id'] ? 1.5 : 1),
+          if (_walletBalance > 0) ...[
+            const SizedBox(height: 12),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: (_useWallet ? c.success : c.surface).withValues(alpha: _useWallet ? 0.10 : 1.0),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _useWallet ? c.success.withValues(alpha: 0.4) : c.cardBorder),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.account_balance_wallet_rounded, size: 20, color: _useWallet ? c.success : c.textSecondary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'کسر از موجودی کیف پول',
+                          style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                        Text(
+                          remaining == 0
+                              ? 'موجودی شما کامل است (${faFormatInt(_walletBalance)} تومان)'
+                              : 'کسر ${faFormatInt(walletDeduction)} ت • باقی‌مانده: ${faFormatInt(remaining)} ت',
+                          style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(m['icon'] as IconData, size: 20, color: _method == m['id'] ? c.primary : c.textSecondary),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(m['name'] as String, style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold))),
-                      if (_method == m['id']) Icon(Icons.check_circle_rounded, size: 20, color: c.primary),
-                    ],
+                  Switch(
+                    value: _useWallet,
+                    activeColor: c.success,
+                    onChanged: (v) => setState(() => _useWallet = v),
                   ),
+                ],
+              ),
+            ),
+          ],
+          if (remaining > 0) ...[
+            const SizedBox(height: 14),
+            Text(
+              _useWallet && _walletBalance > 0
+                  ? 'پرداخت باقی‌مانده (${faFormatInt(remaining)} تومان)'
+                  : 'روش پرداخت فعال',
+              style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+            ),
+            const SizedBox(height: 8),
+            if (_loadingMethods)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary))),
+              )
+            else if (_methods.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.cardBorder),
                 ),
-              )),
+                child: Text(
+                  'در حال حاضر درگاه پرداخت فعالی ثبت نشده است.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                ),
+              )
+            else
+              ..._methods.map((m) {
+                final sel = _method == m['id'];
+                final mColor = (m['color'] as Color?) ?? c.primary;
+                return GestureDetector(
+                  onTap: () => setState(() => _method = m['id'] as String),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: sel ? mColor.withValues(alpha: 0.12) : c.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: sel ? mColor : c.cardBorder, width: sel ? 1.5 : 1),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(m['icon'] as IconData, size: 20, color: sel ? mColor : c.textSecondary),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(m['name'] as String, style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold))),
+                        if (sel) Icon(Icons.check_circle_rounded, size: 20, color: mColor),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 10),
             Container(
@@ -1313,7 +1468,14 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
                       )
-                    : Text('پرداخت و فعال‌سازی', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                    : Text(
+                        remaining == 0
+                            ? 'پرداخت با کیف پول و فعال‌سازی'
+                            : (_useWallet && _walletBalance > 0
+                                ? 'شارژ باقی‌مانده (${faFormatInt(remaining)} ت)'
+                                : 'پرداخت و فعال‌سازی'),
+                        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                      ),
               ),
             ),
           ),
