@@ -1591,6 +1591,7 @@ class _PlansTabState extends State<_PlansTab> {
     try {
       await context.read<AppProvider>().api.adminDeletePlan(id);
       if (!mounted) return;
+      setState(() => _plans.removeWhere((p) => '${p['id']}' == '$id'));
       karaToast(context, 'پلن حذف شد.');
       _load();
     } catch (_) {
@@ -1626,6 +1627,7 @@ class _PlansTabState extends State<_PlansTab> {
     try {
       await context.read<AppProvider>().api.post('/api/admin/vpn/panels/$id/delete', const {});
       if (!mounted) return;
+      setState(() => _panels.removeWhere((p) => '${p['id']}' == '$id'));
       karaToast(context, 'پنل حذف شد.');
       _load();
     } catch (_) {
@@ -1669,16 +1671,45 @@ class _PlansTabState extends State<_PlansTab> {
     return 'پنل #${faDigits('$pid')}';
   }
 
+  String _planPrimaryProto(Map<String, dynamic> p) {
+    final protos = (p['protocols'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ?? [];
+    final cat = '${p['category'] ?? ''}'.toLowerCase();
+    final combined = '${protos.join(' ')} $cat';
+    if (combined.contains('wireguard') || combined.contains('وایرگارد')) return 'wireguard';
+    if (combined.contains('openvpn') || combined.contains('اوپن')) return 'openvpn';
+    return 'v2ray';
+  }
+
+  ({IconData icon, Color color}) _protoVisual(String proto, KaraColors c) {
+    switch (proto) {
+      case 'wireguard':
+        return (icon: Icons.vpn_key_rounded, color: const Color(0xFF0EA5E9));
+      case 'openvpn':
+        return (icon: Icons.lock_rounded, color: const Color(0xFF10B981));
+      default:
+        return (icon: Icons.shield_rounded, color: c.primary);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final filteredPlans = _protoFilter == 'all'
+    final presentProtos = <String>{for (final p in _plans) _planPrimaryProto(p)};
+    final protoTabs = <({String id, String label, IconData icon})>[
+      (id: 'all', label: 'همه', icon: Icons.grid_view_rounded),
+      if (presentProtos.contains('v2ray'))
+        (id: 'v2ray', label: 'V2Ray', icon: Icons.shield_rounded),
+      if (presentProtos.contains('wireguard'))
+        (id: 'wireguard', label: 'WireGuard', icon: Icons.vpn_key_rounded),
+      if (presentProtos.contains('openvpn'))
+        (id: 'openvpn', label: 'OpenVPN', icon: Icons.lock_rounded),
+    ];
+    final activeProtoId = protoTabs.any((t) => t.id == _protoFilter) ? _protoFilter : 'all';
+    final activeProtoIdx = protoTabs.indexWhere((t) => t.id == activeProtoId).clamp(0, protoTabs.length - 1);
+
+    final filteredPlans = activeProtoId == 'all'
         ? _plans
-        : _plans.where((p) {
-            final protos = (p['protocols'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ?? [];
-            final cat = '${p['category'] ?? ''}'.toLowerCase();
-            return protos.contains(_protoFilter) || cat.contains(_protoFilter);
-          }).toList();
+        : _plans.where((p) => _planPrimaryProto(p) == activeProtoId).toList();
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -1737,85 +1768,165 @@ class _PlansTabState extends State<_PlansTab> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: Container(
-              padding: const EdgeInsets.all(5),
+              height: 48,
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: c.card,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: c.cardBorder),
+                boxShadow: c.shadow,
               ),
-              child: Row(
-                children: [
-                  for (final item in const [
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  const items = [
                     (idx: 0, label: 'پلن‌های فروش', icon: Icons.shield_rounded),
                     (idx: 1, label: 'مدیریت پنل‌ها', icon: Icons.dns_rounded),
                     (idx: 2, label: 'وضعیت پنل‌ها', icon: Icons.monitor_heart_rounded),
-                  ])
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => setState(() => _subTab = item.idx),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          curve: Curves.easeOutCubic,
-                          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                  ];
+                  final tabW = box.maxWidth / items.length;
+                  return Stack(
+                    children: [
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        top: 0,
+                        bottom: 0,
+                        right: _subTab * tabW,
+                        width: tabW,
+                        child: DecoratedBox(
                           decoration: BoxDecoration(
-                            gradient: _subTab == item.idx ? c.primaryGradient : null,
+                            gradient: c.primaryGradient,
                             borderRadius: BorderRadius.circular(12),
-                            boxShadow: _subTab == item.idx
-                                ? [BoxShadow(color: c.primary.withValues(alpha: 0.28), blurRadius: 10, offset: const Offset(0, 3))]
-                                : null,
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(item.icon, size: 15, color: _subTab == item.idx ? Colors.white : c.textSecondary),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  item.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: _subTab == item.idx ? Colors.white : c.textSecondary,
-                                  ),
-                                ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: c.primary.withValues(alpha: 0.30),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
                               ),
                             ],
                           ),
                         ),
                       ),
-                    ),
-                ],
+                      Row(
+                        children: [
+                          for (final item in items)
+                            Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => setState(() => _subTab = item.idx),
+                                child: Center(
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      AnimatedScale(
+                                        scale: _subTab == item.idx ? 1.08 : 1.0,
+                                        duration: const Duration(milliseconds: 200),
+                                        child: Icon(
+                                          item.icon,
+                                          size: 15,
+                                          color: _subTab == item.idx ? Colors.white : c.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: AnimatedDefaultTextStyle(
+                                          duration: const Duration(milliseconds: 200),
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontFamilyFallback: const ['Shabnam'],
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                            color: _subTab == item.idx ? Colors.white : c.textSecondary,
+                                          ),
+                                          child: Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
-          if (_subTab == 0)
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  for (final pf in const [
-                    (id: 'all', label: 'همه'),
-                    (id: 'v2ray', label: 'V2Ray'),
-                    (id: 'wireguard', label: 'WireGuard'),
-                    (id: 'openvpn', label: 'OpenVPN'),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: ChoiceChip(
-                        label: Text(pf.label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: _protoFilter == pf.id ? Colors.white : c.textSecondary)),
-                        selected: _protoFilter == pf.id,
-                        selectedColor: c.primary,
-                        backgroundColor: c.card,
-                        side: BorderSide(color: _protoFilter == pf.id ? c.primary : c.cardBorder),
-                        onSelected: (_) => setState(() => _protoFilter = pf.id),
-                      ),
-                    ),
-                ],
+          if (_subTab == 0 && protoTabs.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final segW = box.maxWidth / protoTabs.length;
+                    return Stack(
+                      children: [
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 240),
+                          curve: Curves.easeOutCubic,
+                          top: 0,
+                          bottom: 0,
+                          right: activeProtoIdx * segW,
+                          width: segW,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: c.primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: c.primary.withValues(alpha: 0.35)),
+                            ),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (final pf in protoTabs)
+                              Expanded(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => setState(() => _protoFilter = pf.id),
+                                  child: Center(
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          pf.icon,
+                                          size: 13.5,
+                                          color: activeProtoId == pf.id ? c.primary : c.textSecondary,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            pf.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily: 'Poppins',
+                                              fontFamilyFallback: const ['Shabnam'],
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: activeProtoId == pf.id ? c.primary : c.textSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           const SizedBox(height: 6),
@@ -1834,6 +1945,9 @@ class _PlansTabState extends State<_PlansTab> {
                                 itemBuilder: (context, i) {
                                   final p = filteredPlans[i];
                                   final active = p['is_active'] != false;
+                                  final proto = _planPrimaryProto(p);
+                                  final vis = _protoVisual(proto, c);
+                                  final iconColor = active ? vis.color : c.textSecondary;
                                   return Padding(
                                     padding: const EdgeInsets.only(bottom: 10),
                                     child: KaraCard(
@@ -1843,10 +1957,10 @@ class _PlansTabState extends State<_PlansTab> {
                                           Container(
                                             padding: const EdgeInsets.all(9),
                                             decoration: BoxDecoration(
-                                              color: (active ? c.primary : c.textSecondary).withValues(alpha: 0.13),
+                                              color: iconColor.withValues(alpha: 0.13),
                                               borderRadius: BorderRadius.circular(12),
                                             ),
-                                            child: Icon(Icons.shield_rounded, size: 18, color: active ? c.primary : c.textSecondary),
+                                            child: Icon(vis.icon, size: 18, color: iconColor),
                                           ),
                                           const SizedBox(width: 12),
                                           Expanded(
@@ -2020,23 +2134,35 @@ class _PlansTabState extends State<_PlansTab> {
                                                 const SizedBox(height: 10),
                                                 Container(
                                                   width: double.infinity,
-                                                  padding: const EdgeInsets.all(10),
+                                                  padding: const EdgeInsets.all(12),
                                                   decoration: BoxDecoration(
-                                                    color: (test['ok'] == true ? c.success : c.danger).withValues(alpha: 0.10),
-                                                    borderRadius: BorderRadius.circular(12),
-                                                    border: Border.all(color: (test['ok'] == true ? c.success : c.danger).withValues(alpha: 0.35)),
+                                                    color: (test['ok'] == true ? c.success : c.danger).withValues(alpha: 0.08),
+                                                    borderRadius: BorderRadius.circular(14),
+                                                    border: Border.all(color: (test['ok'] == true ? c.success : c.danger).withValues(alpha: 0.30)),
                                                   ),
                                                   child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    crossAxisAlignment: CrossAxisAlignment.stretch,
                                                     children: [
-                                                      Text(
-                                                        test['ok'] == true
-                                                            ? 'اتصال برقرار است (${faFormatInt(num.tryParse('${test['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)'
-                                                            : 'خطای اتصال: ${test['error'] ?? 'ناموفق'}',
-                                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.bold, color: test['ok'] == true ? c.success : c.danger),
+                                                      Row(
+                                                        children: [
+                                                          Icon(
+                                                            test['ok'] == true ? Icons.check_circle_rounded : Icons.error_rounded,
+                                                            size: 16,
+                                                            color: test['ok'] == true ? c.success : c.danger,
+                                                          ),
+                                                          const SizedBox(width: 6),
+                                                          Expanded(
+                                                            child: Text(
+                                                              test['ok'] == true
+                                                                  ? 'اتصال برقرار است (${faFormatInt(num.tryParse('${test['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)'
+                                                                  : 'خطای اتصال: ${test['error'] ?? 'ناموفق'}',
+                                                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700, color: test['ok'] == true ? c.success : c.danger),
+                                                            ),
+                                                          ),
+                                                        ],
                                                       ),
                                                       if (test['ok'] == true && test['inbounds'] is List && (test['inbounds'] as List).isNotEmpty) ...[
-                                                        const SizedBox(height: 8),
+                                                        const SizedBox(height: 10),
                                                         _InboundsWrap(inbounds: test['inbounds'] as List),
                                                       ],
                                                     ],
@@ -2293,33 +2419,111 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
                 style: TextStyle(fontFamily: 'Poppins', fontSize: 13, color: c.textPrimary),
                 decoration: const InputDecoration(labelText: 'آدرس ساب (اختیاری)'),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('پنل فعال باشد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13)),
-                value: _active,
-                activeColor: c.primary,
-                onChanged: (v) => setState(() => _active = v),
+              const SizedBox(height: 12),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: (_active ? c.success : const Color(0xFFF59E0B)).withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: (_active ? c.success : const Color(0xFFF59E0B)).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _active = !_active),
+                  child: Row(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: (_active ? c.success : const Color(0xFFF59E0B)).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Icon(
+                          _active ? Icons.bolt_rounded : Icons.support_agent_rounded,
+                          color: _active ? c.success : const Color(0xFFF59E0B),
+                          size: 21,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _active ? 'تحویل خودکار فعال' : 'تحویل دستی (پنل غیرفعال)',
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontFamilyFallback: const ['Shabnam'],
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: _active ? c.success : const Color(0xFFD97706),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _active
+                                  ? 'کانفیگ بلافاصله پس از خرید از این پنل صادر می‌شود'
+                                  : 'سفارش برای تحویل دستی به ادمین ارسال می‌شود',
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontFamilyFallback: const ['Shabnam'],
+                                fontSize: 10.5,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Switch(
+                        value: _active,
+                        activeColor: c.success,
+                        inactiveThumbColor: const Color(0xFFF59E0B),
+                        inactiveTrackColor: const Color(0xFFF59E0B).withValues(alpha: 0.25),
+                        onChanged: (v) => setState(() => _active = v),
+                      ),
+                    ],
+                  ),
+                ),
               ),
+              const SizedBox(height: 12),
               if (_testOut != null) ...[
                 Container(
                   margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: (_testOut!['ok'] == true ? c.success : c.danger).withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: (_testOut!['ok'] == true ? c.success : c.danger).withValues(alpha: 0.4)),
+                    color: (_testOut!['ok'] == true ? c.success : c.danger).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: (_testOut!['ok'] == true ? c.success : c.danger).withValues(alpha: 0.35)),
                   ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        _testOut!['ok'] == true
-                            ? 'اتصال موفق (${faFormatInt(num.tryParse('${_testOut!['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)'
-                            : 'خطا: ${_testOut!['error'] ?? 'اتصال برقرار نشد'}',
-                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.bold, color: _testOut!['ok'] == true ? c.success : c.danger),
+                      Row(
+                        children: [
+                          Icon(
+                            _testOut!['ok'] == true ? Icons.check_circle_rounded : Icons.error_rounded,
+                            size: 16,
+                            color: _testOut!['ok'] == true ? c.success : c.danger,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _testOut!['ok'] == true
+                                  ? 'اتصال موفق (${faFormatInt(num.tryParse('${_testOut!['latency_ms'] ?? 0}') ?? 0)} میلی‌ثانیه)'
+                                  : 'خطا: ${_testOut!['error'] ?? 'اتصال برقرار نشد'}',
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700, color: _testOut!['ok'] == true ? c.success : c.danger),
+                            ),
+                          ),
+                        ],
                       ),
                       if (_testOut!['ok'] == true && _testOut!['inbounds'] is List && (_testOut!['inbounds'] as List).isNotEmpty) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         _InboundsWrap(inbounds: _testOut!['inbounds'] as List),
                       ],
                     ],
@@ -2375,15 +2579,29 @@ class _PlanSheetState extends State<_PlanSheet> {
   late final _description = TextEditingController(text: '${widget.plan?['description'] ?? ''}');
   late int? _panelId = int.tryParse('${widget.plan?['panel_id'] ?? ''}');
   late final _protocols = <String>{
-    ...((widget.plan?['protocols'] as List?)?.map((e) => '$e').toList() ??
-        const ['v2ray', 'wireguard', 'openvpn'])
+    ...((widget.plan?['protocols'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ??
+        const <String>[])
   };
   List<Map<String, dynamic>> _inbounds = [];
   bool _loadingInbounds = false;
-  late final Set<String> _selectedInbounds = {
-    ...(((widget.plan?['specs'] as Map?)?['inbound_names'] as List?)?.map((e) => '$e') ?? const <String>[])
-  };
   bool _saving = false;
+
+  String _inboundFamily(Map<String, dynamic> ib) {
+    final proto = '${ib['protocol'] ?? ''}'.toLowerCase();
+    final name = '${ib['name'] ?? ''}'.toLowerCase();
+    if (proto.contains('wireguard') || name.contains('wireguard') || name.contains('وایرگارد')) return 'wireguard';
+    if (proto.contains('openvpn') || name.contains('openvpn') || name.contains('اوپن')) return 'openvpn';
+    return 'v2ray';
+  }
+
+  List<String> _inboundsForSelectedProtocols() {
+    if (_inbounds.isEmpty || _protocols.isEmpty) return const [];
+    return _inbounds
+        .where((ib) => _protocols.contains(_inboundFamily(ib)))
+        .map((ib) => '${ib['name'] ?? ''}')
+        .where((n) => n.isNotEmpty)
+        .toList();
+  }
 
   @override
   void initState() {
@@ -2423,6 +2641,11 @@ class _PlanSheetState extends State<_PlanSheet> {
       karaToast(context, 'نام پلن را وارد کنید.', error: true);
       return;
     }
+    if (_protocols.isEmpty) {
+      karaToast(context, 'حداقل یک پروتکل تحویل انتخاب کنید.', error: true);
+      return;
+    }
+    final autoInbounds = _inboundsForSelectedProtocols();
     setState(() => _saving = true);
     try {
       await context.read<AppProvider>().api.adminSavePlan({
@@ -2435,7 +2658,7 @@ class _PlanSheetState extends State<_PlanSheet> {
         'description': _description.text.trim(),
         'protocols': _protocols.toList(),
         if (_panelId != null) 'panel_id': _panelId,
-        if (_selectedInbounds.isNotEmpty) 'specs': {'inbound_names': _selectedInbounds.toList()},
+        if (autoInbounds.isNotEmpty) 'specs': {'inbound_names': autoInbounds},
         'is_active': true,
       });
       if (!mounted) return;
@@ -2553,7 +2776,7 @@ class _PlanSheetState extends State<_PlanSheet> {
                   onChanged: (v) {
                     setState(() {
                       _panelId = v;
-                      _selectedInbounds.clear();
+                      _inbounds = [];
                     });
                     if (v != null) _fetchInbounds(v);
                   },
@@ -2566,93 +2789,101 @@ class _PlanSheetState extends State<_PlanSheet> {
                       children: [
                         SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary)),
                         const SizedBox(width: 8),
-                        Text('در حال دریافت خودکار اینباندهای پنل...', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                        Text('در حال شناسایی پروتکل‌های پنل...', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
                       ],
                     ),
-                  )
-                else if (_inbounds.isNotEmpty) ...[
-                  Text('اینباندهای شناسایی‌شده از پنل', style: TextStyle(color: c.textSecondary, fontSize: 12, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _inbounds.map((ib) {
-                      final name = '${ib['name'] ?? ''}';
-                      final proto = '${ib['protocol'] ?? ''}'.toUpperCase();
-                      final sel = _selectedInbounds.contains(name);
-                      return FilterChip(
-                        label: Text(
-                          proto.isNotEmpty ? '$name ($proto)' : name,
-                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: sel ? Colors.white : c.textPrimary),
-                        ),
-                        selected: sel,
-                        selectedColor: c.primary,
-                        backgroundColor: c.card,
-                        side: BorderSide(color: sel ? c.primary : c.cardBorder),
-                        onSelected: (v) => setState(() {
-                          if (v) {
-                            _selectedInbounds.add(name);
-                          } else {
-                            _selectedInbounds.remove(name);
-                          }
-                        }),
-                      );
-                    }).toList(),
                   ),
-                  const SizedBox(height: 12),
-                ],
               ],
               Text('انتخاب پروتکل تحویل', style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  for (final p in const [
-                    (id: 'v2ray', label: 'V2Ray', icon: Icons.bolt_rounded),
-                    (id: 'wireguard', label: 'WireGuard', icon: Icons.vpn_lock_rounded),
-                    (id: 'openvpn', label: 'OpenVPN', icon: Icons.shield_rounded),
+                  for (final p in [
+                    (id: 'v2ray', label: 'V2Ray', icon: Icons.shield_rounded, color: c.primary),
+                    (id: 'wireguard', label: 'WireGuard', icon: Icons.vpn_key_rounded, color: const Color(0xFF0EA5E9)),
+                    (id: 'openvpn', label: 'OpenVPN', icon: Icons.lock_rounded, color: const Color(0xFF10B981)),
                   ])
                     Expanded(
                       child: Padding(
                         padding: EdgeInsets.only(left: p.id != 'openvpn' ? 8 : 0),
-                        child: GestureDetector(
-                          onTap: () => setState(() {
-                            if (_protocols.contains(p.id) && _protocols.length > 1) {
-                              _protocols.remove(p.id);
-                            } else {
-                              _protocols.add(p.id);
-                            }
-                          }),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-                            decoration: BoxDecoration(
-                              gradient: _protocols.contains(p.id) ? c.primaryGradient : null,
-                              color: _protocols.contains(p.id) ? null : c.card,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: _protocols.contains(p.id) ? Colors.transparent : c.cardBorder,
-                              ),
-                              boxShadow: _protocols.contains(p.id)
-                                  ? [BoxShadow(color: c.primary.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3))]
-                                  : null,
-                            ),
-                            child: Column(
-                              children: [
-                                Icon(p.icon, size: 20, color: _protocols.contains(p.id) ? Colors.white : c.textSecondary),
-                                const SizedBox(height: 5),
-                                Text(
-                                  p.label,
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: _protocols.contains(p.id) ? Colors.white : c.textPrimary,
-                                  ),
+                        child: Builder(builder: (_) {
+                          final selected = _protocols.contains(p.id);
+                          final count = _inbounds.where((ib) => _inboundFamily(ib) == p.id).length;
+                          final showCount = _panelId != null && !_loadingInbounds && _inbounds.isNotEmpty;
+                          return GestureDetector(
+                            onTap: () => setState(() {
+                              if (selected) {
+                                _protocols.remove(p.id);
+                              } else {
+                                _protocols.add(p.id);
+                              }
+                            }),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: selected ? p.color.withValues(alpha: 0.12) : c.card,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: selected ? p.color : c.cardBorder,
+                                  width: selected ? 1.6 : 1,
                                 ),
-                              ],
+                                boxShadow: selected
+                                    ? [BoxShadow(color: p.color.withValues(alpha: 0.18), blurRadius: 8, offset: const Offset(0, 3))]
+                                    : null,
+                              ),
+                              child: Stack(
+                                children: [
+                                  Positioned(
+                                    top: 0,
+                                    left: 0,
+                                    child: AnimatedSwitcher(
+                                      duration: const Duration(milliseconds: 180),
+                                      child: Icon(
+                                        selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                                        key: ValueKey(selected),
+                                        size: 16,
+                                        color: selected ? p.color : c.textSecondary.withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                  ),
+                                  Center(
+                                    child: Column(
+                                      children: [
+                                        const SizedBox(height: 2),
+                                        Icon(p.icon, size: 22, color: selected ? p.color : c.textSecondary),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          p.label,
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: selected ? p.color : c.textPrimary,
+                                          ),
+                                        ),
+                                        if (showCount) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            count > 0 ? '${faFormatInt(count)} اینباند' : 'ندارد',
+                                            style: TextStyle(
+                                              fontFamily: 'Poppins',
+                                              fontFamilyFallback: const ['Shabnam'],
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: count > 0 ? c.textSecondary : c.danger.withValues(alpha: 0.75),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ),
+                          );
+                        }),
                       ),
                     ),
                 ],
@@ -2708,48 +2939,157 @@ class _InboundsWrap extends StatelessWidget {
   final List inbounds;
   const _InboundsWrap({required this.inbounds});
 
+  Color _protoColor(String proto, KaraColors c) {
+    switch (proto) {
+      case 'VLESS':
+        return c.primary;
+      case 'WIREGUARD':
+        return const Color(0xFF0EA5E9);
+      case 'OPENVPN':
+        return const Color(0xFF10B981);
+      case 'VMESS':
+        return const Color(0xFF8B5CF6);
+      case 'TROJAN':
+        return const Color(0xFFEC4899);
+      default:
+        return c.textSecondary;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: inbounds.map((ib) {
-        final name = ib is Map ? '${ib['name'] ?? ''}' : '$ib';
-        final proto = ib is Map ? '${ib['protocol'] ?? ''}'.toUpperCase() : '';
-        final port = ib is Map && ib['port'] != null ? ':${ib['port']}' : '';
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: c.success.withValues(alpha: 0.35)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (proto.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: c.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(
-                    '$proto$port',
-                    style: TextStyle(fontFamily: 'Poppins', fontSize: 9.5, fontWeight: FontWeight.w800, color: c.primary),
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'اینباندهای شناسایی‌شده',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontFamilyFallback: const ['Shabnam'],
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: c.textSecondary,
                   ),
                 ),
-                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: c.success.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${faFormatInt(inbounds.length)} مورد',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontFamilyFallback: const ['Shabnam'],
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.success,
+                    ),
+                  ),
+                ),
               ],
-              Text(
-                name,
-                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary),
-              ),
-            ],
+            ),
           ),
-        );
-      }).toList(),
+          Divider(height: 1, thickness: 1, color: c.cardBorder),
+          for (int i = 0; i < inbounds.length; i++) ...[
+            Builder(builder: (_) {
+              final ib = inbounds[i];
+              final name = ib is Map ? '${ib['name'] ?? ''}' : '$ib';
+              final proto = ib is Map ? '${ib['protocol'] ?? ''}'.toUpperCase() : '';
+              final port = ib is Map && ib['port'] != null ? '${ib['port']}' : '';
+              final pColor = _protoColor(proto, c);
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(color: pColor, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontFamilyFallback: const ['Shabnam'],
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ),
+                      if (proto.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: pColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: pColor.withValues(alpha: 0.25)),
+                          ),
+                          child: Text(
+                            proto,
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: pColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (port.isNotEmpty) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 46),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: c.cardBorder),
+                          ),
+                          child: Text(
+                            ':$port',
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            }),
+            if (i < inbounds.length - 1)
+              Divider(height: 1, thickness: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+          ],
+        ],
+      ),
     );
   }
 }

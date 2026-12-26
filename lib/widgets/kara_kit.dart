@@ -662,46 +662,143 @@ class KaraListTile extends StatelessWidget {
   }
 }
 
-/// A toast-like inline notice used after an action succeeds.
+OverlayEntry? _activeKaraToastEntry;
+
+/// A sleek floating animated toast positioned above bottom FAB/navigation.
 void karaToast(BuildContext context, String message, {bool error = false}) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
   final c = KaraColors.of(context);
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
-    SnackBar(
-      content: Row(
-        children: [
-          Icon(
-            error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-            color: error ? c.danger : c.success,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontFamilyFallback: const ['Shabnam'],
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: c.textPrimary,
+  _activeKaraToastEntry?.remove();
+  _activeKaraToastEntry = null;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (ctx) => _KaraAnimatedToast(
+      message: message,
+      error: error,
+      colors: c,
+      onDone: () {
+        if (_activeKaraToastEntry == entry) {
+          entry.remove();
+          _activeKaraToastEntry = null;
+        }
+      },
+    ),
+  );
+  _activeKaraToastEntry = entry;
+  overlay.insert(entry);
+}
+
+class _KaraAnimatedToast extends StatefulWidget {
+  final String message;
+  final bool error;
+  final KaraColors colors;
+  final VoidCallback onDone;
+
+  const _KaraAnimatedToast({
+    required this.message,
+    required this.error,
+    required this.colors,
+    required this.onDone,
+  });
+
+  @override
+  State<_KaraAnimatedToast> createState() => _KaraAnimatedToastState();
+}
+
+class _KaraAnimatedToastState extends State<_KaraAnimatedToast> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _fade;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+    _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
+    _slide = Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero).animate(_fade);
+    _ctrl.forward();
+    Future.delayed(const Duration(milliseconds: 2400), () async {
+      if (!mounted) return;
+      await _ctrl.reverse();
+      if (mounted) widget.onDone();
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    final accent = widget.error ? c.danger : c.success;
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: bottomInset + 88,
+      child: IgnorePointer(
+        ignoring: false,
+        child: Material(
+          color: Colors.transparent,
+          child: SlideTransition(
+            position: _slide,
+            child: FadeTransition(
+              opacity: _fade,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: accent.withValues(alpha: 0.45)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: c.isDark ? 0.45 : 0.14),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        widget.error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+                        color: accent,
+                        size: 17,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        widget.message,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontFamilyFallback: const ['Shabnam'],
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ],
+        ),
       ),
-      backgroundColor: c.card,
-      elevation: 6,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: error ? c.danger.withValues(alpha: 0.4) : c.success.withValues(alpha: 0.4)),
-      ),
-      duration: const Duration(seconds: 3),
-      margin: const EdgeInsets.all(16),
-    ),
-  );
+    );
+  }
 }
 
 /// Formats a Toman amount with thousands separators.
