@@ -329,6 +329,7 @@ class _AdminShellState extends State<_AdminShell> {
     _AdminTab('پیامک و API', Icons.sms_rounded),
     _AdminTab('فرم‌ساز', Icons.dynamic_form_rounded),
     _AdminTab('مولتی‌مدیا', Icons.movie_creation_rounded),
+    _AdminTab('بخش مالی', Icons.account_balance_rounded),
   ];
 
   static const _tileColors = <Color>[
@@ -347,6 +348,7 @@ class _AdminShellState extends State<_AdminShell> {
     Color(0xFF84CC16),
     Color(0xFFA855F7),
     Color(0xFFE11D48),
+    Color(0xFF10B981),
   ];
 
   Widget _currentBody() {
@@ -379,6 +381,8 @@ class _AdminShellState extends State<_AdminShell> {
         return const KaraFormsAdminPanel();
       case 14:
         return const KaraMediaAdminPanel();
+      case 15:
+        return const _FinanceTab();
       default:
         return _AdminDashboardHome(
           tabs: _tabList,
@@ -4296,13 +4300,6 @@ class _SettingsTabState extends State<_SettingsTab> {
       color: Color(0xFF3B82F6),
     ),
     (
-      id: 'wallet',
-      title: 'کیف‌پول، درگاه‌ها و نرخ ارز',
-      subtitle: 'سقف شارژ، زرین‌پال، کوبی‌پی، کریپتو، کارت‌به‌کارت و دلار',
-      icon: Icons.account_balance_wallet_rounded,
-      color: Color(0xFF10B981),
-    ),
-    (
       id: 'classifieds',
       title: 'بخش آگهی‌ها (دیوار)',
       subtitle: 'فعال‌سازی، هزینه ثبت آگهی و آگهی ویژه',
@@ -4587,9 +4584,7 @@ class _SettingsTabState extends State<_SettingsTab> {
             subtitle: sec.subtitle,
             icon: sec.icon,
           ),
-          if (_activeSection == 'wallet')
-            const _WalletGatewaysPanel()
-          else if (_activeSection == 'ai')
+          if (_activeSection == 'ai')
             const _AiRouterPanel()
           else
             ...sectionFields.map((f) {
@@ -5686,6 +5681,20 @@ class _ServerStatsSheetState extends State<_ServerStatsSheet> {
   }
 }
 
+class _FinanceTab extends StatelessWidget {
+  const _FinanceTab();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+      children: const [
+        _WalletGatewaysPanel(),
+      ],
+    );
+  }
+}
+
 class _WalletGatewaysPanel extends StatefulWidget {
   const _WalletGatewaysPanel();
 
@@ -5882,56 +5891,126 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
     const minOpts = [20000, 50000, 100000, 200000];
     const maxOpts = [10000000, 50000000, 100000000, 200000000];
 
+    final activeCount = [
+      _cardEnabled,
+      _zpEnabled,
+      _cpEnabled,
+      _npEnabled,
+      _cbEnabled,
+      _mkEnabled,
+    ].where((e) => e).length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         KaraCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.all(14),
+          child: Row(
             children: [
-              Text('حداقل مبلغ شارژ', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: minOpts.map((v) {
-                  final sel = _minCharge == v;
-                  return ChoiceChip(
-                    label: Text('${faFormatInt(v)} ت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
-                    selected: sel,
-                    selectedColor: c.primary,
-                    onSelected: (_) => setState(() => _minCharge = v),
-                  );
-                }).toList(),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF10B981), Color(0xFF059669)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(Icons.account_balance_rounded, color: Colors.white, size: 22),
               ),
-              const SizedBox(height: 12),
-              Text('حداکثر مبلغ شارژ', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: maxOpts.map((v) {
-                  final sel = _maxCharge == v;
-                  return ChoiceChip(
-                    label: Text('${faFormatInt(v ~/ 1000000)} میلیون', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: sel ? Colors.white : c.textSecondary)),
-                    selected: sel,
-                    selectedColor: c.primary,
-                    onSelected: (_) => setState(() => _maxCharge = v),
-                  );
-                }).toList(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'مدیریت مالی و درگاه‌ها',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'سقف شارژ کیف‌پول و درگاه‌های پرداخت کاربران',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: (activeCount > 0 ? c.success : c.warning).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${faFormatInt(activeCount)} از ۶ فعال',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontFamilyFallback: const ['Shabnam'],
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: activeCount > 0 ? c.success : c.warning,
+                  ),
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
+        KaraCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.tune_rounded, size: 17, color: c.primary),
+                  const SizedBox(width: 6),
+                  Text('محدوده شارژ کیف‌پول', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text('حداقل مبلغ شارژ', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
+              const SizedBox(height: 8),
+              _amountGrid(
+                c: c,
+                values: minOpts,
+                selected: _minCharge,
+                labelOf: (v) => '${faFormatInt(v)} تومان',
+                onSelect: (v) => setState(() => _minCharge = v),
+              ),
+              const SizedBox(height: 14),
+              Text('حداکثر مبلغ شارژ', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
+              const SizedBox(height: 8),
+              _amountGrid(
+                c: c,
+                values: maxOpts,
+                selected: _maxCharge,
+                labelOf: (v) => '${faFormatInt(v ~/ 1000000)} میلیون تومان',
+                onSelect: (v) => setState(() => _maxCharge = v),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Padding(
+          padding: const EdgeInsets.only(right: 4, bottom: 8),
+          child: Text(
+            'درگاه‌های پرداخت',
+            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+          ),
+        ),
         _gatewayCard(
           c: c,
           title: 'کارت به کارت',
+          subtitle: 'واریز مستقیم و تأیید رسید',
+          accent: const Color(0xFF10B981),
           icon: Icons.payments_rounded,
           enabled: _cardEnabled,
           onToggle: (v) => setState(() => _cardEnabled = v),
           children: [
-            TextField(controller: _cardNumCtrl, decoration: const InputDecoration(labelText: 'شماره کارت')),
+            TextField(controller: _cardNumCtrl, textDirection: TextDirection.ltr, textAlign: TextAlign.left, decoration: const InputDecoration(labelText: 'شماره کارت')),
             const SizedBox(height: 8),
             TextField(controller: _cardHolderCtrl, decoration: const InputDecoration(labelText: 'نام صاحب کارت')),
             const SizedBox(height: 8),
@@ -5941,16 +6020,20 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
         const SizedBox(height: 10),
         _gatewayCard(
           c: c,
-          title: 'درگاه زرین‌پال',
+          title: 'زرین‌پال',
+          subtitle: 'درگاه آنلاین بانکی (شتاب)',
+          accent: const Color(0xFFD97706),
           icon: Icons.account_balance_wallet_rounded,
           enabled: _zpEnabled,
           onToggle: (v) => setState(() => _zpEnabled = v),
           children: [
-            TextField(controller: _zpMerchantCtrl, decoration: const InputDecoration(labelText: 'Merchant ID زرین‌پال')),
+            TextField(controller: _zpMerchantCtrl, textDirection: TextDirection.ltr, textAlign: TextAlign.left, decoration: const InputDecoration(labelText: 'Merchant ID زرین‌پال')),
+            const SizedBox(height: 6),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('حالت آزمایشی (Sandbox)', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5)),
               value: _zpSandbox,
+              activeColor: const Color(0xFFD97706),
               onChanged: (v) => setState(() => _zpSandbox = v),
             ),
           ],
@@ -5958,70 +6041,86 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
         const SizedBox(height: 10),
         _gatewayCard(
           c: c,
-          title: 'درگاه کیوبی‌پی (CubePay)',
+          title: 'کیوبی‌پی (CubePay)',
+          subtitle: 'پرداخت سریع آنلاین',
+          accent: const Color(0xFF06B6D4),
           icon: Icons.credit_card_rounded,
           enabled: _cpEnabled,
           onToggle: (v) => setState(() => _cpEnabled = v),
           children: [
-            TextField(controller: _cpKeyCtrl, decoration: const InputDecoration(labelText: 'کلید API کیوبی‌پی')),
+            TextField(controller: _cpKeyCtrl, textDirection: TextDirection.ltr, textAlign: TextAlign.left, decoration: const InputDecoration(labelText: 'کلید API کیوبی‌پی')),
           ],
         ),
         const SizedBox(height: 10),
         _gatewayCard(
           c: c,
-          title: 'درگاه ارز دیجیتال (NowPayments / ولت)',
+          title: 'ارز دیجیتال خودکار',
+          subtitle: 'NowPayments و کیف‌پول مستقیم',
+          accent: const Color(0xFFF59E0B),
           icon: Icons.currency_bitcoin_rounded,
           enabled: _npEnabled,
           onToggle: (v) => setState(() => _npEnabled = v),
           children: [
-            TextField(controller: _npKeyCtrl, decoration: const InputDecoration(labelText: 'کلید API NowPayments')),
+            TextField(controller: _npKeyCtrl, textDirection: TextDirection.ltr, textAlign: TextAlign.left, decoration: const InputDecoration(labelText: 'کلید API NowPayments')),
             const SizedBox(height: 12),
-            Text('انتخاب و تنظیم ارزهای کریپتو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text('ارزهای فعال', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+            ),
             const SizedBox(height: 8),
             ..._coins.map((coin) {
               final id = '${coin['id']}';
               final sym = '${coin['symbol']}';
               final on = coin['enabled'] == true;
-              return Container(
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: c.bg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: on ? c.primary.withValues(alpha: 0.45) : c.cardBorder),
+                  border: Border.all(color: on ? const Color(0xFFF59E0B).withValues(alpha: 0.45) : c.cardBorder),
                 ),
                 child: Column(
                   children: [
                     Row(
                       children: [
                         Container(
-                          width: 32,
-                          height: 32,
+                          width: 34,
+                          height: 34,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: c.primary.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(9),
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text(sym, style: TextStyle(fontFamily: 'Poppins', fontSize: 9.5, fontWeight: FontWeight.w800, color: c.primary)),
+                          child: Text(sym, style: const TextStyle(fontFamily: 'Poppins', fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFF59E0B))),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text('${coin['name']} • ${coin['network']}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                          child: Text('${coin['name']} • ${coin['network']}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
                         ),
                         Switch(
                           value: on,
-                          activeColor: c.primary,
+                          activeColor: const Color(0xFFF59E0B),
                           onChanged: (v) => setState(() => coin['enabled'] = v),
                         ),
                       ],
                     ),
-                    if (on) ...[
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _coinCtrls[id],
-                        decoration: InputDecoration(labelText: 'آدرس ولت $sym (${coin['network']})', isDense: true),
-                      ),
-                    ],
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      child: on
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: TextField(
+                                controller: _coinCtrls[id],
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.left,
+                                decoration: InputDecoration(labelText: 'آدرس ولت $sym (${coin['network']})', isDense: true),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   ],
                 ),
               );
@@ -6031,7 +6130,9 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
         const SizedBox(height: 10),
         _gatewayCard(
           c: c,
-          title: 'درگاه کافه بازار (پرداخت درون‌برنامه‌ای)',
+          title: 'کافه بازار',
+          subtitle: 'پرداخت درون‌برنامه‌ای اندروید',
+          accent: const Color(0xFF16A34A),
           icon: Icons.storefront_rounded,
           enabled: _cbEnabled,
           onToggle: (v) => setState(() => _cbEnabled = v),
@@ -6055,7 +6156,7 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
               controller: _cbTokenCtrl,
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.left,
-              decoration: const InputDecoration(labelText: 'توکن احراز هویت / Refresh Token (تأیید سرور)'),
+              decoration: const InputDecoration(labelText: 'توکن احراز هویت (Refresh Token)'),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -6069,7 +6170,9 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
         const SizedBox(height: 10),
         _gatewayCard(
           c: c,
-          title: 'درگاه مایکت (پرداخت درون‌برنامه‌ای)',
+          title: 'مایکت',
+          subtitle: 'پرداخت درون‌برنامه‌ای اندروید',
+          accent: const Color(0xFF2563EB),
           icon: Icons.shopping_bag_rounded,
           enabled: _mkEnabled,
           onToggle: (v) => setState(() => _mkEnabled = v),
@@ -6104,9 +6207,9 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         KaraPrimaryButton(
-          label: _saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات درگاه‌ها و کریپتو',
+          label: _saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات مالی و درگاه‌ها',
           icon: Icons.save_rounded,
           expand: true,
           onPressed: _saving ? null : _saveAll,
@@ -6115,49 +6218,174 @@ class _WalletGatewaysPanelState extends State<_WalletGatewaysPanel> {
     );
   }
 
+  Widget _amountGrid({
+    required KaraColors c,
+    required List<int> values,
+    required int selected,
+    required String Function(int) labelOf,
+    required ValueChanged<int> onSelect,
+  }) {
+    return Column(
+      children: [
+        for (int r = 0; r < values.length; r += 2) ...[
+          if (r > 0) const SizedBox(height: 8),
+          Row(
+            children: [
+              for (int col = 0; col < 2; col++) ...[
+                if (col > 0) const SizedBox(width: 8),
+                if (r + col < values.length)
+                  Expanded(
+                    child: Builder(builder: (_) {
+                      final v = values[r + col];
+                      final sel = selected == v;
+                      return GestureDetector(
+                        onTap: () => onSelect(v),
+                        child: AnimatedScale(
+                          scale: sel ? 1.0 : 0.99,
+                          duration: const Duration(milliseconds: 160),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                            decoration: BoxDecoration(
+                              gradient: sel ? c.primaryGradient : null,
+                              color: sel ? null : c.bg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: sel ? Colors.transparent : c.cardBorder,
+                              ),
+                              boxShadow: sel
+                                  ? [BoxShadow(color: c.primary.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 3))]
+                                  : null,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (sel) ...[
+                                  const Icon(Icons.check_circle_rounded, size: 14, color: Colors.white),
+                                  const SizedBox(width: 5),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    labelOf(v),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontFamilyFallback: const ['Shabnam'],
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: sel ? Colors.white : c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  )
+                else
+                  const Expanded(child: SizedBox.shrink()),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _gatewayCard({
     required KaraColors c,
     required String title,
+    required String subtitle,
+    required Color accent,
     required IconData icon,
     required bool enabled,
     required ValueChanged<bool> onToggle,
     required List<Widget> children,
   }) {
-    return KaraCard(
-      borderColor: enabled ? c.primary.withValues(alpha: 0.35) : c.cardBorder,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: enabled ? accent.withValues(alpha: 0.45) : c.cardBorder,
+          width: enabled ? 1.3 : 1,
+        ),
+        boxShadow: enabled
+            ? [BoxShadow(color: accent.withValues(alpha: 0.10), blurRadius: 14, offset: const Offset(0, 4))]
+            : c.shadow,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: (enabled ? c.primary : c.textSecondary).withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(11),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => onToggle(!enabled),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: (enabled ? accent : c.textSecondary).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: enabled ? accent : c.textSecondary, size: 21),
                 ),
-                child: Icon(icon, color: enabled ? c.primary : c.textSecondary, size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                    Text(
-                      enabled ? 'فعال و در دسترس کاربران' : 'غیرفعال',
-                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: enabled ? c.success : c.textSecondary),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: (enabled ? c.success : c.textSecondary).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    enabled ? 'فعال' : 'خاموش',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontFamilyFallback: const ['Shabnam'],
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: enabled ? c.success : c.textSecondary,
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              Switch(value: enabled, activeColor: c.primary, onChanged: onToggle),
-            ],
+                const SizedBox(width: 2),
+                Switch(value: enabled, activeColor: accent, onChanged: onToggle),
+              ],
+            ),
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 220),
+            duration: const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
             child: enabled
                 ? Padding(

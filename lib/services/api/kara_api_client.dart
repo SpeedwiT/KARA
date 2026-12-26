@@ -234,8 +234,14 @@ class KaraApiClient {
     }
     fields.forEach((k, v) => req.fields[k] = v);
     for (final f in files) {
-      // MultipartFile.fromPath signature is (field, filePath)
-      req.files.add(await http.MultipartFile.fromPath(f['field'] as String, f['path'] as String));
+      final field = f['field'] as String;
+      if (f['bytes'] != null) {
+        final rawBytes = f['bytes'] as List<int>;
+        final filename = (f['filename'] as String?) ?? 'receipt.jpg';
+        req.files.add(http.MultipartFile.fromBytes(field, rawBytes, filename: filename));
+      } else {
+        req.files.add(await http.MultipartFile.fromPath(field, f['path'] as String));
+      }
     }
     final streamed = await req.send();
     final res = await http.Response.fromStream(streamed);
@@ -310,7 +316,9 @@ class KaraApiClient {
   /// Card-to-card: uploads the receipt image and the payer reference.
   Future<Map<String, dynamic>> submitCardReceipt({
     required int amount,
-    required String receiptPath,
+    String? receiptPath,
+    List<int>? receiptBytes,
+    String? receiptFilename,
     String? note,
     String? cardNumber,
   }) async =>
@@ -319,7 +327,10 @@ class KaraApiClient {
         if (note != null && note.isNotEmpty) 'note': note,
         if (cardNumber != null && cardNumber.isNotEmpty) 'card_number': cardNumber,
       }, [
-        {'path': receiptPath, 'field': 'receipt'}
+        if (receiptBytes != null)
+          {'field': 'receipt', 'bytes': receiptBytes, 'filename': receiptFilename ?? 'receipt.jpg'}
+        else if (receiptPath != null)
+          {'field': 'receipt', 'path': receiptPath},
       ]);
 
   /// Crypto (NowPayments): creates a payment request and returns the address + amount.
