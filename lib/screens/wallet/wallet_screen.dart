@@ -89,14 +89,48 @@ DateTime? _txDate(Map<String, dynamic> tx) {
   return null;
 }
 
-/// Maps the raw transaction type to one of the filter buckets.
+/// Maps the raw transaction type/reason/title to one of the filter buckets.
 String _txBucket(Map<String, dynamic> tx) {
-  final raw = (tx['type'] ?? tx['category'] ?? tx['kind'] ?? '').toString().toLowerCase();
+  final raw = [
+    tx['type'],
+    tx['category'],
+    tx['kind'],
+    tx['reason'],
+    tx['product_label'],
+    tx['title'],
+    tx['description'],
+  ].where((e) => e != null).join(' ').toLowerCase();
+  final amount = num.tryParse('${tx['amount'] ?? 0}') ?? 0;
+
   if (raw.contains('withdraw') || raw.contains('برداشت')) return 'withdraw';
-  if (raw.contains('receipt') || raw.contains('card')) return 'payment';
-  if (raw.contains('purchase') || raw.contains('buy') || raw.contains('plan') || raw.contains('خرید')) return 'purchase';
-  if (raw.contains('charge') || raw.contains('deposit') || raw.contains('topup') || raw.contains('شارژ')) return 'charge';
-  if (raw.contains('pay') || raw.contains('پرداخت')) return 'payment';
+  if (raw.contains('purchase') ||
+      raw.contains('vpn') ||
+      raw.contains('renew') ||
+      raw.contains('buy') ||
+      raw.contains('plan') ||
+      raw.contains('خرید') ||
+      raw.contains('تمدید') ||
+      raw.contains('قندشکن')) {
+    return 'purchase';
+  }
+  if (raw.contains('charge') ||
+      raw.contains('deposit') ||
+      raw.contains('topup') ||
+      raw.contains('admin_add') ||
+      raw.contains('refund') ||
+      raw.contains('شارژ') ||
+      raw.contains('افزایش موجودی') ||
+      raw.contains('بازگشت وجه')) {
+    return 'charge';
+  }
+  if (raw.contains('receipt') || raw.contains('card') || raw.contains('pay') || raw.contains('پرداخت')) {
+    return 'payment';
+  }
+  if (raw.contains('admin_adjust') || raw.contains('admin_sub')) {
+    return amount >= 0 ? 'charge' : 'withdraw';
+  }
+  if (amount > 0) return 'charge';
+  if (amount < 0) return 'purchase';
   return 'other';
 }
 

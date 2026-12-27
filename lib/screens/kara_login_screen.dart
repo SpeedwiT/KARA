@@ -188,8 +188,8 @@ String _friendlyError(Object error) {
   // ---------------------------------------------------------------- email + password
 
   Future<void> _submitEmail() async {
-    final email = _emailCtrl.text.trim();
-    final password = _passwordCtrl.text;
+    final email = _emailCtrl.text.trim().toLowerCase();
+    final password = _passwordCtrl.text.trim();
     if (email.isEmpty || password.isEmpty) {
       setState(() => _error = 'ایمیل و رمز عبور را وارد کنید.');
       return;
