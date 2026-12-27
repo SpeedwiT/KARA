@@ -483,8 +483,8 @@ class KaraApiClient {
   Future<Map<String, dynamic>> adminConfirmPayment(int id) async =>
       _post('/api/admin/payments/$id/confirm', const {});
 
-  Future<Map<String, dynamic>> adminRejectPayment(int id) async =>
-      _post('/api/admin/payments/$id/reject', const {});
+  Future<Map<String, dynamic>> adminRejectPayment(int id, {String reason = ''}) async =>
+      _post('/api/admin/payments/$id/reject', {'reason': reason});
 
   Future<Map<String, dynamic>> adminBookings() async => _get('/api/admin/bookings');
 

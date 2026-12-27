@@ -230,7 +230,9 @@ class _TicketCard extends StatelessWidget {
     final status = '${ticket['status'] ?? 'open'}';
     final priority = '${ticket['priority'] ?? 'medium'}';
     final unread = ticket['unread'] == true;
-    final statusColor = _statusColor(status, c);
+    final fromAdmin = ticket['from_admin'] == true;
+    final isSupportMsg = fromAdmin && status != 'closed';
+    final statusColor = isSupportMsg ? const Color(0xFF0EA5E9) : _statusColor(status, c);
     final priorityColor = _priorityColor(priority, c);
     final rawSubj = '${ticket['subject'] ?? ''}'.trim();
     String category = '';
@@ -244,9 +246,11 @@ class _TicketCard extends StatelessWidget {
     final lastSender = '${ticket['last_sender'] ?? ''}'.toLowerCase();
     final statusIcon = status == 'closed'
         ? Icons.lock_rounded
-        : (status == 'answered'
-            ? Icons.check_circle_rounded
-            : (unread ? Icons.mark_email_unread_rounded : Icons.forum_rounded));
+        : (isSupportMsg
+            ? Icons.support_agent_rounded
+            : (status == 'answered'
+                ? Icons.check_circle_rounded
+                : (unread ? Icons.mark_email_unread_rounded : Icons.forum_rounded)));
 
     return Material(
       color: Colors.transparent,
@@ -333,15 +337,15 @@ class _TicketCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      KaraChip(label: _statusLabel(status), color: statusColor, filled: true),
+                      KaraChip(label: isSupportMsg ? 'پیام پشتیبانی' : _statusLabel(status), color: statusColor, filled: true),
                       if (unread) ...[
                         const SizedBox(height: 4),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(999)),
-                          child: const Text(
-                            'پاسخ جدید',
-                            style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam']),
+                          decoration: BoxDecoration(color: isSupportMsg ? const Color(0xFF0EA5E9) : c.primary, borderRadius: BorderRadius.circular(999)),
+                          child: Text(
+                            isSupportMsg ? 'پیام جدید' : 'پاسخ جدید',
+                            style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam']),
                           ),
                         ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).fade(begin: 0.65, end: 1.0, duration: 750.ms),
                       ],
@@ -431,6 +435,8 @@ class _TicketThreadState extends State<_TicketThread> {
   List<Map<String, dynamic>> _messages = [];
   bool _loading = true;
   bool _sending = false;
+  bool _uploading = false;
+  String? _attachmentUrl;
   String? _error;
 
   @override
@@ -444,6 +450,15 @@ class _TicketThreadState extends State<_TicketThread> {
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  String _resolveMediaUrl(String raw) {
+    final r = raw.trim();
+    if (r.isEmpty) return '';
+    if (r.startsWith('http://') || r.startsWith('https://')) return r;
+    if (!r.startsWith('/')) return '';
+    final base = context.read<AppProvider>().api.baseUrl;
+    return '$base$r';
   }
 
   Future<void> _load() async {
@@ -472,14 +487,75 @@ class _TicketThreadState extends State<_TicketThread> {
     });
   }
 
+  Future<void> _pickAttachment() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+      if (x == null || !mounted) return;
+      setState(() => _uploading = true);
+      final res = await context.read<AppProvider>().api.uploadFile('/api/forms/upload', 'file', x.path);
+      if (!mounted) return;
+      final url = '${res['url'] ?? ''}'.trim();
+      setState(() {
+        _attachmentUrl = url.isEmpty ? null : url;
+        _uploading = false;
+      });
+      if (url.isNotEmpty) {
+        karaToast(context, 'فایل پیوست آماده ارسال است.');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _uploading = false);
+      karaToast(context, 'آپلود فایل پیوست ناموفق بود.', error: true);
+    }
+  }
+
+  void _openImageViewer(String url) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.92),
+      builder: (ctx) => GestureDetector(
+        onTap: () => Navigator.pop(ctx),
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4.5,
+                child: Image.network(url, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 28,
+              left: 16,
+              child: IconButton(
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _reply() async {
     final text = _controller.text.trim();
-    if (text.isEmpty || _sending) return;
+    final att = _attachmentUrl;
+    if ((text.isEmpty && att == null) || _sending || _uploading) return;
     setState(() { _sending = true; });
     final app = context.read<AppProvider>();
     try {
-      await app.api.replyTicket(int.tryParse('${widget.ticket['id']}') ?? 0, text);
+      final tid = int.tryParse('${widget.ticket['id']}') ?? 0;
+      if (att != null && att.isNotEmpty) {
+        await app.api.post('/api/tickets/$tid/reply', {
+          'message': text.isEmpty ? 'پیوست ارسال شد.' : text,
+          'attachment_url': att,
+        });
+      } else {
+        await app.api.replyTicket(tid, text);
+      }
       _controller.clear();
+      setState(() => _attachmentUrl = null);
       widget.onChanged();
       await _load();
     } catch (e) {
@@ -492,24 +568,78 @@ class _TicketThreadState extends State<_TicketThread> {
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final closed = '${widget.ticket['status']}' == 'closed';
+    final status = '${widget.ticket['status'] ?? 'open'}';
+    final fromAdminTicket = widget.ticket['from_admin'] == true;
+    final closed = status == 'closed';
+    final badgeLabel = closed ? 'بسته' : (fromAdminTicket ? 'پیام پشتیبانی' : _statusLabel(status));
+    final badgeColor = closed ? c.textSecondary : (fromAdminTicket ? const Color(0xFF0EA5E9) : _statusColor(status, c));
+
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
-        backgroundColor: c.bg,
+        backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        elevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: c.cardBorder),
+        ),
+        titleSpacing: 0,
+        title: Row(
           children: [
-            Text(
-              '${widget.ticket['subject'] ?? ''}',
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [badgeColor.withValues(alpha: 0.22), badgeColor.withValues(alpha: 0.08)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
+              ),
+              child: Icon(Icons.support_agent_rounded, color: badgeColor, size: 20),
             ),
-            Text(
-              '${widget.ticket['code'] ?? ''}',
-              style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    faDigits('${widget.ticket['subject'] ?? 'گفتگو با پشتیبانی'}'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          '${widget.ticket['code'] ?? ''}',
+                          style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w600, fontFamily: 'Poppins'),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: badgeColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: TextStyle(color: badgeColor, fontSize: 9.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 12),
           ],
         ),
       ),
@@ -522,120 +652,301 @@ class _TicketThreadState extends State<_TicketThread> {
                     ? KaraErrorBanner(message: _error!, onRetry: _load)
                     : ListView.builder(
                         controller: _scroll,
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
                         itemCount: _messages.length,
                         itemBuilder: (context, i) {
                           final m = _messages[i];
                           final fromAdmin = '${m['sender']}' == 'admin';
-                          return Align(
-                            alignment: fromAdmin ? Alignment.centerRight : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
-                              padding: const EdgeInsets.all(13),
-                              decoration: BoxDecoration(
-                                color: fromAdmin ? c.primary : c.card,
-                                borderRadius: BorderRadius.circular(16),
-                                border: fromAdmin ? null : Border.all(color: c.cardBorder),
-                                boxShadow: c.shadow,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    fromAdmin ? 'پشتیبانی' : 'شما',
-                                    style: TextStyle(
-                                      color: fromAdmin ? Colors.white.withValues(alpha: 0.85) : c.textSecondary,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                          final attUrl = _resolveMediaUrl('${m['file_id'] ?? m['attachment_url'] ?? ''}');
+                          final hasAtt = attUrl.isNotEmpty;
+                          final msgText = '${m['text'] ?? ''}'.trim();
+                          final supportAccent = const Color(0xFF0EA5E9);
+
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Row(
+                              mainAxisAlignment: fromAdmin ? MainAxisAlignment.start : MainAxisAlignment.end,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (fromAdmin) ...[
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    margin: const EdgeInsets.only(left: 8),
+                                    decoration: BoxDecoration(
+                                      color: supportAccent.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(11),
+                                      border: Border.all(color: supportAccent.withValues(alpha: 0.35)),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${m['text'] ?? ''}',
-                                    style: TextStyle(
-                                      color: fromAdmin ? Colors.white : c.textPrimary,
-                                      fontSize: 13.5,
-                                      height: 1.7,
-                                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    '${m['created_jalali'] ?? ''}',
-                                    style: TextStyle(
-                                      color: (fromAdmin ? Colors.white : c.textSecondary).withValues(alpha: 0.7),
-                                      fontSize: 10,
-                                      fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                                    ),
+                                    child: Icon(Icons.support_agent_rounded, color: supportAccent, size: 17),
                                   ),
                                 ],
-                              ),
+                                Flexible(
+                                  child: Container(
+                                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
+                                    padding: const EdgeInsets.fromLTRB(13, 10, 13, 9),
+                                    decoration: BoxDecoration(
+                                      gradient: fromAdmin ? null : c.primaryGradient,
+                                      color: fromAdmin ? c.card : null,
+                                      borderRadius: BorderRadius.only(
+                                        topLeft: const Radius.circular(18),
+                                        topRight: const Radius.circular(18),
+                                        bottomRight: Radius.circular(fromAdmin ? 4 : 18),
+                                        bottomLeft: Radius.circular(fromAdmin ? 18 : 4),
+                                      ),
+                                      border: fromAdmin ? Border.all(color: supportAccent.withValues(alpha: 0.28), width: 1.1) : null,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: (fromAdmin ? Colors.black : c.primary).withValues(alpha: fromAdmin ? 0.06 : 0.22),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          fromAdmin ? 'پشتیبانی کارا' : 'شما',
+                                          style: TextStyle(
+                                            color: fromAdmin ? supportAccent : Colors.white.withValues(alpha: 0.88),
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                            fontFamily: 'Poppins',
+                                            fontFamilyFallback: const ['Shabnam'],
+                                          ),
+                                        ),
+                                        if (hasAtt) ...[
+                                          const SizedBox(height: 7),
+                                          GestureDetector(
+                                            onTap: () => _openImageViewer(attUrl),
+                                            child: ClipRRect(
+                                              borderRadius: BorderRadius.circular(12),
+                                              child: ConstrainedBox(
+                                                constraints: const BoxConstraints(maxHeight: 200),
+                                                child: Image.network(
+                                                  attUrl,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) => Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.black.withValues(alpha: 0.12),
+                                                      borderRadius: BorderRadius.circular(10),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Icon(Icons.attach_file_rounded, size: 16, color: fromAdmin ? c.textPrimary : Colors.white),
+                                                        const SizedBox(width: 6),
+                                                        Text(
+                                                          'فایل پیوست',
+                                                          style: TextStyle(fontSize: 11, color: fromAdmin ? c.textPrimary : Colors.white, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        if (msgText.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          SelectableText(
+                                            msgText,
+                                            style: TextStyle(
+                                              color: fromAdmin ? c.textPrimary : Colors.white,
+                                              fontSize: 13.5,
+                                              height: 1.65,
+                                              fontFamily: 'Poppins',
+                                              fontFamilyFallback: const ['Shabnam'],
+                                            ),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 5),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              faDigits('${m['created_jalali'] ?? ''}'),
+                                              style: TextStyle(
+                                                color: (fromAdmin ? c.textSecondary : Colors.white).withValues(alpha: 0.75),
+                                                fontSize: 9.5,
+                                                fontFamily: 'Poppins',
+                                                fontFamilyFallback: const ['Shabnam'],
+                                              ),
+                                            ),
+                                            if (!fromAdmin) ...[
+                                              const SizedBox(width: 4),
+                                              Icon(Icons.done_all_rounded, size: 13, color: Colors.white.withValues(alpha: 0.85)),
+                                            ],
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ).animate().fadeIn(duration: 260.ms).slideY(begin: 0.05, end: 0);
+                          ).animate().fadeIn(delay: (i.clamp(0, 6) * 28).ms, duration: 240.ms).slideY(begin: 0.06, end: 0);
                         },
                       ),
           ),
           if (closed)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              color: c.surface,
-              child: Text(
-                'این تیکت بسته شده است. برای درخواست جدید، تیکت تازه‌ای ثبت کنید.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              ),
-            )
-          else
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
               decoration: BoxDecoration(
                 color: c.surface,
                 border: Border(top: BorderSide(color: c.cardBorder)),
               ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 16, color: c.textSecondary),
+                  const SizedBox(width: 8),
+                  Text(
+                    'این گفتگو بسته شده است.',
+                    style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w600, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  ),
+                ],
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(top: BorderSide(color: c.cardBorder)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, -3)),
+                ],
+              ),
               child: SafeArea(
                 top: false,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        minLines: 1,
-                        maxLines: 4,
-                        style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                        decoration: InputDecoration(
-                          hintText: 'پاسخ خود را بنویسید…',
-                          hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    if (_attachmentUrl != null) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: c.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: c.primary.withValues(alpha: 0.3)),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 50,
-                      height: 50,
-                      child: Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: _sending ? null : _reply,
-                          child: Container(
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(gradient: c.primaryGradient, borderRadius: BorderRadius.circular(16)),
-                            child: _sending
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                                  )
-                                : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.network(
+                                _resolveMediaUrl(_attachmentUrl!),
+                                width: 34,
+                                height: 34,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Icon(Icons.image_rounded, color: c.primary, size: 22),
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                'تصویر پیوست آماده ارسال است',
+                                style: TextStyle(color: c.textPrimary, fontSize: 11.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => setState(() => _attachmentUrl = null),
+                              icon: Icon(Icons.close_rounded, color: c.danger, size: 18),
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.all(4),
+                            ),
+                          ],
+                        ),
+                      ).animate().fadeIn(duration: 180.ms).slideY(begin: 0.1, end: 0),
+                    ],
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        // Attachment button
+                        SizedBox(
+                          width: 46,
+                          height: 46,
+                          child: Material(
+                            color: c.card,
+                            borderRadius: BorderRadius.circular(15),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(15),
+                              onTap: _uploading ? null : _pickAttachment,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(15),
+                                  border: Border.all(color: _attachmentUrl != null ? c.primary : c.cardBorder),
+                                ),
+                                child: _uploading
+                                    ? Padding(
+                                        padding: const EdgeInsets.all(13),
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: c.primary),
+                                      )
+                                    : Icon(Icons.attach_file_rounded, color: _attachmentUrl != null ? c.primary : c.textSecondary, size: 21),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: c.card,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: c.cardBorder),
+                            ),
+                            child: TextField(
+                              controller: _controller,
+                              minLines: 1,
+                              maxLines: 4,
+                              style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                              decoration: InputDecoration(
+                                hintText: 'پیام خود را بنویسید…',
+                                hintStyle: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                                border: InputBorder.none,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 46,
+                          height: 46,
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(15),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: _sending ? null : _reply,
+                              child: Container(
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  gradient: c.primaryGradient,
+                                  borderRadius: BorderRadius.circular(15),
+                                  boxShadow: [
+                                    BoxShadow(color: c.primary.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3)),
+                                  ],
+                                ),
+                                child: _sending
+                                    ? const SizedBox(
+                                        width: 19,
+                                        height: 19,
+                                        child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                                      )
+                                    : const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

@@ -2302,13 +2302,17 @@ class _DepositSheetState extends State<_DepositSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      _fa(widget.cardNumber),
-                      style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        _formatCardDash(widget.cardNumber),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1.0, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                      ),
                     ),
                   ),
                   GestureDetector(
-                    onTap: () => _copy(widget.cardNumber, 'شماره کارت'),
+                    onTap: () => _copy(widget.cardNumber.replaceAll(RegExp(r'[^0-9]'), ''), 'شماره کارت'),
                     child: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
@@ -2355,8 +2359,9 @@ class _DepositSheetState extends State<_DepositSheet> {
                 child: TextField(
                   controller: _payerCardCtrl,
                   keyboardType: TextInputType.number,
+                  inputFormatters: [_CardDashFormatter()],
                   textAlign: TextAlign.left,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.w600, fontFamily: 'Poppins'),
+                  style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.w600, letterSpacing: 0.9, fontFamily: 'Poppins'),
                   decoration: InputDecoration(
                     hintText: '6037-0000-0000-0000',
                     hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.6), fontSize: 13, fontFamily: 'Poppins'),
@@ -2749,9 +2754,11 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
               _WithdrawField(
                 c: c,
                 label: 'شماره کارت مقصد',
-                hint: '6037-....-....-....',
+                hint: '6037-0000-0000-0000',
                 controller: _cardCtrl,
                 keyboardType: TextInputType.number,
+                inputFormatters: [_CardDashFormatter()],
+                ltr: true,
                 onChanged: (_) => setState(() => _error = null),
               ),
               const SizedBox(height: 12),
@@ -2838,6 +2845,39 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
   }
 }
 
+String _formatCardDash(String raw) {
+  final buf = StringBuffer();
+  for (final ch in raw.split('')) {
+    final code = ch.codeUnitAt(0);
+    if (code >= 0x06F0 && code <= 0x06F9) {
+      buf.writeCharCode(0x30 + (code - 0x06F0));
+    } else if (code >= 0x0660 && code <= 0x0669) {
+      buf.writeCharCode(0x30 + (code - 0x0660));
+    } else if (code >= 0x30 && code <= 0x39) {
+      buf.write(ch);
+    }
+  }
+  var digits = buf.toString();
+  if (digits.length > 16) digits = digits.substring(0, 16);
+  final out = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && i % 4 == 0) out.write('-');
+    out.write(digits[i]);
+  }
+  return out.toString();
+}
+
+class _CardDashFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final formatted = _formatCardDash(newValue.text);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
 class _WithdrawField extends StatelessWidget {
   final KaraColors c;
   final String label;
@@ -2845,6 +2885,8 @@ class _WithdrawField extends StatelessWidget {
   final TextEditingController controller;
   final TextInputType keyboardType;
   final ValueChanged<String> onChanged;
+  final List<TextInputFormatter>? inputFormatters;
+  final bool ltr;
 
   const _WithdrawField({
     required this.c,
@@ -2853,6 +2895,8 @@ class _WithdrawField extends StatelessWidget {
     required this.controller,
     required this.keyboardType,
     required this.onChanged,
+    this.inputFormatters,
+    this.ltr = false,
   });
 
   @override
@@ -2869,16 +2913,21 @@ class _WithdrawField extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
           const SizedBox(height: 6),
-          TextField(
-            controller: controller,
-            keyboardType: keyboardType,
-            onChanged: onChanged,
-            style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: TextStyle(color: c.textSecondary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              border: InputBorder.none,
-              isDense: true,
+          Directionality(
+            textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+            child: TextField(
+              controller: controller,
+              keyboardType: keyboardType,
+              inputFormatters: inputFormatters,
+              textAlign: ltr ? TextAlign.left : TextAlign.right,
+              onChanged: onChanged,
+              style: TextStyle(color: c.textPrimary, fontSize: 14, letterSpacing: ltr ? 0.9 : 0, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: TextStyle(color: c.textSecondary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                border: InputBorder.none,
+                isDense: true,
+              ),
             ),
           ),
         ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../widgets/kara_kit.dart';
@@ -14,12 +15,38 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  static Map<String, dynamic> _cachedProfile = const {};
+  static String? _cachedToken;
   Map<String, dynamic> _profile = const {};
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadProfile());
+    final app = context.read<AppProvider>();
+    if (_cachedToken != null && _cachedToken == app.api.token && _cachedProfile.isNotEmpty) {
+      _profile = _cachedProfile;
+    }
+    _hydrateFromPrefs();
+    _loadProfile();
+  }
+
+  Future<void> _hydrateFromPrefs() async {
+    final app = context.read<AppProvider>();
+    if (!app.isLoggedIn || app.isGuest) return;
+    if (_profile.isNotEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final tok = app.api.token ?? '';
+      if (prefs.getString('kara_profile_tok') != tok) return;
+      final savedName = prefs.getString('kara_profile_name') ?? '';
+      final savedId = prefs.getString('kara_profile_id') ?? '';
+      if (!mounted || (savedName.isEmpty && savedId.isEmpty) || _profile.isNotEmpty) return;
+      setState(() {
+        _profile = {'full_name': savedName, 'kara_id': savedId};
+        _cachedProfile = _profile;
+        _cachedToken = tok;
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadProfile() async {
@@ -28,7 +55,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final res = await app.api.get('/api/account/profile/details');
       if (!mounted) return;
-      setState(() => _profile = Map<String, dynamic>.from((res['profile'] as Map?) ?? const {}));
+      final prof = Map<String, dynamic>.from((res['profile'] as Map?) ?? const {});
+      final tok = app.api.token ?? '';
+      _cachedProfile = prof;
+      _cachedToken = tok;
+      setState(() => _profile = prof);
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('kara_profile_tok', tok);
+        await prefs.setString('kara_profile_name', '${prof['full_name'] ?? ''}'.trim());
+        await prefs.setString('kara_profile_id', '${prof['kara_id'] ?? ''}'.trim());
+      } catch (_) {}
     } catch (_) {}
   }
 
@@ -103,20 +140,79 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ]),
           const SizedBox(height: 16),
           if (app.isLoggedIn)
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _logout(context, app),
-                icon: const Icon(Icons.logout_rounded),
-                label: const Text('خروج از حساب', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: c.danger,
-                  side: BorderSide(color: c.danger),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => _confirmLogout(context, app, c),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [c.danger.withValues(alpha: 0.13), c.danger.withValues(alpha: 0.05)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: c.danger.withValues(alpha: 0.35), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(color: c.danger.withValues(alpha: 0.08), blurRadius: 14, offset: const Offset(0, 4)),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: c.danger.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: c.danger.withValues(alpha: 0.3)),
+                        ),
+                        child: Icon(Icons.logout_rounded, color: c.danger, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'خروج از حساب کاربری',
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontFamilyFallback: const ['Shabnam'],
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: c.danger,
+                              ),
+                            ),
+                            const SizedBox(height: 1.5),
+                            Text(
+                              'پایان نشست فعلی در این دستگاه',
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontFamilyFallback: const ['Shabnam'],
+                                fontSize: 10.5,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: c.danger.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(Icons.chevron_left_rounded, color: c.danger, size: 18),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            )
+            ).animate().fadeIn(delay: 120.ms, duration: 240.ms).slideY(begin: 0.05, end: 0)
           else
             SizedBox(
               width: double.infinity,
@@ -141,7 +237,96 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Future<void> _confirmLogout(BuildContext context, AppProvider app, KaraColors c) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: c.danger.withValues(alpha: 0.38), width: 1.3),
+            boxShadow: [
+              BoxShadow(color: c.danger.withValues(alpha: 0.16), blurRadius: 24),
+              BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 8)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.danger.withValues(alpha: 0.14),
+                  border: Border.all(color: c.danger.withValues(alpha: 0.38), width: 1.5),
+                ),
+                child: Icon(Icons.logout_rounded, color: c.danger, size: 26),
+              ).animate().scale(begin: const Offset(0.7, 0.7), end: const Offset(1, 1), duration: 260.ms, curve: Curves.easeOutBack),
+              const SizedBox(height: 14),
+              Text(
+                'خروج از حساب کاربری',
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'آیا مطمئن هستید که می‌خواهید از حساب کارا خارج شوید؟ برای دسترسی مجدد نیاز به ورود دوباره خواهید داشت.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, height: 1.6, color: c.textSecondary),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: c.textPrimary,
+                        backgroundColor: c.card,
+                        side: BorderSide(color: c.cardBorder),
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                      ),
+                      child: const Text('انصراف', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.danger,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                      ),
+                      child: const Text('خروج', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ).animate().scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1), duration: 200.ms, curve: Curves.easeOutCubic).fadeIn(duration: 160.ms),
+      ),
+    );
+    if (ok == true && context.mounted) {
+      _logout(context, app);
+    }
+  }
+
   void _logout(BuildContext context, AppProvider app) {
+    _cachedProfile = const {};
+    _cachedToken = null;
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.remove('kara_profile_tok');
+      prefs.remove('kara_profile_name');
+      prefs.remove('kara_profile_id');
+    }).catchError((_) {});
     // Tell the server first (best effort) so the session is closed there too,
     // then clear the local token and go back to the login screen.
     app.api.logout();
