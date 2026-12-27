@@ -13,6 +13,8 @@ import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_update_banner.dart';
 import '../shop/my_shop_screen.dart';
+import '../classifieds/classifieds_screen.dart';
+import '../classifieds/divar_ad_wizard.dart';
 import '../stay/stay_screen.dart';
 import '../stay/stay_wizard_screen.dart';
 import 'kara_sms_panel.dart';
@@ -6575,11 +6577,16 @@ class _AdsTabState extends State<_AdsTab> {
                         Expanded(
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              setState(() {
-                                if (_sub != 1 && _editingId == null) _resetForm();
-                                _sub = 1;
-                              });
+                            onTap: () async {
+                              if (_editingId == null) {
+                                final added = await Navigator.push<bool>(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const DivarAdWizardScreen()),
+                                );
+                                if (added == true) _load();
+                                return;
+                              }
+                              setState(() => _sub = 1);
                             },
                             child: Center(
                               child: Row(
@@ -6630,6 +6637,61 @@ class _AdsTabState extends State<_AdsTab> {
     return Column(
       key: const ValueKey('ads_list'),
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  ),
+                  onPressed: () async {
+                    final added = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(builder: (_) => const DivarAdWizardScreen()),
+                    );
+                    if (added == true) _load();
+                  },
+                  icon: const Icon(Icons.add_box_rounded, size: 18),
+                  label: const Text(
+                    'ثبت آگهی (ویزارد دیوار)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: c.primary,
+                    side: BorderSide(color: c.primary.withValues(alpha: 0.5)),
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  ),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ClassifiedsScreen()),
+                  ),
+                  icon: const Icon(Icons.visibility_rounded, size: 17),
+                  label: const Text(
+                    'نمای کاربر',
+                    maxLines: 1,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         SizedBox(
           height: 38,
           child: ListView.separated(
