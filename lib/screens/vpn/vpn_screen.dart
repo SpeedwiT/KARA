@@ -1931,6 +1931,48 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     karaToast(context, '$label کپی شد.');
   }
 
+  Widget _detailCopyRow(KaraColors c, String label, String value, {bool copyable = true}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: c.cardBorder),
+      ),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontFamily: 'monospace', fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+            ),
+          ),
+          if (copyable) ...[
+            const SizedBox(width: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _copy(value, label),
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(Icons.copy_rounded, size: 15, color: c.primary),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   ({String proto, Color color, String remark, String host, bool isFile, String ext}) _parseConfigMeta(String raw, int index) {
     final lower = raw.trim().toLowerCase();
     String proto = 'CONFIG';
@@ -2207,6 +2249,16 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
     final daysLeft = int.tryParse('${_svc['days_left'] ?? _svc['remaining_days'] ?? 0}') ?? 0;
     final subUrl = '${_svc['sub_url'] ?? ''}'.trim();
+    final details = (_svc['details'] is Map) ? Map<String, dynamic>.from(_svc['details'] as Map) : const <String, dynamic>{};
+    final svcUsername = '${_svc['username'] ?? details['auth_username'] ?? ''}'.trim();
+    final svcPassword = '${_svc['password'] ?? details['password'] ?? ''}'.trim();
+    final svcServer = '${details['server'] ?? ''}'.trim();
+    final svcPort = '${details['port'] ?? ''}'.trim();
+    final svcTransport = '${details['transport'] ?? ''}'.trim();
+    final svcCipher = '${details['cipher'] ?? ''}'.trim();
+    final svcDns = '${details['dns'] ?? ''}'.trim();
+    final svcMtu = '${details['mtu'] ?? ''}'.trim();
+    final hasDetails = svcUsername.isNotEmpty || svcPassword.isNotEmpty || svcServer.isNotEmpty || svcCipher.isNotEmpty || svcDns.isNotEmpty;
     final links = (_svc['links'] as List?)?.map((e) => '$e').where((e) => e.isNotEmpty).toList() ?? const <String>[];
     final files = (_svc['files'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? const <Map<String, dynamic>>[];
     final planProtos = (_svc['protocols'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ?? const <String>[];
@@ -2579,6 +2631,63 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
             ).animate().fadeIn(delay: 60.ms, duration: 280.ms).slideY(begin: 0.05, end: 0),
             const SizedBox(height: 14),
 
+            // Detailed Connection & Credentials Card
+            if (hasDetails) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: c.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Icon(Icons.vpn_key_rounded, size: 15, color: c.primary),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'اطلاعات اتصال و مشخصات کانفیگ',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (svcUsername.isNotEmpty)
+                      _detailCopyRow(c, 'نام کاربری', svcUsername, copyable: true),
+                    if (svcPassword.isNotEmpty)
+                      _detailCopyRow(c, 'رمز عبور', svcPassword, copyable: true),
+                    if (svcServer.isNotEmpty)
+                      _detailCopyRow(c, 'سرور / آدرس', svcServer, copyable: true),
+                    if (svcPort.isNotEmpty)
+                      _detailCopyRow(c, 'پورت', svcPort, copyable: true),
+                    if (svcTransport.isNotEmpty)
+                      _detailCopyRow(c, 'پروتکل انتقال', svcTransport, copyable: false),
+                    if (svcCipher.isNotEmpty)
+                      _detailCopyRow(c, 'رمزنگاری (Cipher)', svcCipher, copyable: false),
+                    if (svcDns.isNotEmpty)
+                      _detailCopyRow(c, 'DNS', svcDns, copyable: true),
+                    if (svcMtu.isNotEmpty)
+                      _detailCopyRow(c, 'MTU', svcMtu, copyable: false),
+                    if (planProtos.isNotEmpty)
+                      _detailCopyRow(c, 'پروتکل‌های فعال', planProtos.join(' · ').toUpperCase(), copyable: false),
+                  ],
+                ),
+              ).animate().fadeIn(delay: 90.ms, duration: 280.ms).slideY(begin: 0.05, end: 0),
+              const SizedBox(height: 14),
+            ],
+
             // QR & Subscription Card
             if (qrData.isNotEmpty || subUrl.isNotEmpty) ...[
               Container(
@@ -2610,7 +2719,24 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                       ),
                       const SizedBox(height: 12),
                     ],
-                    if (subUrl.isNotEmpty)
+                    if (subUrl.isNotEmpty) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: c.cardBorder),
+                        ),
+                        child: Text(
+                          subUrl,
+                          textDirection: TextDirection.ltr,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: c.textSecondary),
+                        ),
+                      ),
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
@@ -2629,6 +2755,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
               ).animate().fadeIn(delay: 110.ms, duration: 280.ms).slideY(begin: 0.05, end: 0),

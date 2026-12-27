@@ -187,6 +187,8 @@ class _StayScreenState extends State<StayScreen> {
 
   Widget _navBtn(KaraColors c, int idx, IconData icon, String label, {bool accent = false}) {
     final sel = _nav == idx;
+    const activeRed = Color(0xFFEF4444);
+    final tint = sel ? activeRed : (accent ? const Color(0xFFD97706) : c.textSecondary);
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -198,28 +200,32 @@ class _StayScreenState extends State<StayScreen> {
             if (idx == 1 || idx == 3) _loadExtras();
           }
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          decoration: BoxDecoration(
-            color: sel ? c.primary.withValues(alpha: 0.12) : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 22, color: accent ? const Color(0xFFF59E0B) : (sel ? c.primary : c.textSecondary)),
-              const SizedBox(height: 2),
-              Text(label,
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontFamilyFallback: const ['Shabnam'],
-                    fontSize: 10.5,
-                    fontWeight: sel || accent ? FontWeight.w800 : FontWeight.w500,
-                    color: accent ? const Color(0xFFF59E0B) : (sel ? c.primary : c.textSecondary),
-                  )),
-            ],
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              height: 3,
+              width: sel ? 34 : 0,
+              margin: const EdgeInsets.only(bottom: 5),
+              decoration: BoxDecoration(
+                color: activeRed,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            Icon(icon, size: 22, color: tint),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontFamilyFallback: const ['Shabnam'],
+                fontSize: 10.5,
+                fontWeight: sel || accent ? FontWeight.w800 : FontWeight.w500,
+                color: tint,
+              ),
+            ),
+          ],
         ),
       ),
     );

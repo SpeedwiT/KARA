@@ -16,6 +16,7 @@ import '../shop/my_shop_screen.dart';
 import '../classifieds/classifieds_screen.dart';
 import '../classifieds/divar_ad_wizard.dart';
 import '../stay/stay_screen.dart';
+import '../stay/stay_detail_screen.dart';
 import '../stay/stay_wizard_screen.dart';
 import 'kara_sms_panel.dart';
 import 'kara_forms_admin.dart';
@@ -8032,6 +8033,18 @@ class _BookingsTabState extends State<_BookingsTab> {
   final Set<String> _amenities = {'wifi', 'parking'};
   final List<String> _images = [];
   bool _uploadingImage = false;
+  final _staySearchCtrl = TextEditingController();
+  String _stayFilter = 'all';
+
+  Future<void> _moderateStay(int id, Map<String, dynamic> body, String okMsg) async {
+    try {
+      await context.read<AppProvider>().api.adminModerateStay(id, body);
+      if (mounted) karaToast(context, okMsg);
+      await _load();
+    } catch (_) {
+      if (mounted) karaToast(context, 'اعمال تغییر ناموفق بود.', error: true);
+    }
+  }
 
   String _resolveStayImgUrl(String raw) {
     final r = raw.trim();
@@ -8505,16 +8518,125 @@ class _BookingsTabState extends State<_BookingsTab> {
     );
   }
 
+  Widget _miniStayBadge(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: color.withValues(alpha: 0.4)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.5, fontWeight: FontWeight.w800, color: color),
+        ),
+      );
+
+  Widget _kpiStayCard(KaraColors c, {required String label, required String value, required IconData icon, required Color color}) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: c.cardBorder),
+          boxShadow: [
+            BoxShadow(color: color.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4)),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                  ),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildStaysList(KaraColors c) {
+    final activeCount = _stays.where((s) => '${s['status'] ?? 'active'}' == 'active').length;
+    final pendingCount = _stays.where((s) => '${s['status'] ?? ''}' == 'pending').length;
+    final bookingCount = _bookings.where((b) => '${b['status'] ?? ''}' != 'cancelled').length;
+    final totalRev = _bookings.fold<int>(0, (sum, b) => sum + ('${b['status'] ?? ''}' == 'cancelled' ? 0 : (int.tryParse('${b['total'] ?? 0}') ?? 0)));
+    final revLabel = totalRev >= 1000000
+        ? '${faDigits((totalRev / 1000000).toStringAsFixed(1))} م'
+        : faFormatInt(totalRev);
+
+    final q = _staySearchCtrl.text.trim().toLowerCase();
+    final filtered = _stays.where((s) {
+      if (_stayFilter == 'pending' && '${s['status'] ?? ''}' != 'pending') return false;
+      if (_stayFilter == 'premium' && s['premium'] != true && s['featured'] != true) return false;
+      if (_stayFilter == 'instant' && s['instant_book'] != true) return false;
+      if (_stayFilter == 'discount' && (int.tryParse('${s['discount_percent'] ?? 0}') ?? 0) <= 0) return false;
+      if (q.isNotEmpty) {
+        final hay = '${s['title'] ?? ''} ${s['city'] ?? ''} ${s['host_kara_id'] ?? ''} ${s['host_name'] ?? ''}'.toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    final filterChips = <({String id, String label})>[
+      (id: 'all', label: 'همه (${faFormatInt(_stays.length)})'),
+      (id: 'pending', label: 'در انتظار (${faFormatInt(pendingCount)})'),
+      (id: 'premium', label: 'ممتاز'),
+      (id: 'instant', label: 'رزرو فوری'),
+      (id: 'discount', label: 'تخفیف‌دار'),
+    ];
+
     return RefreshIndicator(
       key: const ValueKey('stays_list'),
       onRefresh: _load,
       color: c.primary,
       backgroundColor: c.card,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
+          // 2x2 KPI Summary Cards
+          Row(
+            children: [
+              _kpiStayCard(c, label: 'اقامتگاه فعال', value: faFormatInt(activeCount), icon: Icons.villa_rounded, color: const Color(0xFF10B981)),
+              const SizedBox(width: 8),
+              _kpiStayCard(c, label: 'در انتظار تأیید', value: faFormatInt(pendingCount), icon: Icons.hourglass_top_rounded, color: const Color(0xFFF59E0B)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _kpiStayCard(c, label: 'رزروهای فعال', value: faFormatInt(bookingCount), icon: Icons.event_available_rounded, color: const Color(0xFF3B82F6)),
+              const SizedBox(width: 8),
+              _kpiStayCard(c, label: 'درآمد کل', value: revLabel, icon: Icons.account_balance_wallet_rounded, color: const Color(0xFFEC4899)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // CTA Buttons
           Row(
             children: [
               Expanded(
@@ -8524,7 +8646,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                     backgroundColor: const Color(0xFFEC4899),
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    minimumSize: const Size.fromHeight(48),
+                    minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () async {
@@ -8539,7 +8661,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                     'ثبت اقامتگاه (ویزارد ۱۷ مرحله)',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -8549,8 +8671,8 @@ class _BookingsTabState extends State<_BookingsTab> {
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: c.primary,
-                    side: BorderSide(color: c.primary.withValues(alpha: 0.5)),
-                    minimumSize: const Size.fromHeight(48),
+                    side: BorderSide(color: c.primary.withValues(alpha: 0.45)),
+                    minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () => Navigator.push(
@@ -8561,50 +8683,133 @@ class _BookingsTabState extends State<_BookingsTab> {
                   label: const Text(
                     'نمای کاربر',
                     maxLines: 1,
-                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          if (_stays.isEmpty)
+          // Search Bar
+          TextField(
+            controller: _staySearchCtrl,
+            onChanged: (_) => setState(() {}),
+            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'جستجو در نام اقامتگاه، شهر یا کد میزبان...',
+              hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary),
+              prefixIcon: Icon(Icons.search_rounded, color: c.primary, size: 20),
+              suffixIcon: _staySearchCtrl.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () => setState(() => _staySearchCtrl.clear()),
+                    )
+                  : null,
+              filled: true,
+              fillColor: c.card,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Filter Chips
+          SizedBox(
+            height: 36,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: filterChips.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (_, i) {
+                final f = filterChips[i];
+                final sel = _stayFilter == f.id;
+                return ChoiceChip(
+                  selected: sel,
+                  selectedColor: const Color(0xFF0F172A),
+                  backgroundColor: c.card,
+                  side: BorderSide(color: sel ? const Color(0xFF0F172A) : c.cardBorder),
+                  label: Text(
+                    f.label,
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontFamilyFallback: const ['Shabnam'],
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: sel ? Colors.white : c.textSecondary,
+                    ),
+                  ),
+                  onSelected: (_) => setState(() => _stayFilter = f.id),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (filtered.isEmpty)
             const Padding(
-              padding: EdgeInsets.only(top: 32),
+              padding: EdgeInsets.only(top: 28),
               child: KaraEmpty(
                 icon: Icons.villa_outlined,
                 title: 'هنوز اقامتگاهی ثبت نشده است',
-                message: 'با دکمه «ثبت اقامتگاه جدید» اولین اقامتگاه را با عکس، قیمت و قوانین اضافه کنید.',
+                message: 'با دکمه «ثبت اقامتگاه (ویزارد ۱۷ مرحله)» اولین اقامتگاه را با عکس، نرخ فصلی و قوانین اضافه کنید.',
               ),
             )
           else
-            ..._stays.map((s) {
+            ...filtered.map((s) {
               final id = int.tryParse('${s['id']}') ?? 0;
-              final active = '${s['status'] ?? 'active'}' == 'active';
+              final status = '${s['status'] ?? 'active'}';
+              final active = status == 'active';
+              final isPending = status == 'pending';
+              final isPremium = s['premium'] == true || s['featured'] == true;
+              final isInstant = s['instant_book'] == true;
+              final disc = int.tryParse('${s['discount_percent'] ?? 0}') ?? 0;
+              final rating = double.tryParse('${s['rating'] ?? 0}') ?? 0;
               final imgs = ((s['images'] as List?) ?? []).map((e) => '$e').where((e) => e.isNotEmpty).toList();
               final price = int.tryParse('${s['price_per_night'] ?? 0}') ?? 0;
               return Container(
-                margin: const EdgeInsets.only(bottom: 10),
+                margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: c.card,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: active ? c.cardBorder : c.danger.withValues(alpha: 0.35)),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isPending
+                        ? const Color(0xFFF59E0B).withValues(alpha: 0.55)
+                        : (active ? c.cardBorder : c.danger.withValues(alpha: 0.35)),
+                  ),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            width: 64,
-                            height: 64,
-                            color: c.surface,
-                            child: imgs.isNotEmpty
-                                ? Image.network(imgs.first, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.villa_rounded, color: c.primary, size: 28))
-                                : Icon(Icons.villa_rounded, color: c.primary, size: 28),
+                          borderRadius: BorderRadius.circular(14),
+                          child: SizedBox(
+                            width: 78,
+                            height: 78,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                imgs.isNotEmpty
+                                    ? Image.network(imgs.first, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: c.surface, child: Icon(Icons.villa_rounded, color: c.primary, size: 30)))
+                                    : Container(color: c.surface, child: Icon(Icons.villa_rounded, color: c.primary, size: 30)),
+                                if (disc > 0)
+                                  Positioned(
+                                    top: 4,
+                                    right: 4,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                      decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(6)),
+                                      child: Text('${faFormatInt(disc)}٪', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -8612,11 +8817,38 @@ class _BookingsTabState extends State<_BookingsTab> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              Wrap(
+                                spacing: 5,
+                                runSpacing: 4,
+                                children: [
+                                  if (isPending)
+                                    _miniStayBadge('در انتظار تأیید', const Color(0xFFF59E0B)),
+                                  if (isPremium)
+                                    _miniStayBadge('ممتاز', const Color(0xFFD97706)),
+                                  if (isInstant)
+                                    _miniStayBadge('رزرو فوری', const Color(0xFF10B981)),
+                                  if (!active && !isPending)
+                                    _miniStayBadge('غیرفعال', c.danger),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
                               Text('${s['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
                               const SizedBox(height: 3),
-                              Text('${s['city'] ?? ''} • تا ${faFormatInt(int.tryParse('${s['max_guests'] ?? 2}') ?? 2)} مهمان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                              Text(
+                                '${s['city'] ?? ''} · میزبان: ${s['host_kara_id'] ?? 'K-$id'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary),
+                              ),
                               const SizedBox(height: 4),
-                              Text('${faFormatInt(price)} تومان / شب', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: c.primary)),
+                              Row(
+                                children: [
+                                  Text('${faFormatInt(price)} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w900, color: c.primary)),
+                                  const Spacer(),
+                                  const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+                                  Text(faDigits(rating.toStringAsFixed(1)), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -8627,33 +8859,75 @@ class _BookingsTabState extends State<_BookingsTab> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
+                        if (isPending) ...[
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF10B981),
+                                minimumSize: const Size.fromHeight(36),
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: () => _moderateStay(id, {'action': 'approve'}, 'اقامتگاه تأیید و منتشر شد.'),
+                              icon: const Icon(Icons.check_rounded, size: 15),
+                              label: const Text('تأیید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ] else ...[
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: isPremium ? const Color(0xFFD97706) : c.textSecondary,
+                                side: BorderSide(color: isPremium ? const Color(0xFFF59E0B) : c.cardBorder),
+                                minimumSize: const Size.fromHeight(36),
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: () => _moderateStay(id, {'premium': !isPremium}, isPremium ? 'نشان ممتاز برداشته شد.' : 'نشان ممتاز فعال شد.'),
+                              icon: Icon(isPremium ? Icons.star_rounded : Icons.star_outline_rounded, size: 15),
+                              label: const Text('ممتاز', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700)),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                         Expanded(
                           child: OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: c.primary,
                               side: BorderSide(color: c.primary.withValues(alpha: 0.4)),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                              minimumSize: const Size.fromHeight(36),
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            onPressed: () => _editStay(s),
-                            icon: const Icon(Icons.edit_rounded, size: 16),
-                            label: const Text('ویرایش', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700)),
+                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StayDetailScreen(listingId: id, initialData: s))),
+                            icon: const Icon(Icons.visibility_outlined, size: 15),
+                            label: const Text('مشاهده', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700)),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: c.danger,
-                              side: BorderSide(color: c.danger.withValues(alpha: 0.4)),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                              foregroundColor: c.textPrimary,
+                              side: BorderSide(color: c.cardBorder),
+                              minimumSize: const Size.fromHeight(36),
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            onPressed: () => _deleteStay(id),
-                            icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                            label: const Text('حذف', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700)),
+                            onPressed: () => _editStay(s),
+                            icon: const Icon(Icons.edit_rounded, size: 15),
+                            label: const Text('ویرایش', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700)),
                           ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => _deleteStay(id),
+                          icon: Icon(Icons.delete_outline_rounded, size: 19, color: c.danger),
                         ),
                       ],
                     ),
