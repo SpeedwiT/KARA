@@ -6106,7 +6106,58 @@ class _AdsTabState extends State<_AdsTab> {
   String _category = 'digital';
   bool _featured = false;
   bool _vip = false;
+  String _condition = 'در حد نو';
+  bool _exchangeable = false;
+  bool _uploadingAdImage = false;
   final List<String> _images = [];
+
+  String _resolveAdImgUrl(String raw) {
+    final r = raw.trim();
+    if (r.isEmpty) return '';
+    if (r.startsWith('http://') || r.startsWith('https://')) return r;
+    final base = context.read<AppProvider>().api.baseUrl;
+    return r.startsWith('/') ? '$base$r' : '$base/$r';
+  }
+
+  Future<void> _pickAdImages() async {
+    if (_uploadingAdImage) return;
+    try {
+      final picker = ImagePicker();
+      List<XFile> picked = [];
+      try {
+        picked = await picker.pickMultiImage(imageQuality: 85);
+      } catch (_) {
+        final single = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+        if (single != null) picked = [single];
+      }
+      if (picked.isEmpty || !mounted) return;
+      setState(() => _uploadingAdImage = true);
+      final api = context.read<AppProvider>().api;
+      int added = 0;
+      for (final x in picked) {
+        try {
+          final res = await api.uploadFile('/api/forms/upload', 'file', x.path);
+          final url = '${res['url'] ?? ''}'.trim();
+          if (url.isNotEmpty && mounted) {
+            setState(() => _images.add(url));
+            added++;
+          }
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() => _uploadingAdImage = false);
+      if (added > 0) {
+        karaToast(context, '${faFormatInt(added)} تصویر با موفقیت آپلود شد.');
+      } else {
+        karaToast(context, 'آپلود تصویر ناموفق بود.', error: true);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _uploadingAdImage = false);
+        karaToast(context, 'انتخاب تصویر ناموفق بود.', error: true);
+      }
+    }
+  }
 
 
   final _titleCtrl = TextEditingController();
@@ -6218,6 +6269,10 @@ class _AdsTabState extends State<_AdsTab> {
         'images': _images,
         'featured': _featured,
         'vip': _vip,
+        'specs': {
+          'condition': _condition,
+          'exchangeable': _exchangeable,
+        },
       });
       if (!mounted) return;
       karaToast(context, '${res['message'] ?? 'آگهی با اعتبار ۳۰ روزه منتشر شد.'}');
@@ -6494,42 +6549,51 @@ class _AdsTabState extends State<_AdsTab> {
                       ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => setState(() => _sub = 0),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.storefront_rounded, size: 15, color: _sub == 0 ? Colors.white : c.textSecondary),
-                              const SizedBox(width: 5),
-                              Text('آگهی‌ها (${faFormatInt(int.tryParse('${_counts['all'] ?? _ads.length}') ?? 0)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: _sub == 0 ? Colors.white : c.textSecondary)),
-                            ],
+                  Positioned.fill(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(() => _sub = 0),
+                            child: Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.storefront_rounded, size: 15, color: _sub == 0 ? Colors.white : c.textSecondary),
+                                  const SizedBox(width: 5),
+                                  Text('آگهی‌ها (${faFormatInt(int.tryParse('${_counts['all'] ?? _ads.length}') ?? 0)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: _sub == 0 ? Colors.white : c.textSecondary)),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            setState(() {
-                              if (_sub != 1 && _editingId == null) _resetForm();
-                              _sub = 1;
-                            });
-                          },
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.add_box_rounded, size: 15, color: _sub == 1 ? Colors.white : c.textSecondary),
-                              const SizedBox(width: 5),
-                              Text(_editingId != null ? 'ویرایش آگهی' : 'ثبت آگهی جدید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: _sub == 1 ? Colors.white : c.textSecondary)),
-                            ],
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              setState(() {
+                                if (_sub != 1 && _editingId == null) _resetForm();
+                                _sub = 1;
+                              });
+                            },
+                            child: Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.add_box_rounded, size: 15, color: _sub == 1 ? Colors.white : c.textSecondary),
+                                  const SizedBox(width: 5),
+                                  Text(_editingId != null ? 'ویرایش آگهی' : 'ثبت آگهی جدید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: _sub == 1 ? Colors.white : c.textSecondary)),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               );
@@ -6689,22 +6753,87 @@ class _AdsTabState extends State<_AdsTab> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
+                            const SizedBox(height: 12),
+                            // Row 1: Primary decision actions (equal width)
+                            Row(
                               children: [
-                                _adActionBtn(c, 'جزئیات', Icons.visibility_rounded, c.textPrimary, () => _showDetailSheet(ad)),
-                                if (status != 'approved') _adActionBtn(c, 'تأیید', Icons.check_rounded, c.success, () => _moderate(ad, 'approve')),
-                                if (status != 'rejected') _adActionBtn(c, 'رد', Icons.close_rounded, c.danger, () => _showRejectDialog(ad)),
-                                _adActionBtn(c, 'تمدید ۳۰ روزه', Icons.autorenew_rounded, c.primary, () => _moderate(ad, 'renew')),
-                                _adActionBtn(c, 'ویرایش', Icons.edit_rounded, const Color(0xFF3B82F6), () => _editAd(ad)),
-                                _adActionBtn(c, 'حذف', Icons.delete_outline_rounded, c.danger, () => _moderate(ad, 'delete')),
+                                if (status != 'approved') ...[
+                                  Expanded(
+                                    flex: 3,
+                                    child: _adActionBtn(
+                                      c,
+                                      'تأیید و انتشار',
+                                      Icons.check_circle_rounded,
+                                      c.success,
+                                      () => _moderate(ad, 'approve'),
+                                      filled: true,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                if (status != 'rejected') ...[
+                                  Expanded(
+                                    flex: 2,
+                                    child: _adActionBtn(
+                                      c,
+                                      'رد آگهی',
+                                      Icons.cancel_rounded,
+                                      c.danger,
+                                      () => _showRejectDialog(ad),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(
+                                  flex: 2,
+                                  child: _adActionBtn(
+                                    c,
+                                    'جزئیات',
+                                    Icons.visibility_rounded,
+                                    c.primary,
+                                    () => _showDetailSheet(ad),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            // Row 2: Secondary management actions (balanced 3-column grid)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _adActionBtn(
+                                    c,
+                                    'تمدید ۳۰ روز',
+                                    Icons.autorenew_rounded,
+                                    const Color(0xFF0EA5E9),
+                                    () => _moderate(ad, 'renew'),
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: _adActionBtn(
+                                    c,
+                                    'ویرایش',
+                                    Icons.edit_rounded,
+                                    const Color(0xFF8B5CF6),
+                                    () => _editAd(ad),
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: _adActionBtn(
+                                    c,
+                                    'حذف',
+                                    Icons.delete_outline_rounded,
+                                    c.danger,
+                                    () => _moderate(ad, 'delete'),
+                                  ),
+                                ),
                               ],
                             ),
                           ],
                         ),
-                      );
+                      ).animate().fadeIn(delay: (i.clamp(0, 6) * 35).ms, duration: 240.ms).slideY(begin: 0.05, end: 0);
                     },
                   ),
                 ),
@@ -6713,24 +6842,63 @@ class _AdsTabState extends State<_AdsTab> {
     );
   }
 
-  Widget _adActionBtn(KaraColors c, String label, IconData icon, Color color, VoidCallback onTap) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 4),
-            Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: color)),
-          ],
+  Widget _adActionBtn(
+    KaraColors c,
+    String label,
+    IconData icon,
+    Color color,
+    VoidCallback onTap, {
+    bool filled = false,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            gradient: filled
+                ? LinearGradient(
+                    colors: [color, color.withValues(alpha: 0.82)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  )
+                : null,
+            color: filled ? null : color.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: filled ? color.withValues(alpha: 0.6) : color.withValues(alpha: 0.3),
+              width: filled ? 1.2 : 1,
+            ),
+            boxShadow: filled
+                ? [BoxShadow(color: color.withValues(alpha: 0.28), blurRadius: 8, offset: const Offset(0, 3))]
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 14.5, color: filled ? Colors.white : color),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontFamilyFallback: const ['Shabnam'],
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: filled ? Colors.white : color,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -6784,33 +6952,86 @@ class _AdsTabState extends State<_AdsTab> {
                 ],
               ),
               const SizedBox(height: 10),
-              _adField(c, 'توضیحات کامل آگهی', _descCtrl, hint: 'وضعیت کالا، شرایط معامله و جزئیات مهم...', maxLines: 4),
+              Text('وضعیت کالا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: ['نو', 'در حد نو', 'کارکرده', 'نیاز به تعمیر'].map((cond) {
+                  final sel = _condition == cond;
+                  return GestureDetector(
+                    onTap: () => setState(() => _condition = cond),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: sel ? c.primary : c.surface,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: sel ? c.primary : c.cardBorder),
+                      ),
+                      child: Text(
+                        cond,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontFamilyFallback: const ['Shabnam'],
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: sel ? Colors.white : c.textSecondary,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(child: _adField(c, 'لینک تصویر آگهی', _imageUrlCtrl, hint: 'https://...', ltr: true)),
-                  const SizedBox(width: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 19),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: c.primary, foregroundColor: Colors.white, minimumSize: const Size(64, 42), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      onPressed: () {
-                        final u = _imageUrlCtrl.text.trim();
-                        if (u.isEmpty) return;
-                        setState(() {
-                          _images.add(u);
-                          _imageUrlCtrl.clear();
-                        });
-                      },
-                      child: const Text('افزودن', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800)),
+              _adField(c, 'توضیحات کامل آگهی', _descCtrl, hint: 'وضعیت کالا، شرایط معامله و جزئیات مهم...', maxLines: 4),
+              const SizedBox(height: 12),
+              Text('تصاویر آگهی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+              const SizedBox(height: 8),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _uploadingAdImage ? null : _pickAdImages,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [c.primary.withValues(alpha: 0.12), c.surface],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.primary.withValues(alpha: 0.4), width: 1.2),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_uploadingAdImage) ...[
+                          SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4, color: c.primary)),
+                          const SizedBox(height: 6),
+                          Text('در حال آپلود تصاویر...', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                        ] else ...[
+                          Icon(Icons.add_photo_alternate_rounded, color: c.primary, size: 28),
+                          const SizedBox(height: 5),
+                          Text('انتخاب عکس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                          Text(
+                            _images.isEmpty
+                                ? 'امکان انتخاب همزمان چند تصویر'
+                                : '${faFormatInt(_images.length)} تصویر ثبت شده — برای افزودن بیشتر کلیک کنید',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
               if (_images.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 SizedBox(
-                  height: 70,
+                  height: 86,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _images.length,
@@ -6818,22 +7039,53 @@ class _AdsTabState extends State<_AdsTab> {
                     itemBuilder: (_, idx) => Stack(
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.network(_images[idx], width: 80, height: 70, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: 80, height: 70, color: c.surface, child: Icon(Icons.broken_image_rounded, color: c.textSecondary))),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: 96,
+                            height: 86,
+                            decoration: BoxDecoration(
+                              border: Border.all(color: idx == 0 ? c.primary : c.cardBorder, width: idx == 0 ? 1.8 : 1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Image.network(
+                              _resolveAdImgUrl(_images[idx]),
+                              width: 96,
+                              height: 86,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(width: 96, height: 86, color: c.surface, child: Icon(Icons.broken_image_rounded, color: c.textSecondary)),
+                            ),
+                          ),
                         ),
+                        if (idx == 0)
+                          Positioned(
+                            bottom: 4,
+                            right: 4,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(6)),
+                              child: const Text('کاور', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                            ),
+                          ),
                         Positioned(
-                          top: 2,
-                          right: 2,
+                          top: 4,
+                          left: 4,
                           child: InkWell(
                             onTap: () => setState(() => _images.removeAt(idx)),
-                            child: Container(padding: const EdgeInsets.all(2), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(Icons.close_rounded, size: 12, color: Colors.white)),
+                            child: Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: const Icon(Icons.close_rounded, size: 13, color: Colors.white)),
                           ),
                         ),
                       ],
-                    ),
+                    ).animate().fadeIn(duration: 180.ms).scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1)),
                   ),
                 ),
               ],
+              const SizedBox(height: 8),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text('امکان معاوضه وجود دارد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textPrimary)),
+                value: _exchangeable,
+                onChanged: (v) => setState(() => _exchangeable = v),
+              ),
               const SizedBox(height: 8),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -8112,42 +8364,48 @@ class _BookingsTabState extends State<_BookingsTab> {
                       ),
                     ),
                   ),
-                  Row(
-                    children: List.generate(subLabels.length, (idx) {
-                      final sel = _sub == idx;
-                      return Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            setState(() {
-                              if (idx == 1 && _sub != 1 && _editingId == null) _resetForm();
-                              _sub = idx;
-                            });
-                          },
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(subLabels[idx].icon, size: 15, color: sel ? Colors.white : c.textSecondary),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  subLabels[idx].label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontFamilyFallback: const ['Shabnam'],
-                                    fontSize: 10.5,
-                                    fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
-                                    color: sel ? Colors.white : c.textSecondary,
+                  Positioned.fill(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: List.generate(subLabels.length, (idx) {
+                        final sel = _sub == idx;
+                        return Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              setState(() {
+                                if (idx == 1 && _sub != 1 && _editingId == null) _resetForm();
+                                _sub = idx;
+                              });
+                            },
+                            child: Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(subLabels[idx].icon, size: 15, color: sel ? Colors.white : c.textSecondary),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      subLabels[idx].label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'Poppins',
+                                        fontFamilyFallback: const ['Shabnam'],
+                                        fontSize: 10.5,
+                                        fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                                        color: sel ? Colors.white : c.textSecondary,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      );
-                    }),
+                        );
+                      }),
+                    ),
                   ),
                 ],
               );
@@ -8463,7 +8721,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'انتخاب عکس از گالری گوشی',
+                          'انتخاب عکس',
                           style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary),
                         ),
                         const SizedBox(height: 2),
@@ -11482,13 +11740,14 @@ class _OrdersTabState extends State<_OrdersTab> {
                                                   Icon(Icons.category_rounded, size: 14, color: c.textSecondary),
                                                   const SizedBox(width: 6),
                                                   Text('نوع / دسته‌بندی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
-                                                  const Spacer(),
-                                                  Flexible(
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
                                                     child: Text(
                                                       categoryName.isNotEmpty && categoryName != kindLabel ? '$kindLabel • $categoryName' : kindLabel,
+                                                      textAlign: TextAlign.left,
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
-                                                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: c.primary),
+                                                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.primary),
                                                     ),
                                                   ),
                                                 ],

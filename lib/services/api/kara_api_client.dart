@@ -371,17 +371,90 @@ class KaraApiClient {
   Future<Map<String, dynamic>> favoriteClassified(int id, bool favorite) async =>
       _post('/api/classifieds/$id/favorite', {'favorite': favorite});
 
+  Future<Map<String, dynamic>> getClassifiedFavorites() async =>
+      _get('/api/classifieds/favorites');
+
+  Future<Map<String, dynamic>> getClassifiedNotes() async =>
+      _get('/api/classifieds/notes');
+
+  Future<Map<String, dynamic>> saveClassifiedNote(int adId, String note) async =>
+      _post('/api/classifieds/$adId/note', {'note': note});
+
+  Future<Map<String, dynamic>> reportClassified(int adId, String reason, {String note = ''}) async =>
+      _post('/api/classifieds/$adId/report', {'reason': reason, 'note': note});
+
+  Future<Map<String, dynamic>> getClassifiedChats() async =>
+      _get('/api/classifieds/chats');
+
+  Future<Map<String, dynamic>> openClassifiedChat(int adId) async =>
+      _post('/api/classifieds/$adId/chat', const {});
+
+  Future<Map<String, dynamic>> getClassifiedChatMessages(String threadId) async =>
+      _get('/api/classifieds/chats/$threadId/messages');
+
+  Future<Map<String, dynamic>> sendClassifiedChatMessage(String threadId, {String text = '', String attachmentUrl = ''}) async =>
+      _post('/api/classifieds/chats/$threadId/messages', {
+        'text': text,
+        if (attachmentUrl.isNotEmpty) 'attachment_url': attachmentUrl,
+      });
+
   // ------------------------------------------------------------------ stay
 
-  Future<Map<String, dynamic>> getHotels({String? city, String? checkIn, String? checkOut, int? guests}) async =>
+  Future<Map<String, dynamic>> getHotels({
+    String? city,
+    String? checkIn,
+    String? checkOut,
+    int? guests,
+    String? kind,
+    String? tag,
+    String? q,
+  }) async =>
       _get('/api/hotels', {
         if (city != null && city.isNotEmpty) 'city': city,
         if (checkIn != null && checkIn.isNotEmpty) 'check_in': checkIn,
         if (checkOut != null && checkOut.isNotEmpty) 'check_out': checkOut,
-        if (guests != null) 'guests': '$guests',
+        if (guests != null && guests > 0) 'guests': '$guests',
+        if (kind != null && kind.isNotEmpty) 'kind': kind,
+        if (tag != null && tag.isNotEmpty) 'tag': tag,
+        if (q != null && q.isNotEmpty) 'q': q,
       });
 
   Future<Map<String, dynamic>> getHotel(int id) async => _get('/api/hotels/$id');
+
+  Future<Map<String, dynamic>> getStayFavorites() async => _get('/api/hotels/favorites');
+
+  Future<Map<String, dynamic>> toggleStayFavorite(int id) async =>
+      _post('/api/hotels/$id/favorite', {});
+
+  Future<Map<String, dynamic>> submitStay(Map<String, dynamic> data) async =>
+      _post('/api/hotels/submit', data);
+
+  Future<Map<String, dynamic>> addStayReview(int id, Map<String, dynamic> data) async =>
+      _post('/api/hotels/$id/review', data);
+
+  Future<Map<String, dynamic>> getStayChats() async => _get('/api/hotels/chats');
+
+  Future<Map<String, dynamic>> openStayChat(int listingId) async =>
+      _post('/api/hotels/$listingId/chat', {});
+
+  Future<Map<String, dynamic>> getStayChatMessages(String threadId) async =>
+      _get('/api/hotels/chats/$threadId/messages');
+
+  Future<Map<String, dynamic>> sendStayChatMessage(
+    String threadId, {
+    String text = '',
+    String attachmentUrl = '',
+  }) async =>
+      _post('/api/hotels/chats/$threadId/messages', {
+        if (text.isNotEmpty) 'text': text,
+        if (attachmentUrl.isNotEmpty) 'attachment_url': attachmentUrl,
+      });
+
+  Future<Map<String, dynamic>> adminModerateStay(int id, Map<String, dynamic> data) async =>
+      _post('/api/admin/stays/$id/moderate', data);
+
+  Future<Map<String, dynamic>> adminUpdateBookingStatus(int id, String status) async =>
+      _post('/api/admin/bookings/$id/status', {'status': status});
 
   Future<Map<String, dynamic>> bookHotel(Map<String, dynamic> data) async =>
       _post('/api/hotels/book', data);

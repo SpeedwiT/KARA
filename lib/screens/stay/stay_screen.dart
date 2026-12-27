@@ -1,19 +1,18 @@
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
-import 'package:shamsi_date/shamsi_date.dart';
-import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
-import '../../widgets/kara_kit.dart';
+import '../classifieds/divar_map_picker.dart';
+import 'stay_chat_screen.dart';
+import 'stay_data.dart';
+import 'stay_detail_screen.dart';
+import 'stay_wizard_screen.dart';
 
-/// رزرو اقامت — hotels, villas and short stays.
-///
-/// The list, the detail page, the Jalali date picker and the booking are all
-/// served by `/api/hotels*`. A confirmed booking returns a voucher code that
-/// the guest shows at the property; the same bookings list is available in the
-/// "my bookings" tab.
+/// KARA Stays — standalone Jajiga-inspired accommodation hub with 4 animated tabs:
+/// خانه · علاقه‌مندی‌ها · میزبان شوید · رزروهای من
 class StayScreen extends StatefulWidget {
   const StayScreen({super.key});
 
@@ -21,26 +20,51 @@ class StayScreen extends StatefulWidget {
   State<StayScreen> createState() => _StayScreenState();
 }
 
-class _StayScreenState extends State<StayScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabCtrl;
-  List<Map<String, dynamic>> _listings = [];
+class _StayScreenState extends State<StayScreen> {
+  int _nav = 0; // 0: home, 1: favs, 2: host wizard shortcut, 3: bookings/chats
+  List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _favs = [];
   List<Map<String, dynamic>> _bookings = [];
+  List<Map<String, dynamic>> _chats = [];
   List<String> _cities = [];
+  String _city = '';
+  String _selectedKind = '';
+  String _selectedTag = '';
+  String _lastMinuteCity = '';
+  final _searchCtrl = TextEditingController();
   bool _loading = true;
   String? _error;
-  String _city = '';
+
+  // Live countdown timer for Last-Minute Deals
+  Timer? _countdownTimer;
+  Duration _remaining = const Duration(hours: 3, minutes: 29, seconds: 45);
 
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 2, vsync: this);
     _load();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_remaining.inSeconds > 1) {
+          _remaining = Duration(seconds: _remaining.inSeconds - 1);
+        } else {
+          _remaining = const Duration(hours: 4);
+        }
+      });
+    });
   }
 
   @override
   void dispose() {
-    _tabCtrl.dispose();
+    _countdownTimer?.cancel();
+    _searchCtrl.dispose();
     super.dispose();
+  }
+
+  List<Map<String, dynamic>> _toList(dynamic v) {
+    if (v is List) return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    return [];
   }
 
   Future<void> _load() async {
@@ -53,34 +77,74 @@ class _StayScreenState extends State<StayScreen> with SingleTickerProviderStateM
       return;
     }
     try {
-      final data = await app.api.getHotels(city: _city.isEmpty ? null : _city);
+      final data = await app.api.getHotels(
+        city: _city.isEmpty ? null : _city,
+        kind: _selectedKind.isEmpty ? null : _selectedKind,
+        tag: _selectedTag.isEmpty ? null : _selectedTag,
+        q: _searchCtrl.text.trim().isEmpty ? null : _searchCtrl.text.trim(),
+      );
       if (!mounted) return;
       setState(() {
-        _listings = _list(data['items']);
-        final raw = data['cities'];
-        _cities = raw is List ? raw.map((e) => '$e').toList() : [];
+        _items = _toList(data['items']);
+        _cities = (data['cities'] is List) ? (data['cities'] as List).map((e) => '$e').toList() : [];
         _error = null;
         _loading = false;
       });
-      _loadBookings();
-    } catch (e) {
+      _loadExtras();
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'دریافت اقامتگاه‌ها ممکن نشد. اتصال اینترنت را بررسی کنید.';
         _loading = false;
+        _error = 'دریافت اقامتگاه‌ها ممکن نشد. اتصال اینترنت را بررسی کنید.';
       });
     }
   }
 
-  Future<void> _loadBookings() async {
-    final app = context.read<AppProvider>();
+  Future<void> _loadExtras() async {
+    final api = context.read<AppProvider>().api;
     try {
-      final data = await app.api.getBookings();
-      if (!mounted) return;
-      setState(() => _bookings = _list(data['items']));
+      final b = await api.getBookings();
+      if (mounted) setState(() => _bookings = _toList(b['items']));
+    } catch (_) {}
+    try {
+      final f = await api.getStayFavorites();
+      if (mounted) setState(() => _favs = _toList(f['items']));
+    } catch (_) {}
+    try {
+      final ch = await api.getStayChats();
+      if (mounted) setState(() => _chats = _toList(ch['items']));
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFav(Map<String, dynamic> item) async {
+    final id = int.tryParse('${item['id']}') ?? 0;
+    if (id <= 0) return;
+    final next = !(item['favorite'] == true);
+    setState(() => item['favorite'] = next);
+    try {
+      await context.read<AppProvider>().api.toggleStayFavorite(id);
+      _loadExtras();
     } catch (_) {
-      // A failed bookings fetch must not break the listings screen.
+      if (mounted) setState(() => item['favorite'] = !next);
     }
+  }
+
+  void _openDetail(Map<String, dynamic> item) async {
+    final id = int.tryParse('${item['id']}') ?? 0;
+    if (id <= 0) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => StayDetailScreen(listingId: id, initialData: item)),
+    );
+    _load();
+  }
+
+  void _openWizard() async {
+    final added = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const StayWizardScreen()),
+    );
+    if (added == true) _load();
   }
 
   @override
@@ -88,1041 +152,670 @@ class _StayScreenState extends State<StayScreen> with SingleTickerProviderStateM
     final c = KaraColors.of(context);
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(
-        backgroundColor: c.bg,
-        surfaceTintColor: Colors.transparent,
-        centerTitle: true,
-        title: const Text('رزرو اقامت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
-        actions: [
-          IconButton(
-            tooltip: 'به‌روزرسانی',
-            onPressed: _load,
-            icon: Icon(Icons.refresh_rounded, color: c.primary),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: c.primary))
-          : Column(
-              children: [
-                TabBar(
-                  controller: _tabCtrl,
-                  labelColor: c.primary,
-                  unselectedLabelColor: c.textSecondary,
-                  indicatorColor: c.primary,
-                  indicatorWeight: 3,
-                  labelStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold, fontSize: 14),
-                  unselectedLabelStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14),
-                  tabs: const [Tab(text: 'اقامتگاه‌ها'), Tab(text: 'رزروهای من')],
+          : _error != null
+              ? _errorView(c)
+              : IndexedStack(
+                  index: _nav == 2 ? 0 : (_nav == 3 ? 2 : _nav),
+                  children: [
+                    _buildHome(c),
+                    _buildFavorites(c),
+                    _buildBookingsAndChats(c),
+                  ],
                 ),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabCtrl,
-                    children: [
-                      _error != null && _listings.isEmpty
-                          ? _ErrorView(message: _error!, onRetry: _load)
-                          : _ListingsView(
-                              listings: _listings,
-                              cities: _cities,
-                              selectedCity: _city,
-                              onCity: (v) {
-                                setState(() => _city = v);
-                                _load();
-                              },
-                              onOpen: _openListing,
-                            ),
-                      _BookingsView(bookings: _bookings, onRefresh: _loadBookings),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
-
-  void _openListing(Map<String, dynamic> listing) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => _StayDetail(listing: listing, onBooked: _loadBookings),
-      ),
-    );
-  }
-}
-
-/// The list of properties.
-class _ListingsView extends StatelessWidget {
-  final List<Map<String, dynamic>> listings;
-  final List<String> cities;
-  final String selectedCity;
-  final ValueChanged<String> onCity;
-  final ValueChanged<Map<String, dynamic>> onOpen;
-
-  const _ListingsView({
-    required this.listings,
-    required this.cities,
-    required this.selectedCity,
-    required this.onCity,
-    required this.onOpen,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    if (listings.isEmpty) {
-      return const KaraEmpty(
-        icon: Icons.hotel_rounded,
-        title: 'اقامتگاهی برای نمایش نیست',
-        message: 'در حال حاضر اقامتگاهی فعال در این شهر ثبت نشده است. کمی دیگر سر بزنید.',
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: () async {},
-      color: c.primary,
-      backgroundColor: c.card,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          if (cities.isNotEmpty) ...[
-            SizedBox(
-              height: 42,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  KaraFilterTab(label: 'همه شهرها', selected: selectedCity.isEmpty, onTap: () => onCity('')),
-                  ...cities.map((city) => Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: KaraFilterTab(
-                          label: city,
-                          selected: selectedCity == city,
-                          onTap: () => onCity(city),
-                        ),
-                      )),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-          ...List.generate(listings.length, (i) {
-            final item = listings[i];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: _ListingCard(item: item, onTap: () => onOpen(item))
-                  .animate(delay: (i * 60).ms)
-                  .fadeIn(duration: 400.ms)
-                  .slideY(begin: 0.09, end: 0, curve: Curves.easeOutCubic),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-}
-
-/// A property card with its photo gallery.
-class _ListingCard extends StatelessWidget {
-  final Map<String, dynamic> item;
-  final VoidCallback onTap;
-  const _ListingCard({required this.item, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    final images = _list(item['images']);
-    final price = num.tryParse('${item['price_per_night'] ?? 0}') ?? 0;
-    final oldPrice = num.tryParse('${item['old_price'] ?? 0}') ?? 0;
-    final discount = num.tryParse('${item['discount_percent'] ?? 0}') ?? 0;
-    final rating = num.tryParse('${item['rating'] ?? 0}')?.toDouble() ?? 0;
-
-    return KaraCard(
-      onTap: onTap,
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            child: SizedBox(
-              height: 170,
-              child: images.isEmpty
-                  ? _NoPhoto(c: c)
-                  : PageView.builder(
-                      itemCount: images.length,
-                      itemBuilder: (_, i) => CachedNetworkImage(
-                        imageUrl: '${images[i]}',
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) => _NoPhoto(c: c),
-                        errorWidget: (_, __, ___) => _NoPhoto(c: c),
-                      ),
-                    ),
-            ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          decoration: BoxDecoration(
+            color: c.surface,
+            border: Border(top: BorderSide(color: c.cardBorder)),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: [
+              _navBtn(c, 0, Icons.home_rounded, 'خانه'),
+              _navBtn(c, 1, Icons.favorite_rounded, 'علاقه‌مندی'),
+              _navBtn(c, 2, Icons.add_home_work_rounded, 'میزبان شوید', accent: true),
+              _navBtn(c, 3, Icons.luggage_rounded, 'رزرو و چت'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _navBtn(KaraColors c, int idx, IconData icon, String label, {bool accent = false}) {
+    final sel = _nav == idx;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          if (idx == 2) {
+            _openWizard();
+          } else {
+            setState(() => _nav = idx);
+            if (idx == 1 || idx == 3) _loadExtras();
+          }
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          decoration: BoxDecoration(
+            color: sel ? c.primary.withValues(alpha: 0.12) : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 22, color: accent ? const Color(0xFFF59E0B) : (sel ? c.primary : c.textSecondary)),
+              const SizedBox(height: 2),
+              Text(label,
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontFamilyFallback: const ['Shabnam'],
+                    fontSize: 10.5,
+                    fontWeight: sel || accent ? FontWeight.w800 : FontWeight.w500,
+                    color: accent ? const Color(0xFFF59E0B) : (sel ? c.primary : c.textSecondary),
+                  )),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _errorView(KaraColors c) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off_rounded, size: 52, color: c.textSecondary),
+              const SizedBox(height: 10),
+              Text(_error!, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary)),
+              const SizedBox(height: 14),
+              FilledButton(onPressed: _load, child: const Text('تلاش مجدد')),
+            ],
+          ),
+        ),
+      );
+
+  Widget _buildHome(KaraColors c) {
+    final premium = _items.where((x) => x['premium'] == true).toList();
+    final lastMin = _items.where((x) {
+      final hasDeal = (x['last_minute'] == true) || ((int.tryParse('${x['discount_percent'] ?? 0}') ?? 0) > 0);
+      if (!hasDeal) return false;
+      if (_lastMinuteCity.isNotEmpty) return '${x['city']}' == _lastMinuteCity;
+      return true;
+    }).toList();
+    final special = _items.where((x) => x['special'] == true).toList();
+    final economy = [..._items]..sort((a, b) => (num.tryParse('${a['price_per_night']}') ?? 0).compareTo(num.tryParse('${b['price_per_night']}') ?? 0));
+
+    final hh = _remaining.inHours.toString().padLeft(2, '0');
+    final mm = (_remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final ss = (_remaining.inSeconds % 60).toString().padLeft(2, '0');
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          // Hero header
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 48, 16, 22),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF312E81)],
+              ),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        '${item['title'] ?? ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.textPrimary,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                        ),
-                      ),
+                    IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     ),
-                    if (rating > 0) ...[
-                      const Icon(Icons.star_rounded, size: 16, color: Color(0xFFFFB800)),
-                      const SizedBox(width: 3),
-                      Text(
-                        rating.toStringAsFixed(1),
-                        style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    Icon(Icons.place_rounded, size: 14, color: c.textSecondary),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        [item['city'], item['neighborhood']].where((e) => '$e'.isNotEmpty).join('، '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                      ),
+                    const Expanded(
+                      child: Text('اقامتگاه‌های کارا',
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white)),
+                    ),
+                    IconButton(
+                      onPressed: _openWizard,
+                      tooltip: 'ثبت اقامتگاه',
+                      icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFFF59E0B)),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    KaraChip(label: _kindLabel('${item['kind'] ?? ''}'), color: const Color(0xFF8B5CF6)),
-                    const SizedBox(width: 6),
-                    if (item['stars'] != null && '${item['stars']}' != '0')
-                      KaraChip(label: '${item['stars']} ستاره', color: const Color(0xFFFFB800)),
-                    const Spacer(),
-                    if (discount > 0) ...[
-                      Text(
-                        karaDigits(karaMoney(oldPrice)),
-                        style: TextStyle(
-                          color: c.textSecondary,
-                          fontSize: 11.5,
-                          decoration: TextDecoration.lineThrough,
-                          fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(
-                      karaDigits(karaMoney(price)),
-                      style: TextStyle(
-                        color: c.primary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                      ),
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      'تومان / شب',
-                      style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                    ),
-                  ],
+                const Padding(
+                  padding: EdgeInsets.only(right: 12),
+                  child: Text('اجاره ویلا، کلبه سوئیسی و بومگردی در سراسر ایران',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, color: Colors.white70)),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _searchCtrl,
+                  onSubmitted: (_) => _load(),
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: 'میخوای کجا بری؟ (شهر، ویلا، کلبه...)',
+                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, color: Colors.black54),
+                    prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFF59E0B)),
+                    suffixIcon: (_city.isNotEmpty || _selectedKind.isNotEmpty || _selectedTag.isNotEmpty || _searchCtrl.text.isNotEmpty)
+                        ? IconButton(
+                            onPressed: () {
+                              setState(() {
+                                _city = '';
+                                _selectedKind = '';
+                                _selectedTag = '';
+                                _searchCtrl.clear();
+                              });
+                              _load();
+                            },
+                            icon: const Icon(Icons.close_rounded, color: Colors.black54),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                  ),
                 ),
               ],
             ),
+          ).animate().fadeIn(duration: 280.ms),
+          const SizedBox(height: 14),
+          // Category carousel
+          SizedBox(
+            height: 86,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              itemCount: kStayCategories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) {
+                final cat = kStayCategories[i];
+                final sel = (cat.isTag ? _selectedTag == cat.key : _selectedKind == cat.key);
+                return GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      if (cat.isTag) {
+                        _selectedTag = sel ? '' : cat.key;
+                        _selectedKind = '';
+                      } else {
+                        _selectedKind = sel ? '' : cat.key;
+                        _selectedTag = '';
+                      }
+                    });
+                    _load();
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 82,
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: sel ? cat.color.withValues(alpha: 0.16) : c.card,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: sel ? cat.color : c.cardBorder, width: sel ? 1.8 : 1),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(cat.icon, color: cat.color, size: 26),
+                        const SizedBox(height: 5),
+                        Text(cat.label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
+          const SizedBox(height: 18),
+          // Popular destinations
+          _header(c, 'مقاصد پرطرفدار'),
+          SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              itemCount: kStayDestinations.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) {
+                final d = kStayDestinations[i];
+                final sel = _city == d.city;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() => _city = sel ? '' : d.city);
+                    _load();
+                  },
+                  child: Container(
+                    width: 138,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [d.start, d.end]),
+                      borderRadius: BorderRadius.circular(18),
+                      border: sel ? Border.all(color: Colors.white, width: 2.5) : null,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(d.icon, color: Colors.white.withValues(alpha: 0.9), size: 26),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(d.subtitle, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9.5, color: Colors.white70)),
+                              Text(d.city, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 18),
+          // Nearby map card
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () async {
+                final res = await Navigator.push<DivarLocationResult>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const DivarMapPickerScreen(initialExact: false)),
+                );
+                if (res != null) {
+                  setState(() => _city = res.city);
+                  _load();
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(color: const Color(0xFF0EA5E9).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(16)),
+                      child: const Icon(Icons.map_rounded, color: Color(0xFF0EA5E9), size: 28),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('اقامتگاه‌های دوروبر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                          Text('اقامتگاه‌های نزدیک رو روی نقشه پیدا کن', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(color: c.textPrimary, borderRadius: BorderRadius.circular(99)),
+                      child: Text('بزن بریم', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: c.bg)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Last-minute deals with live countdown
+          if (lastMin.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [const Color(0xFFF59E0B).withValues(alpha: 0.22), const Color(0xFFF97316).withValues(alpha: 0.12)]),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('تخفیف لحظه آخری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                              Text('برای امروز و فردا با تخفیف ویژه رزرو کن', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                            ],
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            _tickBox(ss),
+                            const Text(' : ', style: TextStyle(fontWeight: FontWeight.w900)),
+                            _tickBox(mm),
+                            const Text(' : ', style: TextStyle(fontWeight: FontWeight.w900)),
+                            _tickBox(hh),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_cities.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 32,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        children: [
+                          _dealChip(c, 'همه شهرها', _lastMinuteCity.isEmpty, () => setState(() => _lastMinuteCity = '')),
+                          ..._cities.map((ct) => _dealChip(c, ct, _lastMinuteCity == ct, () => setState(() => _lastMinuteCity = ct))),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  _horizontalStayList(c, lastMin),
+                ],
+              ),
+            ),
+          ],
+          if (premium.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _header(c, 'اقامتگاه‌های ممتاز'),
+            _horizontalStayList(c, premium),
+          ],
+          if (special.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _header(c, 'اقامتگاه‌های خاص'),
+            _horizontalStayList(c, special),
+          ],
+          const SizedBox(height: 18),
+          _header(c, _items.isEmpty ? 'نتیجه‌ای یافت نشد' : 'همه اقامتگاه‌ها (${stayFaNum(_items.length)})'),
+          if (_items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(28),
+              child: Center(
+                child: Column(
+                  children: [
+                    Icon(Icons.villa_outlined, size: 48, color: c.textSecondary.withValues(alpha: 0.5)),
+                    const SizedBox(height: 8),
+                    Text('اقامتگاهی با این فیلتر پیدا نشد.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary)),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...economy.map((item) => Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                  child: _stayCard(c, item, fullWidth: true),
+                )),
         ],
       ),
     );
   }
-}
 
-/// The property detail page with the gallery, amenities, rooms and the booking sheet.
-class _StayDetail extends StatefulWidget {
-  final Map<String, dynamic> listing;
-  final VoidCallback onBooked;
-  const _StayDetail({required this.listing, required this.onBooked});
+  Widget _tickBox(String val) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(6)),
+        child: Text(stayFaNum(val), style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: Colors.white)),
+      );
 
-  @override
-  State<_StayDetail> createState() => _StayDetailState();
-}
+  Widget _dealChip(KaraColors c, String label, bool sel, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: ChoiceChip(
+          selected: sel,
+          onSelected: (_) => onTap(),
+          selectedColor: const Color(0xFF0F172A),
+          label: Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: sel ? Colors.white : c.textPrimary)),
+        ),
+      );
 
-class _StayDetailState extends State<_StayDetail> {
-  final _galleryCtrl = PageController();
+  Widget _header(KaraColors c, String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: Text(title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+      );
 
-  @override
-  void dispose() {
-    _galleryCtrl.dispose();
-    super.dispose();
-  }
+  Widget _horizontalStayList(KaraColors c, List<Map<String, dynamic>> list) => SizedBox(
+        height: 248,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          itemCount: list.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (_, i) => _stayCard(c, list[i], fullWidth: false),
+        ),
+      );
 
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    final item = widget.listing;
-    final images = _list(item['images']);
-    final amenities = _list(item['amenities']);
-    final labels = item['amenity_labels'];
-    final rooms = _list(item['rooms']);
-    final reviews = _list(item['reviews']);
+  Widget _stayCard(KaraColors c, Map<String, dynamic> item, {required bool fullWidth}) {
+    final images = (item['images'] is List) ? (item['images'] as List).map((e) => '$e').where((e) => e.isNotEmpty).toList() : <String>[];
+    final cover = images.isNotEmpty ? images.first : '';
+    final price = num.tryParse('${item['price_per_night'] ?? 0}') ?? 0;
+    final oldPrice = num.tryParse('${item['old_price'] ?? 0}') ?? 0;
+    final disc = int.tryParse('${item['discount_percent'] ?? 0}') ?? 0;
+    final rating = double.tryParse('${item['rating'] ?? 0}') ?? 0;
+    final fav = item['favorite'] == true;
+    final premium = item['premium'] == true;
+    final instant = item['instant_book'] == true;
 
-    return Scaffold(
-      backgroundColor: c.bg,
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 280,
-            pinned: true,
-            backgroundColor: c.bg,
-            foregroundColor: Colors.white,
-            iconTheme: const IconThemeData(color: Colors.white),
-            flexibleSpace: FlexibleSpaceBar(
-              background: Stack(
+    return GestureDetector(
+      onTap: () => _openDetail(item),
+      child: Container(
+        width: fullWidth ? double.infinity : 250,
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: c.cardBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: fullWidth ? 180 : 144,
+              width: double.infinity,
+              child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (images.isEmpty)
-                    _NoPhoto(c: c)
-                  else
-                    PageView.builder(
-                      itemCount: images.length,
-                      controller: _galleryCtrl,
-                      itemBuilder: (_, i) => CachedNetworkImage(
-                        imageUrl: '${images[i]}',
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => _NoPhoto(c: c),
+                  cover.isNotEmpty
+                      ? Hero(
+                          tag: 'stay-${item['id']}-0',
+                          child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover,
+                              errorWidget: (_, __, ___) => Container(color: c.surface, child: Icon(Icons.villa_rounded, size: 42, color: c.textSecondary))),
+                        )
+                      : Container(color: c.surface, child: Icon(Icons.villa_rounded, size: 42, color: c.textSecondary)),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: InkWell(
+                      onTap: () => _toggleFav(item),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
+                        child: Icon(fav ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: 18, color: fav ? const Color(0xFFEF4444) : Colors.white),
                       ),
                     ),
-                  if (images.length > 1)
-                    Positioned(
-                      bottom: 16,
-                      left: 0,
-                      right: 0,
-                      child: SmoothPageIndicator(
-                        controller: _galleryCtrl,
-                        count: images.length,
-                        effect: const ExpandingDotsEffect(activeDotColor: Colors.white, dotColor: Colors.white38),
+                  ),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (premium) _pill('ممتاز', const Color(0xFFF59E0B)),
+                        if (instant) ...[const SizedBox(height: 4), _pill('رزرو فوری', const Color(0xFF10B981))],
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(10)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (oldPrice > price && disc > 0)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(5)),
+                                  child: Text('${stayFaNum(disc)}٪', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(stayToman(oldPrice), style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9.5, decoration: TextDecoration.lineThrough, color: Colors.white70)),
+                              ],
+                            ),
+                          Text('از ${stayToman(price)}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                        ],
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                Text(
-                  '${item['title'] ?? ''}',
-                  style: TextStyle(color: c.textPrimary, fontSize: 20, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.place_rounded, size: 15, color: c.textSecondary),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        '${item['address'] ?? item['city'] ?? ''}',
-                        style: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                      ),
-                    ),
-                    if (item['rating'] != null && '${item['rating']}' != '0') ...[
-                      const Icon(Icons.star_rounded, size: 16, color: Color(0xFFFFB800)),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${item['rating']}',
-                        style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    KaraChip(label: _kindLabel('${item['kind'] ?? ''}'), color: const Color(0xFF8B5CF6)),
-                    const SizedBox(width: 6),
-                    KaraChip(
-                      label: 'تا ${item['max_guests'] ?? 1} مهمان',
-                      icon: Icons.group_rounded,
-                      color: const Color(0xFF3B82F6),
-                    ),
-                    if (item['stars'] != null && '${item['stars']}' != '0') ...[
-                      const SizedBox(width: 6),
-                      KaraChip(label: '${item['stars']} ستاره', color: const Color(0xFFFFB800)),
-                    ],
-                  ],
-                ),
-                if ('${item['description'] ?? ''}'.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  const KaraSectionTitle(title: 'درباره این اقامتگاه'),
-                  Text(
-                    '${item['description']}',
-                    style: TextStyle(color: c.textSecondary, fontSize: 13.5, height: 2, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                  ),
-                ],
-                if (amenities.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  const KaraSectionTitle(title: 'امکانات'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: amenities.map((a) {
-                      final name = labels is Map ? '${labels['$a'] ?? '$a'}' : '$a';
-                      return KaraChip(label: name, icon: _amenityIcon('$a'), color: c.textSecondary);
-                    }).toList(),
-                  ),
-                ],
-                if (rooms.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  const KaraSectionTitle(title: 'اتاق‌ها و قیمت‌ها'),
-                  ...rooms.map((r) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: KaraCard(
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: c.primary.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(Icons.bed_rounded, size: 18, color: c.primary),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${r['name'] ?? ''}',
-                                      style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                                    ),
-                                    if ('${r['description'] ?? ''}'.isNotEmpty)
-                                      Text(
-                                        '${r['description']}',
-                                        style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              Text(
-                                '${karaDigits(karaMoney(num.tryParse('${r['price'] ?? 0}') ?? 0))} تومان',
-                                style: TextStyle(color: c.primary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                              ),
-                            ],
-                          ),
+            Padding(
+              padding: const EdgeInsets.all(11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${item['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${stayFaNum(item['bedrooms'] ?? 1)} خوابه · تا ${stayFaNum(item['max_guests'] ?? 4)} مهمان · ${item['city'] ?? ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary),
                         ),
-                      )),
+                      ),
+                      const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+                      Text(stayFaNum(rating), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                    ],
+                  ),
                 ],
-                if (reviews.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  const KaraSectionTitle(title: 'نظیر مسافران'),
-                  ...reviews.map((r) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: KaraCard(
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(99)),
+        child: Text(label, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
+      );
+
+  Widget _buildFavorites(KaraColors c) => Scaffold(
+        backgroundColor: c.bg,
+        appBar: AppBar(
+          backgroundColor: c.surface,
+          surfaceTintColor: Colors.transparent,
+          centerTitle: true,
+          title: const Text('علاقه‌مندی‌های من', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800)),
+        ),
+        body: _favs.isEmpty
+            ? Center(child: Text('هنوز اقامتگاهی را نشان نکرده‌اید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary)))
+            : ListView.builder(
+                padding: const EdgeInsets.all(14),
+                itemCount: _favs.length,
+                itemBuilder: (_, i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _stayCard(c, _favs[i], fullWidth: true)),
+              ),
+      );
+
+  Widget _buildBookingsAndChats(KaraColors c) => DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          backgroundColor: c.bg,
+          appBar: AppBar(
+            backgroundColor: c.surface,
+            surfaceTintColor: Colors.transparent,
+            centerTitle: true,
+            title: const Text('رزروها و پیام‌ها', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800)),
+            bottom: TabBar(
+              labelColor: c.primary,
+              unselectedLabelColor: c.textSecondary,
+              indicatorColor: c.primary,
+              tabs: const [Tab(text: 'رزروهای من'), Tab(text: 'چت با میزبان‌ها')],
+            ),
+          ),
+          body: TabBarView(
+            children: [
+              _bookings.isEmpty
+                  ? Center(child: Text('هنوز رزروی ثبت نکرده‌اید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary)))
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(14),
+                      itemCount: _bookings.length,
+                      itemBuilder: (_, i) {
+                        final b = _bookings[i];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${r['name'] ?? 'مسافر'}',
-                                      style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                                    ),
-                                  ),
-                                  ...List.generate(5, (i) {
-                                    final on = i < (num.tryParse('${r['rating'] ?? 0}')?.round() ?? 0);
-                                    return Icon(
-                                      Icons.star_rounded,
-                                      size: 14,
-                                      color: on ? const Color(0xFFFFB800) : c.cardBorder,
-                                    );
-                                  }),
+                                  Expanded(child: Text('${b['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
+                                  _pill('${b['status'] == 'confirmed' ? 'تأیید شده' : b['status'] == 'cancelled' ? 'لغو شده' : 'ثبت شده'}', const Color(0xFF10B981)),
                                 ],
                               ),
                               const SizedBox(height: 6),
-                              Text(
-                                '${r['text'] ?? ''}',
-                                style: TextStyle(color: c.textSecondary, fontSize: 13, height: 1.8, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                              ),
+                              Text('کد واچر: ${b['code'] ?? ''} · ${stayFaNum(b['nights'] ?? 1)} شب · ${stayFaNum(b['guests'] ?? 1)} مهمان',
+                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                              const SizedBox(height: 4),
+                              Text('مبلغ کل: ${stayToman(num.tryParse('${b['total'] ?? 0}') ?? 0)}',
+                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.primary)),
                             ],
                           ),
-                        ),
-                      )),
-                ],
-              ]),
-            ),
-          ),
-        ],
-      ),
-      bottomSheet: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        decoration: BoxDecoration(
-          color: c.surface,
-          border: Border(top: BorderSide(color: c.cardBorder)),
-          boxShadow: c.shadow,
-        ),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    karaDigits(karaMoney(num.tryParse('${item['price_per_night'] ?? 0}') ?? 0)),
-                    style: TextStyle(color: c.primary, fontSize: 19, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                  ),
-                  Text(
-                    'تومان به ازای هر شب',
-                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: KaraPrimaryButton(
-                  label: 'رزرو و پرداخت',
-                  icon: Icons.calendar_month_rounded,
-                  onPressed: () => _openBooking(context, item, rooms),
-                ),
-              ),
+                        );
+                      },
+                    ),
+              _chats.isEmpty
+                  ? Center(child: Text('هنوز گفتگویی با میزبان ندارید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary)))
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(14),
+                      itemCount: _chats.length,
+                      itemBuilder: (_, i) {
+                        final ch = _chats[i];
+                        return ListTile(
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => StayChatScreen(threadId: '${ch['id']}', threadMeta: ch),
+                            ),
+                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          tileColor: c.card,
+                          leading: CircleAvatar(backgroundColor: c.primary.withValues(alpha: 0.14), child: Icon(Icons.home_work_rounded, color: c.primary)),
+                          title: Text('${ch['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                          subtitle: Text('${ch['last_message'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                          trailing: Text('${ch['last_time'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10, color: c.textSecondary)),
+                        );
+                      },
+                    ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  void _openBooking(BuildContext context, Map<String, dynamic> item, List<Map<String, dynamic>> rooms) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _BookingSheet(listing: item, rooms: rooms, onDone: widget.onBooked),
-    );
-  }
-}
-
-/// The booking sheet: Jalali dates, room, guests and the total.
-class _BookingSheet extends StatefulWidget {
-  final Map<String, dynamic> listing;
-  final List<Map<String, dynamic>> rooms;
-  final VoidCallback onDone;
-  const _BookingSheet({required this.listing, required this.rooms, required this.onDone});
-
-  @override
-  State<_BookingSheet> createState() => _BookingSheetState();
-}
-
-class _BookingSheetState extends State<_BookingSheet> {
-  Jalali? _checkIn;
-  Jalali? _checkOut;
-  int _guests = 1;
-  String _roomName = '';
-  final _name = TextEditingController();
-  final _phone = TextEditingController();
-  bool _sending = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _phone.dispose();
-    super.dispose();
-  }
-
-  int get _nights {
-    if (_checkIn == null || _checkOut == null) return 0;
-    final diff = _checkOut!.toGregorian().toDateTime().difference(_checkIn!.toGregorian().toDateTime()).inDays;
-    return diff < 0 ? 0 : diff;
-  }
-
-  int get _price {
-    final base = int.tryParse('${widget.listing['price_per_night'] ?? 0}') ?? 0;
-    if (_roomName.isEmpty) return base;
-    for (final r in widget.rooms) {
-      if ('${r['name']}' == _roomName) return int.tryParse('${r['price'] ?? base}') ?? base;
-    }
-    return base;
-  }
-
-  int get _total {
-    final sub = _price * _nights;
-    return sub + (sub * 9 ~/ 100);
-  }
-
-  Future<void> _pickDate({required bool checkIn}) async {
-    final now = Jalali.now();
-    final initial = checkIn ? (_checkIn ?? now) : (_checkOut ?? (now + 1));
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(initial.year, initial.month, initial.day),
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 1, now.month, now.day),
-      helpText: checkIn ? 'انتخاب تاریخ ورود' : 'انتخاب تاریخ خروج',
-      locale: const Locale('fa'),
-    );
-    if (picked == null) return;
-    final j = Jalali.fromDateTime(picked);
-    setState(() {
-      if (checkIn) {
-        _checkIn = j;
-        if (_checkOut != null && _checkOut!.toGregorian().toDateTime().isBefore(picked)) {
-          _checkOut = Jalali.fromDateTime(picked.add(const Duration(days: 1)));
-        }
-      } else {
-        _checkOut = j;
-      }
-    });
-  }
-
-  Future<void> _submit() async {
-    if (_checkIn == null || _checkOut == null || _nights < 1) {
-      karaToast(context, 'تاریخ ورود و خروج را انتخاب کنید.', error: true);
-      return;
-    }
-    final guests = _guests;
-    if (guests > (num.tryParse('${widget.listing['max_guests'] ?? 1}') ?? 1)) {
-      karaToast(context, 'تعداد مهمانان بیش از ظرفیت اقامتگاه است.', error: true);
-      return;
-    }
-    setState(() => _sending = true);
-    final app = context.read<AppProvider>();
-    try {
-      final data = await app.api.bookHotel({
-        'listing_id': widget.listing['id'],
-        'check_in': _checkIn!.toGregorian().toDateTime().toIso8601String().substring(0, 10),
-        'check_out': _checkOut!.toGregorian().toDateTime().toIso8601String().substring(0, 10),
-        'guests': guests,
-        'room_name': _roomName,
-        'guest_name': _name.text.trim(),
-        'guest_phone': _phone.text.trim(),
-      });
-      if (!mounted) return;
-      final code = '${data['voucher_code'] ?? data['booking']?['code'] ?? ''}';
-      widget.onDone();
-      karaToast(context, 'رزرو شما قطعی شد. کد واچر: $code');
-      Navigator.of(context).pop();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _sending = false);
-      karaToast(context, 'رزرو انجام نشد. دوباره تلاش کنید.', error: true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    final maxGuests = num.tryParse('${widget.listing['max_guests'] ?? 1}') ?? 1;
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border.all(color: c.cardBorder),
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(4)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'رزرو ${widget.listing['title'] ?? ''}',
-                style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: _DateBox(
-                      label: 'ورود',
-                      value: _checkIn == null ? 'انتخاب تاریخ' : _jalaliLabel(_checkIn!),
-                      onTap: () => _pickDate(checkIn: true),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _DateBox(
-                      label: 'خروج',
-                      value: _checkOut == null ? 'انتخاب تاریخ' : _jalaliLabel(_checkOut!),
-                      onTap: () => _pickDate(checkIn: false),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              KaraCard(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                child: Row(
-                  children: [
-                    Icon(Icons.group_rounded, size: 19, color: c.primary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'تعداد مهمانان',
-                        style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _guests > 1 ? () => setState(() => _guests--) : null,
-                      icon: Icon(Icons.remove_circle_outline_rounded, color: c.textSecondary),
-                    ),
-                    Text(
-                      '$_guests',
-                      style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                    ),
-                    IconButton(
-                      onPressed: _guests < maxGuests ? () => setState(() => _guests++) : null,
-                      icon: Icon(Icons.add_circle_outline_rounded, color: c.primary),
-                    ),
-                  ],
-                ),
-              ),
-              if (widget.rooms.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Text(
-                  'انتخاب اتاق',
-                  style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    KaraChip(
-                      label: 'اتاق پیش‌فرض',
-                      color: _roomName.isEmpty ? c.primary : c.textSecondary,
-                      filled: _roomName.isEmpty,
-                      onTap: () => setState(() => _roomName = ''),
-                    ),
-                    ...widget.rooms.map((r) => KaraChip(
-                          label: '${r['name'] ?? ''}',
-                          color: _roomName == '${r['name']}' ? c.primary : c.textSecondary,
-                          filled: _roomName == '${r['name']}',
-                          onTap: () => setState(() => _roomName = '${r['name']}'),
-                        )),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 14),
-              TextField(
-                controller: _name,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                decoration: const InputDecoration(labelText: 'نام و نام خانوادگی', hintText: 'نام کامل مهمان'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                decoration: const InputDecoration(labelText: 'شماره تماس', hintText: '۰۹۱۲۳۴۵۶۷۸۹'),
-              ),
-              const SizedBox(height: 18),
-              KaraCard(
-                fill: c.primary.withValues(alpha: 0.07),
-                borderColor: c.primary.withValues(alpha: 0.35),
-                child: Column(
-                  children: [
-                    _CostRow(label: 'قیمت هر شب', value: '${karaDigits(karaMoney(_price))} تومان'),
-                    const SizedBox(height: 6),
-                    _CostRow(label: 'تعداد شب', value: '${karaDigits(_nights)} شب'),
-                    const SizedBox(height: 6),
-                    _CostRow(label: 'مالیات (۹٪)', value: '${karaDigits(karaMoney(_price * _nights * 9 ~/ 100))} تومان'),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Divider(height: 1),
-                    ),
-                    _CostRow(
-                      label: 'مبلغ قابل پرداخت',
-                      value: '${karaDigits(karaMoney(_total))} تومان',
-                      strong: true,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              KaraPrimaryButton(
-                label: 'ثبت رزرو و دریافت واچر',
-                icon: Icons.check_circle_rounded,
-                loading: _sending,
-                onPressed: _submit,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The user's own bookings.
-class _BookingsView extends StatelessWidget {
-  final List<Map<String, dynamic>> bookings;
-  final VoidCallback onRefresh;
-  const _BookingsView({required this.bookings, required this.onRefresh});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    if (bookings.isEmpty) {
-      return const KaraEmpty(
-        icon: Icons.confirmation_number_rounded,
-        title: 'رزروی ثبت نشده است',
-        message: 'پس از رزرو، کد واچر و جزئیات اقامت شما در همین بخش نمایش داده می‌شود.',
       );
-    }
-    return RefreshIndicator(
-      onRefresh: () async => onRefresh(),
-      color: c.primary,
-      backgroundColor: c.card,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: bookings.length,
-        itemBuilder: (context, i) {
-          final b = bookings[i];
-          final total = num.tryParse('${b['total'] ?? 0}') ?? 0;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: KaraCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.confirmation_number_rounded, size: 18, color: c.primary),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${b['title'] ?? ''}',
-                          style: TextStyle(color: c.textPrimary, fontSize: 14.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                        ),
-                      ),
-                      KaraChip(
-                        label: '${b['status'] ?? ''}',
-                        color: '${b['status']}' == 'confirmed' ? c.success : c.textSecondary,
-                        filled: true,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'کد واچر: ${b['code'] ?? ''}',
-                    style: TextStyle(color: c.primary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                  ),
-                  const SizedBox(height: 8),
-                  _MetaRow(icon: Icons.login_rounded, text: 'ورود: ${b['check_in_jalali'] ?? ''}'),
-                  _MetaRow(icon: Icons.logout_rounded, text: 'خروج: ${b['check_out_jalali'] ?? ''}'),
-                  _MetaRow(icon: Icons.nights_stay_rounded, text: '${b['nights'] ?? 0} شب • ${b['guests'] ?? 1} مهمان'),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${karaDigits(karaMoney(total))} تومان',
-                    style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                  ),
-                ],
-              ),
-            ),
-          ).animate(delay: (i * 55).ms).fadeIn(duration: 340.ms).slideY(begin: 0.07, end: 0);
-        },
-      ),
-    );
-  }
-}
-
-class _MetaRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  const _MetaRow({required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: c.textSecondary),
-          const SizedBox(width: 6),
-          Text(text, style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-        ],
-      ),
-    );
-  }
-}
-
-class _DateBox extends StatelessWidget {
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-  const _DateBox({required this.label, required this.value, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    return KaraCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Icon(Icons.calendar_today_rounded, size: 15, color: c.primary),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  value,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CostRow extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool strong;
-  const _CostRow({required this.label, required this.value, this.strong = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    return Row(
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: strong ? c.textPrimary : c.textSecondary,
-            fontSize: strong ? 14 : 12.5,
-            fontWeight: strong ? FontWeight.bold : FontWeight.normal,
-            fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-          ),
-        ),
-        const Spacer(),
-        Text(
-          value,
-          style: TextStyle(
-            color: strong ? c.primary : c.textPrimary,
-            fontSize: strong ? 16 : 13,
-            fontWeight: strong ? FontWeight.bold : FontWeight.w600,
-            fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _NoPhoto extends StatelessWidget {
-  final KaraColors c;
-  const _NoPhoto({required this.c});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: c.card,
-      alignment: Alignment.center,
-      child: Icon(Icons.photo_camera_back_rounded, size: 40, color: c.textSecondary.withValues(alpha: 0.4)),
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-  const _ErrorView({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        KaraErrorBanner(message: message, onRetry: onRetry),
-        const SizedBox(height: 20),
-        const KaraEmpty(
-          icon: Icons.hotel_rounded,
-          title: 'اقامتگاهی در دسترس نیست',
-          message: 'پس از برقراری ارتباط با سرور، اقامتگاه‌ها نمایش داده می‌شوند.',
-        ),
-      ],
-    );
-  }
-}
-
-String _jalaliLabel(Jalali j) =>
-    '${karaDigits(j.year)}/${karaDigits(j.month.toString().padLeft(2, '0'))}/${karaDigits(j.day.toString().padLeft(2, '0'))}';
-
-String _kindLabel(String kind) {
-  switch (kind) {
-    case 'villa':
-      return 'ویلا';
-    case 'apartment':
-      return 'آپارتمان';
-    case 'rest_house':
-      return 'مهمانسرا';
-    case 'suite':
-      return 'سوئیت';
-    default:
-      return 'هتل';
-  }
-}
-
-IconData _amenityIcon(String key) {
-  switch (key) {
-    case 'wifi':
-      return Icons.wifi_rounded;
-    case 'parking':
-      return Icons.local_parking_rounded;
-    case 'pool':
-      return Icons.pool_rounded;
-    case 'breakfast':
-      return Icons.free_breakfast_rounded;
-    case 'gym':
-      return Icons.fitness_center_rounded;
-    case 'kitchen':
-      return Icons.kitchen_rounded;
-    case 'ac':
-      return Icons.ac_unit_rounded;
-    case 'pet':
-      return Icons.pets_rounded;
-    default:
-      return Icons.check_circle_outline_rounded;
-  }
-}
-
-List<Map<String, dynamic>> _list(Object? raw) {
-  if (raw is! List) return const [];
-  return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
 }

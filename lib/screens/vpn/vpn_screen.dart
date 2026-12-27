@@ -387,60 +387,66 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                                 ),
                               ),
                             ),
-                            Row(
-                              children: [
-                                for (final item in [
-                                  (idx: 0, label: 'خرید سرویس', icon: Icons.shopping_bag_rounded),
-                                  (idx: 1, label: 'سرویس‌های من', icon: Icons.shield_rounded),
-                                ])
-                                  Expanded(
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () => setState(() => _tab = item.idx),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            item.icon,
-                                            size: 16,
-                                            color: _tab == item.idx ? Colors.white : c.textSecondary,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            item.label,
-                                            style: TextStyle(
-                                              fontFamily: 'Poppins',
-                                              fontFamilyFallback: const ['Shabnam'],
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: _tab == item.idx ? Colors.white : c.textSecondary,
-                                            ),
-                                          ),
-                                          if (item.idx == 1 && _services.isNotEmpty) ...[
-                                            const SizedBox(width: 6),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                              decoration: BoxDecoration(
-                                                color: _tab == 1 ? Colors.white.withValues(alpha: 0.25) : c.primary.withValues(alpha: 0.14),
-                                                borderRadius: BorderRadius.circular(99),
+                            Positioned.fill(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (final item in [
+                                    (idx: 0, label: 'خرید سرویس', icon: Icons.shopping_bag_rounded),
+                                    (idx: 1, label: 'سرویس‌های من', icon: Icons.shield_rounded),
+                                  ])
+                                    Expanded(
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => setState(() => _tab = item.idx),
+                                        child: Center(
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                item.icon,
+                                                size: 16,
+                                                color: _tab == item.idx ? Colors.white : c.textSecondary,
                                               ),
-                                              child: Text(
-                                                faFormatInt(_services.length),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                item.label,
                                                 style: TextStyle(
                                                   fontFamily: 'Poppins',
                                                   fontFamilyFallback: const ['Shabnam'],
-                                                  fontSize: 10,
+                                                  fontSize: 12.5,
                                                   fontWeight: FontWeight.w800,
-                                                  color: _tab == 1 ? Colors.white : c.primary,
+                                                  color: _tab == item.idx ? Colors.white : c.textSecondary,
                                                 ),
                                               ),
-                                            ),
-                                          ],
-                                        ],
+                                              if (item.idx == 1 && _services.isNotEmpty) ...[
+                                                const SizedBox(width: 6),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                                  decoration: BoxDecoration(
+                                                    color: _tab == 1 ? Colors.white.withValues(alpha: 0.25) : c.primary.withValues(alpha: 0.14),
+                                                    borderRadius: BorderRadius.circular(99),
+                                                  ),
+                                                  child: Text(
+                                                    faFormatInt(_services.length),
+                                                    style: TextStyle(
+                                                      fontFamily: 'Poppins',
+                                                      fontFamilyFallback: const ['Shabnam'],
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: _tab == 1 ? Colors.white : c.primary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         );
@@ -2206,7 +2212,17 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     final planProtos = (_svc['protocols'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ?? const <String>[];
     final hasConfig = links.isNotEmpty || files.isNotEmpty || subUrl.isNotEmpty;
     final isPreparing = active && !hasConfig;
-    final qrData = subUrl.isNotEmpty ? subUrl : (links.isNotEmpty && !links.first.contains('\n') ? links.first : '');
+    final qrCandidate = subUrl.isNotEmpty
+        ? subUrl
+        : (links.isNotEmpty ? links.first : '');
+    final qrData = (qrCandidate.isNotEmpty &&
+            qrCandidate.length < 1200 &&
+            !qrCandidate.toLowerCase().startsWith('file:') &&
+            !qrCandidate.contains('\n') &&
+            !qrCandidate.toLowerCase().contains('<ca>') &&
+            !qrCandidate.toLowerCase().contains('[interface]'))
+        ? qrCandidate
+        : '';
     final accent = isPreparing
         ? c.warning
         : (active ? c.success : (pending ? c.warning : (disabled ? const Color(0xFF8B5CF6) : c.danger)));
@@ -2742,6 +2758,174 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                 label: const Text('لغو سفارش و بازگشت وجه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800)),
               ),
               const SizedBox(height: 14),
+            ],
+
+            // Downloadable Config Files Section (OpenVPN .ovpn / WireGuard .conf)
+            if (files.isNotEmpty) ...[
+              Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: const Icon(Icons.insert_drive_file_rounded, size: 15, color: Color(0xFF10B981)),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'فایل‌های کانفیگ قابل دانلود',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Text(
+                      '${faFormatInt(files.length)} فایل',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...files.asMap().entries.map((entry) {
+                final f = entry.value;
+                final fIdx = int.tryParse('${f['index'] ?? entry.key}') ?? entry.key;
+                final fProto = '${f['protocol'] ?? 'openvpn'}'.toLowerCase();
+                final isOvpn = fProto == 'openvpn';
+                final fColor = isOvpn ? const Color(0xFF10B981) : const Color(0xFF0EA5E9);
+                final fExt = '${f['ext'] ?? (isOvpn ? 'ovpn' : 'conf')}';
+                final fName = '${f['name'] ?? 'kara-${_svc['username'] ?? _svc['id']}.$fExt'}';
+                final fContent = '${f['content'] ?? ''}';
+                final fBytes = int.tryParse('${f['size_bytes'] ?? fContent.length}') ?? fContent.length;
+                final fSizeLabel = fBytes >= 1024
+                    ? '${faDigits((fBytes / 1024).toStringAsFixed(1))} KB'
+                    : '${faFormatInt(fBytes)} B';
+                final fDlUrl = f['download_url']?.toString();
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [fColor.withValues(alpha: 0.1), c.card],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: fColor.withValues(alpha: 0.38), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(color: fColor.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4)),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: fColor.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: fColor.withValues(alpha: 0.32)),
+                            ),
+                            child: Icon(isOvpn ? Icons.lock_rounded : Icons.vpn_key_rounded, color: fColor, size: 21),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  fName,
+                                  textDirection: TextDirection.ltr,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontFamily: 'Poppins', fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${isOvpn ? 'OpenVPN' : 'WireGuard'} (.$fExt) • $fSizeLabel',
+                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w600, color: fColor),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: fContent.isEmpty
+                                  ? null
+                                  : () => _openConfigFileModal(
+                                        fileName: fName,
+                                        proto: isOvpn ? 'OVPN' : 'WG',
+                                        color: fColor,
+                                        content: fContent,
+                                        index: fIdx,
+                                        ext: fExt,
+                                        downloadUrl: fDlUrl,
+                                      ),
+                              icon: Icon(Icons.visibility_rounded, size: 16, color: fColor),
+                              label: const Text('باز کردن فایل', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700)),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: c.textPrimary,
+                                backgroundColor: c.surface,
+                                side: BorderSide(color: c.cardBorder),
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () => _downloadConfigFile(fIdx, fExt, serverUrl: fDlUrl),
+                              icon: const Icon(Icons.download_rounded, size: 17),
+                              label: Text('دانلود .$fExt', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800)),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: fColor,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (fContent.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: TextButton.icon(
+                            onPressed: () => _copy(fContent, 'محتوای فایل ${isOvpn ? 'OpenVPN' : 'WireGuard'}'),
+                            icon: Icon(Icons.copy_rounded, size: 15, color: fColor),
+                            label: Text('کپی متن کامل فایل', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: fColor)),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ).animate().fadeIn(delay: (entry.key * 50).ms, duration: 240.ms).slideY(begin: 0.05, end: 0);
+              }),
+              const SizedBox(height: 6),
             ],
 
             // Animated Preparing Card when config/file is not yet delivered
