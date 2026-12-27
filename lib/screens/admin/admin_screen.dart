@@ -3185,43 +3185,15 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
   Future<void> _toggleAdminService(Map<String, dynamic> s, bool activate) async {
     final sid = int.tryParse('${s['id'] ?? 0}') ?? 0;
     if (sid == 0) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        final cc = KaraColors.of(ctx);
-        return AlertDialog(
-          backgroundColor: cc.card,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(
-            activate ? 'فعال‌سازی مجدد سرویس' : 'قطع و غیرفعال‌سازی سرویس',
-            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w800, color: cc.textPrimary),
-          ),
-          content: Text(
-            activate
-                ? 'آیا می‌خواهید این سرویس روی پنل و حساب کاربر مجدداً فعال شود؟'
-                : 'آیا مطمئن هستید؟ در صورت قندشکن بودن، کانفیگ کاربر فوراً روی پنل قطع و غیرفعال می‌شود.',
-            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, height: 1.6, color: cc.textSecondary),
-          ),
-          actions: [
-            OutlinedButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              style: OutlinedButton.styleFrom(side: BorderSide(color: cc.cardBorder), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
-              child: const Text('انصراف', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: activate ? cc.success : cc.danger, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(activate ? 'تأیید فعال‌سازی' : 'قطع و غیرفعال', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w800)),
-            ),
-          ],
-        );
-      },
-    );
-    if (ok != true || !mounted) return;
+    final res = await _showServiceToggleDialog(context, service: s, activate: activate);
+    if (res == null || !mounted) return;
     try {
-      final res = await context.read<AppProvider>().api.post('/api/admin/services/$sid/toggle', {'active': activate});
+      final resp = await context.read<AppProvider>().api.post(
+        '/api/admin/services/$sid/toggle',
+        {'active': activate, if (!activate && res.isNotEmpty) 'reason': res},
+      );
       if (!mounted) return;
-      karaToast(context, '${res['message'] ?? (activate ? 'سرویس فعال شد.' : 'سرویس غیرفعال و روی پنل قطع شد.')}');
+      karaToast(context, '${resp['message'] ?? (activate ? 'سرویس فعال شد.' : 'سرویس غیرفعال و روی پنل قطع شد.')}');
       widget.onStatusChanged();
       await _load();
     } catch (e) {
@@ -4369,12 +4341,21 @@ class _PlanSheetState extends State<_PlanSheet> {
   }
 
   Future<void> _fetchInbounds(int panelId) async {
-    setState(() { _loadingInbounds = true; _inbounds = []; });
+    setState(() {
+      _loadingInbounds = true;
+      _inbounds = [];
+    });
     try {
       final res = await context.read<AppProvider>().api.get('/api/admin/vpn/panels/$panelId/inbounds');
       if (!mounted) return;
+      final fetched = _list(res['items']);
+      final activeFamilies = fetched.map(_inboundFamily).toSet();
       setState(() {
-        _inbounds = _list(res['items']);
+        _inbounds = fetched;
+        _protocols.removeWhere((p) => !activeFamilies.contains(p));
+        if (_protocols.isEmpty && activeFamilies.length == 1) {
+          _protocols.add(activeFamilies.first);
+        }
         _loadingInbounds = false;
       });
     } catch (_) {
@@ -4551,100 +4532,235 @@ class _PlanSheetState extends State<_PlanSheet> {
                     ),
                   ),
               ],
-              Text('انتخاب پروتکل تحویل', style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+              Text(
+                'انتخاب پروتکل تحویل',
+                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+              ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (final p in [
-                    (id: 'v2ray', label: 'V2Ray', icon: Icons.shield_rounded, color: c.primary),
-                    (id: 'wireguard', label: 'WireGuard', icon: Icons.vpn_key_rounded, color: const Color(0xFF0EA5E9)),
-                    (id: 'openvpn', label: 'OpenVPN', icon: Icons.lock_rounded, color: const Color(0xFF10B981)),
-                  ])
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(left: p.id != 'openvpn' ? 8 : 0),
-                        child: Builder(builder: (_) {
-                          final selected = _protocols.contains(p.id);
-                          final count = _inbounds.where((ib) => _inboundFamily(ib) == p.id).length;
-                          final showCount = _panelId != null && !_loadingInbounds && _inbounds.isNotEmpty;
-                          return GestureDetector(
-                            onTap: () => setState(() {
-                              if (selected) {
-                                _protocols.remove(p.id);
-                              } else {
-                                _protocols.add(p.id);
-                              }
-                            }),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              curve: Curves.easeOutCubic,
-                              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
-                              decoration: BoxDecoration(
-                                color: selected ? p.color.withValues(alpha: 0.12) : c.card,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: selected ? p.color : c.cardBorder,
-                                  width: selected ? 1.6 : 1,
-                                ),
-                                boxShadow: selected
-                                    ? [BoxShadow(color: p.color.withValues(alpha: 0.18), blurRadius: 8, offset: const Offset(0, 3))]
-                                    : null,
-                              ),
-                              child: Stack(
-                                children: [
-                                  Positioned(
-                                    top: 0,
-                                    left: 0,
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(milliseconds: 180),
-                                      child: Icon(
-                                        selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                                        key: ValueKey(selected),
-                                        size: 16,
-                                        color: selected ? p.color : c.textSecondary.withValues(alpha: 0.45),
+              Builder(builder: (_) {
+                final allProtos = [
+                  (id: 'v2ray', label: 'V2Ray', icon: Icons.shield_rounded, color: c.primary),
+                  (id: 'wireguard', label: 'WireGuard', icon: Icons.vpn_key_rounded, color: const Color(0xFF0EA5E9)),
+                  (id: 'openvpn', label: 'OpenVPN', icon: Icons.lock_rounded, color: const Color(0xFF10B981)),
+                ];
+                if (widget.panels.isNotEmpty && _panelId == null) {
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.radar_rounded, size: 19, color: c.primary.withValues(alpha: 0.8)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'ابتدا پنل VPN را انتخاب کنید تا اینباندها و پروتکل‌های فعال آن به‌صورت خودکار شناسایی شوند.',
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontFamilyFallback: const ['Shabnam'],
+                              fontSize: 11.5,
+                              height: 1.55,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                if (_loadingInbounds) {
+                  return const SizedBox.shrink();
+                }
+                final activeProtos = _panelId != null
+                    ? allProtos.where((p) => _inbounds.any((ib) => _inboundFamily(ib) == p.id)).toList()
+                    : allProtos;
+                if (_panelId != null && activeProtos.isEmpty) {
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    decoration: BoxDecoration(
+                      color: c.warning.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.warning.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.warning_amber_rounded, size: 19, color: c.warning),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'اینباند فعالی روی این پنل شناسایی نشد.',
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontFamilyFallback: const ['Shabnam'],
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: c.warning,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _fetchInbounds(_panelId!),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'تلاش مجدد',
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontFamilyFallback: const ['Shabnam'],
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: c.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final selectedInbounds = _inboundsForSelectedProtocols();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        for (var i = 0; i < activeProtos.length; i++)
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(left: i < activeProtos.length - 1 ? 8 : 0),
+                              child: Builder(builder: (_) {
+                                final p = activeProtos[i];
+                                final selected = _protocols.contains(p.id);
+                                final count = _inbounds.where((ib) => _inboundFamily(ib) == p.id).length;
+                                return GestureDetector(
+                                  onTap: () => setState(() {
+                                    if (selected) {
+                                      _protocols.remove(p.id);
+                                    } else {
+                                      _protocols.add(p.id);
+                                    }
+                                  }),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                                    decoration: BoxDecoration(
+                                      color: selected ? p.color.withValues(alpha: 0.13) : c.card,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: selected ? p.color : c.cardBorder,
+                                        width: selected ? 1.6 : 1,
                                       ),
+                                      boxShadow: selected
+                                          ? [BoxShadow(color: p.color.withValues(alpha: 0.2), blurRadius: 10, offset: const Offset(0, 3))]
+                                          : null,
                                     ),
-                                  ),
-                                  Center(
-                                    child: Column(
+                                    child: Stack(
                                       children: [
-                                        const SizedBox(height: 2),
-                                        Icon(p.icon, size: 22, color: selected ? p.color : c.textSecondary),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          p.label,
-                                          style: TextStyle(
-                                            fontFamily: 'Poppins',
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: selected ? p.color : c.textPrimary,
-                                          ),
-                                        ),
-                                        if (showCount) ...[
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            count > 0 ? '${faFormatInt(count)} اینباند' : 'ندارد',
-                                            style: TextStyle(
-                                              fontFamily: 'Poppins',
-                                              fontFamilyFallback: const ['Shabnam'],
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: count > 0 ? c.textSecondary : c.danger.withValues(alpha: 0.75),
+                                        Positioned(
+                                          top: 0,
+                                          left: 0,
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(milliseconds: 180),
+                                            child: Icon(
+                                              selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                                              key: ValueKey(selected),
+                                              size: 16,
+                                              color: selected ? p.color : c.textSecondary.withValues(alpha: 0.45),
                                             ),
                                           ),
-                                        ],
+                                        ),
+                                        Center(
+                                          child: Column(
+                                            children: [
+                                              const SizedBox(height: 2),
+                                              Icon(p.icon, size: 22, color: selected ? p.color : c.textSecondary),
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                p.label,
+                                                style: TextStyle(
+                                                  fontFamily: 'Poppins',
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: selected ? p.color : c.textPrimary,
+                                                ),
+                                              ),
+                                              if (_panelId != null && count > 0) ...[
+                                                const SizedBox(height: 3),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: p.color.withValues(alpha: 0.12),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: Text(
+                                                    '${faFormatInt(count)} اینباند فعال',
+                                                    style: TextStyle(
+                                                      fontFamily: 'Poppins',
+                                                      fontFamilyFallback: const ['Shabnam'],
+                                                      fontSize: 9,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: p.color,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
-                                ],
-                              ),
+                                );
+                              }),
                             ),
-                          );
-                        }),
-                      ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
+                    if (_panelId != null && selectedInbounds.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: selectedInbounds
+                            .map((name) => Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: c.primary.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: c.primary.withValues(alpha: 0.22)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.check_rounded, size: 12, color: c.primary),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        name,
+                                        textDirection: TextDirection.ltr,
+                                        style: TextStyle(
+                                          fontFamily: 'Poppins',
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ))
+                            .toList(),
+                      ),
+                    ],
+                  ],
+                );
+              }),
               const SizedBox(height: 20),
               KaraPrimaryButton(
                 label: 'ذخیره پلن',
@@ -9532,6 +9648,259 @@ class _TrackingTabState extends State<_TrackingTab> {
   }
 }
 
+/// Sleek animated dialog for enabling/disabling a user's service with optional reason.
+/// Returns `null` if cancelled, or the trimmed reason string (may be empty) if confirmed.
+Future<String?> _showServiceToggleDialog(
+  BuildContext context, {
+  required Map<String, dynamic> service,
+  required bool activate,
+}) async {
+  final reasonCtrl = TextEditingController();
+  const quickReasons = [
+    'عدم رعایت قوانین',
+    'بررسی فنی و امنیتی',
+    'درخواست کاربر',
+    'مصرف غیرعادی',
+  ];
+  final titleRaw = '${service['title'] ?? 'سرویس'}'.trim();
+  final cleanTitle = titleRaw.contains('·')
+      ? titleRaw.split('·').first.trim()
+      : (titleRaw.contains('•') ? titleRaw.split('•').first.trim() : titleRaw);
+  final code = '${service['username'] ?? service['code'] ?? ''}'.trim();
+  final limitGb = (service['data_limit_gb'] as num?)?.toDouble() ?? 0.0;
+  final expires = '${service['expires_jalali'] ?? ''}'.trim();
+
+  final result = await showDialog<String?>(
+    context: context,
+    barrierDismissible: true,
+    builder: (ctx) {
+      final c = KaraColors.of(ctx);
+      final accent = activate ? c.success : c.danger;
+      return StatefulBuilder(builder: (ctx, setS) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: accent.withValues(alpha: 0.42), width: 1.4),
+              boxShadow: [
+                BoxShadow(color: accent.withValues(alpha: 0.18), blurRadius: 28, spreadRadius: 1),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 10)),
+              ],
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [accent.withValues(alpha: 0.25), accent.withValues(alpha: 0.08)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.6),
+                        boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 16)],
+                      ),
+                      child: Icon(
+                        activate ? Icons.power_settings_new_rounded : Icons.gpp_bad_rounded,
+                        size: 30,
+                        color: accent,
+                      ),
+                    ).animate().scale(begin: const Offset(0.7, 0.7), end: const Offset(1, 1), duration: 280.ms, curve: Curves.easeOutBack),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    activate ? 'فعال‌سازی مجدد سرویس' : 'قطع و غیرفعال‌سازی سرویس',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    activate
+                        ? 'با تأیید، سرویس روی پنل و حساب کاربر مجدداً فعال می‌شود و اعلان آن ارسال خواهد شد.'
+                        : 'در صورت قندشکن بودن، کانفیگ کاربر فوراً روی پنل قطع می‌شود و علت برای او ارسال می‌گردد.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, height: 1.6, color: c.textSecondary),
+                  ),
+                  const SizedBox(height: 14),
+                  // Service details card
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.shield_rounded, size: 15, color: accent),
+                            const SizedBox(width: 6),
+                            Text('سرویس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                            const Spacer(),
+                            Flexible(
+                              child: Text(
+                                cleanTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (code.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(Icons.qr_code_rounded, size: 14, color: c.textSecondary),
+                              const SizedBox(width: 6),
+                              Text('شناسه / نام کاربری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                              const Spacer(),
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(code, style: TextStyle(fontFamily: 'Poppins', fontSize: 11.5, fontWeight: FontWeight.w700, color: c.primary)),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (limitGb > 0 || expires.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(Icons.info_outline_rounded, size: 14, color: c.textSecondary),
+                              const SizedBox(width: 6),
+                              Text('مشخصات', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                              const Spacer(),
+                              Text(
+                                [
+                                  if (limitGb > 0) '${faDigits(limitGb.toStringAsFixed(0))} GB',
+                                  if (expires.isNotEmpty) 'انقضا ${faDigits(expires)}',
+                                ].join(' • '),
+                                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w600, color: c.textPrimary),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (!activate) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      'علت غیرفعال‌سازی (برای کاربر ارسال می‌شود)',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: quickReasons.map((r) {
+                        final selected = reasonCtrl.text.trim() == r;
+                        return GestureDetector(
+                          onTap: () => setS(() => reasonCtrl.text = r),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: selected ? accent.withValues(alpha: 0.16) : c.card,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: selected ? accent : c.cardBorder),
+                            ),
+                            child: Text(
+                              r,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontFamilyFallback: const ['Shabnam'],
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: selected ? accent : c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: reasonCtrl,
+                      maxLines: 2,
+                      onChanged: (_) => setS(() {}),
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: 'علت را بنویسید یا از گزینه‌های بالا انتخاب کنید...',
+                        hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary.withValues(alpha: 0.7)),
+                        filled: true,
+                        fillColor: c.card,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: accent, width: 1.4)),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx, null),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: c.textPrimary,
+                            backgroundColor: c.card,
+                            side: BorderSide(color: c.cardBorder, width: 1.2),
+                            minimumSize: const Size.fromHeight(46),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                          ),
+                          child: const Text('انصراف', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton.icon(
+                          onPressed: () => Navigator.pop(ctx, reasonCtrl.text.trim()),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            minimumSize: const Size.fromHeight(46),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                          ),
+                          icon: Icon(activate ? Icons.check_circle_rounded : Icons.block_rounded, size: 18),
+                          label: Text(
+                            activate ? 'تأیید فعال‌سازی' : 'قطع و غیرفعال‌سازی',
+                            style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ).animate().scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1), duration: 220.ms, curve: Curves.easeOutCubic).fadeIn(duration: 180.ms),
+        );
+      });
+    },
+  );
+  reasonCtrl.dispose();
+  return result;
+}
+
 class _OrdersTab extends StatefulWidget {
   const _OrdersTab();
 
@@ -9657,14 +10026,359 @@ class _OrdersTabState extends State<_OrdersTab> {
     }
   }
 
+  Future<void> _toggleOrderService(Map<String, dynamic> order, bool activate) async {
+    final reason = await _showServiceToggleDialog(context, service: order, activate: activate);
+    if (reason == null || !mounted) return;
+    try {
+      final res = await context.read<AppProvider>().api.post(
+        '/api/admin/services/${order['id']}/toggle',
+        {'active': activate, if (!activate && reason.isNotEmpty) 'reason': reason},
+      );
+      if (!mounted) return;
+      karaToast(context, '${res['message'] ?? (activate ? 'محصول فعال شد.' : 'محصول غیرفعال شد.')}');
+      await _load();
+    } catch (_) {
+      if (mounted) karaToast(context, 'تغییر وضعیت محصول ناموفق بود.', error: true);
+    }
+  }
+
+  Future<void> _openOrderDetail(Map<String, dynamic> initialOrder) async {
+    var order = Map<String, dynamic>.from(initialOrder);
+    bool toggling = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final c = KaraColors.of(ctx);
+        return StatefulBuilder(builder: (ctx, setS) {
+          final st = '${order['status'] ?? ''}'.toLowerCase();
+          final isPending = st == 'pending';
+          final isActive = st == 'active';
+          final isDisabled = st == 'disabled';
+          final isCancelled = st == 'cancelled';
+          final isVpn = order['is_vpn'] == true;
+          final stColor = isActive
+              ? c.success
+              : (isPending ? const Color(0xFFF59E0B) : (isDisabled ? const Color(0xFF8B5CF6) : c.danger));
+          final stLabel = isActive
+              ? 'فعال / تکمیل‌شده'
+              : (isPending ? 'در انتظار تحویل' : (isDisabled ? 'غیرفعال‌شده (قطع)' : 'لغوشده'));
+          final rawTitle = '${order['title'] ?? ''}'.trim();
+          final cleanTitle = rawTitle.contains('·')
+              ? rawTitle.split('·').first.trim()
+              : (rawTitle.contains('•') ? rawTitle.split('•').first.trim() : rawTitle);
+          final price = int.tryParse('${order['price'] ?? 0}') ?? 0;
+          final payMethod = '${order['payment_method'] ?? 'کیف پول کارا'}';
+          final userKaraId = '${order['user_kara_id'] ?? ''}'.trim();
+          final protos = (order['protocols'] as List?)?.map((e) => '$e'.toUpperCase()).toList() ?? const <String>[];
+          final usedGb = (order['used_gb'] as num?)?.toDouble() ?? 0.0;
+          final limitGb = (order['data_limit_gb'] as num?)?.toDouble() ?? 0.0;
+          final linksCount = (order['links'] as List?)?.length ?? 0;
+
+          Widget infoRow(IconData icon, String label, String value, {Color? valueColor, bool ltr = false, bool copyable = false}) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6.5),
+              child: Row(
+                children: [
+                  Icon(icon, size: 15, color: c.textSecondary),
+                  const SizedBox(width: 7),
+                  Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                  const Spacer(),
+                  Flexible(
+                    child: GestureDetector(
+                      onTap: copyable && value != '—'
+                          ? () {
+                              Clipboard.setData(ClipboardData(text: value));
+                              karaToast(ctx, '$label کپی شد.');
+                            }
+                          : null,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              value,
+                              textDirection: ltr ? TextDirection.ltr : null,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontFamilyFallback: const ['Shabnam'],
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: valueColor ?? c.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (copyable && value != '—') ...[
+                            const SizedBox(width: 4),
+                            Icon(Icons.copy_rounded, size: 12.5, color: c.primary),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border.all(color: stColor.withValues(alpha: 0.3)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(4)))),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: stColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: stColor.withValues(alpha: 0.35)),
+                        ),
+                        child: Icon(isVpn ? Icons.shield_rounded : Icons.shopping_bag_rounded, color: stColor, size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              cleanTitle.isEmpty ? 'سفارش قندشکن' : cleanTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                            ),
+                            const SizedBox(height: 4),
+                            KaraChip(label: stLabel, color: stColor, filled: true),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Icon(Icons.close_rounded, color: c.textSecondary),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  // Price & Payment highlight banner
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [c.primary.withValues(alpha: 0.14), c.card],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: c.primary.withValues(alpha: 0.28)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('مبلغ پرداختی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
+                              const SizedBox(height: 2),
+                              Text(
+                                price > 0 ? '${faFormatInt(price)} تومان' : 'رایگان',
+                                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w800, color: c.primary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: c.cardBorder),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.account_balance_wallet_rounded, size: 15, color: c.success),
+                              const SizedBox(width: 6),
+                              Text(
+                                payMethod,
+                                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Details box
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Column(
+                      children: [
+                        infoRow(Icons.person_outline_rounded, 'کاربر', '${order['user_name'] ?? '—'}'),
+                        if (userKaraId.isNotEmpty) ...[
+                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                          infoRow(Icons.badge_outlined, 'شناسه کاربری', userKaraId, valueColor: c.primary, ltr: true, copyable: true),
+                        ],
+                        if ('${order['user_phone'] ?? ''}'.isNotEmpty) ...[
+                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                          infoRow(Icons.phone_outlined, 'شماره تماس', '${order['user_phone']}', ltr: true),
+                        ],
+                        Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                        infoRow(Icons.qr_code_rounded, 'کد پیگیری / سرویس', '${order['code'] ?? '—'}', valueColor: c.primary, ltr: true, copyable: true),
+                        if (protos.isNotEmpty) ...[
+                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                          infoRow(Icons.hub_rounded, 'پروتکل', protos.join(' • '), ltr: true),
+                        ],
+                        if (isVpn) ...[
+                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                          infoRow(
+                            Icons.data_usage_rounded,
+                            'مصرف حجم',
+                            '${faDigits(usedGb.toStringAsFixed(usedGb == 0 ? 0 : 2))} از ${limitGb > 0 ? '${faDigits(limitGb.toStringAsFixed(0))} GB' : 'نامحدود'}',
+                          ),
+                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                          infoRow(Icons.vpn_key_rounded, 'تعداد کانفیگ', '${faFormatInt(linksCount)} مورد'),
+                        ],
+                        if ('${order['created_jalali'] ?? ''}'.isNotEmpty) ...[
+                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                          infoRow(Icons.schedule_rounded, 'تاریخ و ساعت ثبت', faDigits('${order['created_jalali']}')),
+                        ],
+                        if ('${order['expires_jalali'] ?? ''}'.isNotEmpty) ...[
+                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                          infoRow(Icons.event_rounded, 'تاریخ انقضا', faDigits('${order['expires_jalali']}')),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // Instant Enable / Disable button (cuts/restores VPN config immediately on panel!)
+                  if (!isCancelled) ...[
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      child: FilledButton.icon(
+                        onPressed: toggling
+                            ? null
+                            : () async {
+                                final targetActive = !isActive;
+                                final reason = await _showServiceToggleDialog(ctx, service: order, activate: targetActive);
+                                if (reason == null) return;
+                                setS(() => toggling = true);
+                                try {
+                                  final res = await context.read<AppProvider>().api.post(
+                                    '/api/admin/services/${order['id']}/toggle',
+                                    {'active': targetActive, if (!targetActive && reason.isNotEmpty) 'reason': reason},
+                                  );
+                                  if (!mounted) return;
+                                  setS(() {
+                                    order['status'] = '${res['status'] ?? (targetActive ? 'active' : 'disabled')}';
+                                    toggling = false;
+                                  });
+                                  karaToast(context, '${res['message'] ?? (targetActive ? 'محصول فعال شد.' : 'محصول غیرفعال شد.')}');
+                                  _load();
+                                } catch (_) {
+                                  setS(() => toggling = false);
+                                  if (ctx.mounted) karaToast(ctx, 'تغییر وضعیت ناموفق بود.', error: true);
+                                }
+                              },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: isActive ? c.danger : c.success,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        icon: toggling
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : Icon(isActive ? Icons.block_rounded : Icons.power_settings_new_rounded, size: 19),
+                        label: Text(
+                          toggling
+                              ? 'در حال اعمال روی پنل...'
+                              : (isActive
+                                  ? (isVpn ? 'غیرفعال کردن محصول و قطع کانفیگ' : 'غیرفعال کردن محصول')
+                                  : (isVpn ? 'فعال‌سازی مجدد محصول و کانفیگ' : 'فعال‌سازی مجدد محصول')),
+                          style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Row(
+                    children: [
+                      if (isVpn)
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _deliver(order);
+                            },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: c.primary,
+                              backgroundColor: c.primary.withValues(alpha: 0.08),
+                              side: BorderSide(color: c.primary.withValues(alpha: 0.35)),
+                              minimumSize: const Size.fromHeight(44),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: const Icon(Icons.edit_note_rounded, size: 18),
+                            label: Text(isPending ? 'تحویل محصول' : 'ویرایش کانفیگ', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      if (isVpn && !isCancelled) const SizedBox(width: 8),
+                      if (!isCancelled)
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _cancel(order);
+                            },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: c.danger,
+                              backgroundColor: c.danger.withValues(alpha: 0.06),
+                              side: BorderSide(color: c.danger.withValues(alpha: 0.35)),
+                              minimumSize: const Size.fromHeight(44),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: const Icon(Icons.cancel_outlined, size: 17),
+                            label: const Text('لغو سفارش', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        });
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     const tabs = [
       (id: 'all', label: 'همه'),
       (id: 'pending', label: 'در انتظار'),
-      (id: 'active', label: 'تکمیل‌شده'),
-      (id: 'cancelled', label: 'لغوشده'),
+      (id: 'active', label: 'فعال'),
+      (id: 'disabled', label: 'غیرفعال'),
+      (id: 'cancelled', label: 'لغو'),
     ];
     final activeIdx = tabs.indexWhere((t) => t.id == _filter).clamp(0, tabs.length - 1);
 
@@ -9716,7 +10430,7 @@ class _OrdersTabState extends State<_OrdersTab> {
                                 style: TextStyle(
                                   fontFamily: 'Poppins',
                                   fontFamilyFallback: const ['Shabnam'],
-                                  fontSize: 10.5,
+                                  fontSize: 9.8,
                                   fontWeight: FontWeight.w800,
                                   color: _filter == t.id ? Colors.white : c.textSecondary,
                                 ),
@@ -9747,137 +10461,181 @@ class _OrdersTabState extends State<_OrdersTab> {
                             final st = '${o['status'] ?? ''}'.toLowerCase();
                             final isPending = st == 'pending';
                             final isDone = st == 'active';
-                            final stColor = isDone ? c.success : (isPending ? const Color(0xFFF59E0B) : c.danger);
-                            final stLabel = isDone ? 'تکمیل‌شده' : (isPending ? 'در انتظار تحویل' : 'لغوشده');
+                            final isDisabled = st == 'disabled';
+                            final stColor = isDone
+                                ? c.success
+                                : (isPending ? const Color(0xFFF59E0B) : (isDisabled ? const Color(0xFF8B5CF6) : c.danger));
+                            final stLabel = isDone
+                                ? 'فعال'
+                                : (isPending ? 'در انتظار' : (isDisabled ? 'غیرفعال' : 'لغوشده'));
                             final rawTitle = '${o['title'] ?? ''}'.trim();
                             final cleanTitle = rawTitle.contains('·')
                                 ? rawTitle.split('·').first.trim()
                                 : (rawTitle.contains('•') ? rawTitle.split('•').first.trim() : rawTitle);
+                            final price = int.tryParse('${o['price'] ?? 0}') ?? 0;
+                            final payMethod = '${o['payment_method'] ?? 'کیف پول کارا'}';
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: KaraCard(
-                                borderColor: isPending ? stColor.withValues(alpha: 0.35) : c.cardBorder,
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    Row(
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(18),
+                                  onTap: () => _openOrderDetail(o),
+                                  child: KaraCard(
+                                    borderColor: isPending ? stColor.withValues(alpha: 0.38) : (isDisabled ? stColor.withValues(alpha: 0.32) : c.cardBorder),
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
                                       children: [
-                                        Container(
-                                          width: 42,
-                                          height: 42,
-                                          decoration: BoxDecoration(
-                                            color: stColor.withValues(alpha: 0.14),
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(color: stColor.withValues(alpha: 0.25)),
-                                          ),
-                                          child: Icon(Icons.shield_rounded, color: stColor, size: 21),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            cleanTitle.isEmpty ? 'سفارش قندشکن' : cleanTitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        KaraChip(label: stLabel, color: stColor, filled: true),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                                      decoration: BoxDecoration(
-                                        color: c.surface,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: c.cardBorder),
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Icon(Icons.person_outline_rounded, size: 14, color: c.textSecondary),
-                                              const SizedBox(width: 6),
-                                              Text('کاربر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
-                                              const Spacer(),
-                                              Text('${o['user_name'] ?? '—'}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
-                                          const SizedBox(height: 6),
-                                          Row(
-                                            children: [
-                                              Icon(Icons.qr_code_rounded, size: 14, color: c.textSecondary),
-                                              const SizedBox(width: 6),
-                                              Text('کد پیگیری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
-                                              const Spacer(),
-                                              Directionality(
-                                                textDirection: TextDirection.ltr,
-                                                child: Text('${o['code'] ?? '—'}', style: TextStyle(fontFamily: 'Poppins', fontSize: 11.5, fontWeight: FontWeight.w700, color: c.primary)),
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 42,
+                                              height: 42,
+                                              decoration: BoxDecoration(
+                                                color: stColor.withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(12),
+                                                border: Border.all(color: stColor.withValues(alpha: 0.28)),
                                               ),
+                                              child: Icon(Icons.shield_rounded, color: stColor, size: 21),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    cleanTitle.isEmpty ? 'سفارش قندشکن' : cleanTitle,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    price > 0 ? '${faFormatInt(price)} تومان • $payMethod' : 'رایگان',
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w600, color: c.textSecondary),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            KaraChip(label: stLabel, color: stColor, filled: true),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                          decoration: BoxDecoration(
+                                            color: c.surface,
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(color: c.cardBorder),
+                                          ),
+                                          child: Column(
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Icon(Icons.person_outline_rounded, size: 14, color: c.textSecondary),
+                                                  const SizedBox(width: 6),
+                                                  Text('کاربر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                                                  const Spacer(),
+                                                  Text('${o['user_name'] ?? '—'}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                                              const SizedBox(height: 6),
+                                              Row(
+                                                children: [
+                                                  Icon(Icons.qr_code_rounded, size: 14, color: c.textSecondary),
+                                                  const SizedBox(width: 6),
+                                                  Text('کد پیگیری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                                                  const Spacer(),
+                                                  Directionality(
+                                                    textDirection: TextDirection.ltr,
+                                                    child: Text('${o['code'] ?? '—'}', style: TextStyle(fontFamily: 'Poppins', fontSize: 11.5, fontWeight: FontWeight.w700, color: c.primary)),
+                                                  ),
+                                                ],
+                                              ),
+                                              if ('${o['created_jalali'] ?? ''}'.isNotEmpty) ...[
+                                                const SizedBox(height: 6),
+                                                Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+                                                const SizedBox(height: 6),
+                                                Row(
+                                                  children: [
+                                                    Icon(Icons.schedule_rounded, size: 14, color: c.textSecondary),
+                                                    const SizedBox(width: 6),
+                                                    Text('تاریخ و ساعت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                                                    const Spacer(),
+                                                    Text(faDigits('${o['created_jalali']}'), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                                                  ],
+                                                ),
+                                              ],
                                             ],
                                           ),
-                                          if ('${o['created_jalali'] ?? ''}'.isNotEmpty) ...[
-                                            const SizedBox(height: 6),
-                                            Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
-                                            const SizedBox(height: 6),
-                                            Row(
-                                              children: [
-                                                Icon(Icons.schedule_rounded, size: 14, color: c.textSecondary),
-                                                const SizedBox(width: 6),
-                                                Text('تاریخ و ساعت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
-                                                const Spacer(),
-                                                Text(faDigits('${o['created_jalali']}'), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w600, color: c.textPrimary)),
-                                              ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Row(
+                                          children: [
+                                            if (isPending) ...[
+                                              Expanded(
+                                                flex: 2,
+                                                child: ElevatedButton.icon(
+                                                  style: ElevatedButton.styleFrom(
+                                                    backgroundColor: c.primary,
+                                                    foregroundColor: Colors.white,
+                                                    elevation: 0,
+                                                    minimumSize: const Size.fromHeight(40),
+                                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                                  ),
+                                                  onPressed: () => _deliver(o),
+                                                  icon: const Icon(Icons.send_rounded, size: 15),
+                                                  label: const Text('تحویل محصول', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                            ],
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: isDone ? c.danger : c.success,
+                                                  backgroundColor: (isDone ? c.danger : c.success).withValues(alpha: 0.06),
+                                                  side: BorderSide(color: (isDone ? c.danger : c.success).withValues(alpha: 0.35)),
+                                                  minimumSize: const Size.fromHeight(40),
+                                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                                ),
+                                                onPressed: st == 'cancelled' ? null : () => _toggleOrderService(o, !isDone),
+                                                icon: Icon(isDone ? Icons.block_rounded : Icons.power_settings_new_rounded, size: 15),
+                                                label: Text(
+                                                  isDone ? 'غیرفعال' : (isDisabled ? 'فعال‌سازی' : 'جزئیات'),
+                                                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: c.primary,
+                                                  backgroundColor: c.primary.withValues(alpha: 0.06),
+                                                  side: BorderSide(color: c.primary.withValues(alpha: 0.3)),
+                                                  minimumSize: const Size.fromHeight(40),
+                                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                                ),
+                                                onPressed: () => _openOrderDetail(o),
+                                                icon: const Icon(Icons.visibility_rounded, size: 15),
+                                                label: const Text('جزئیات', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                              ),
                                             ),
                                           ],
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
-                                    if (isPending) ...[
-                                      const SizedBox(height: 12),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            flex: 2,
-                                            child: ElevatedButton.icon(
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor: c.primary,
-                                                foregroundColor: Colors.white,
-                                                elevation: 0,
-                                                minimumSize: const Size.fromHeight(44),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                              ),
-                                              onPressed: () => _deliver(o),
-                                              icon: const Icon(Icons.send_rounded, size: 17),
-                                              label: const Text('تحویل محصول', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800)),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: OutlinedButton.icon(
-                                              style: OutlinedButton.styleFrom(
-                                                foregroundColor: c.danger,
-                                                backgroundColor: c.danger.withValues(alpha: 0.06),
-                                                side: BorderSide(color: c.danger.withValues(alpha: 0.38)),
-                                                minimumSize: const Size.fromHeight(44),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                              ),
-                                              onPressed: () => _cancel(o),
-                                              icon: const Icon(Icons.close_rounded, size: 17),
-                                              label: const Text('لغو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700)),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ],
+                                  ),
                                 ),
                               ),
-                            );
+                            ).animate().fadeIn(delay: (i.clamp(0, 6) * 30).ms, duration: 220.ms).slideY(begin: 0.04, end: 0);
                           },
                         ),
                 ),

@@ -723,7 +723,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
               onRefresh: _loadWallet,
               color: c.primary,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 116),
                 children: [
                   _BalanceCard(
                     c: c,

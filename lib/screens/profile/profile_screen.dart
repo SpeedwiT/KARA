@@ -43,7 +43,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: c.bg,
       appBar: AppBar(title: const Text('پروفایل'), centerTitle: true),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 116),
         children: [
           _AvatarCard(
             c: c,

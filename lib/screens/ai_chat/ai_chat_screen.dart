@@ -235,18 +235,70 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   ),
           ),
           if (_messages.length <= 2 && !_loading)
-            SizedBox(
-              height: 46,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: _suggestions.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (context, i) => KaraChip(
-                  label: _suggestions[i],
-                  icon: Icons.arrow_back_rounded,
-                  onTap: () => _send(_suggestions[i]),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 0, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 7),
+                    child: Row(
+                      children: [
+                        Icon(Icons.bolt_rounded, size: 14, color: c.primary),
+                        const SizedBox(width: 4),
+                        Text(
+                          'پیشنهادهای سریع',
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontFamilyFallback: const ['Shabnam'],
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    height: 38,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _suggestions.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, i) => InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => _send(_suggestions[i]),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: c.card,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: c.primary.withValues(alpha: 0.35)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.auto_awesome_rounded, size: 13, color: c.primary),
+                              const SizedBox(width: 6),
+                              Text(
+                                _suggestions[i],
+                                style: TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontFamilyFallback: const ['Shabnam'],
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ).animate().fadeIn(delay: (i * 45).ms, duration: 220.ms).slideX(begin: 0.06, end: 0),
+                    ),
+                  ),
+                ],
               ),
             ),
           _Composer(
@@ -453,28 +505,117 @@ class _Bubble extends StatelessWidget {
               ],
             ),
           ),
-          if (onEscalate != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: c.primary,
-                  backgroundColor: c.primary.withValues(alpha: 0.08),
-                  side: BorderSide(color: c.primary.withValues(alpha: 0.4)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: onEscalate,
-                icon: const Icon(Icons.support_agent_rounded, size: 16),
-                label: const Text(
-                  'ارجاع مستقیم به پشتیبانی انسانی (تیکت)',
-                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800),
-                ),
-              ),
-            ),
+          if (!mine) ..._buildSmartActions(context, c),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildSmartActions(BuildContext context, KaraColors c) {
+    final txt = msg.text;
+    final actions = <({String label, IconData icon, Color color, VoidCallback onTap, bool primary})>[];
+
+    void goTab(int tabIdx) {
+      context.read<AppProvider>().goTab(tabIdx);
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    }
+
+    if (onEscalate != null || txt.contains('تیکت') || txt.contains('پشتیبانی')) {
+      actions.add((
+        label: 'ارجاع مستقیم به پشتیبانی انسانی',
+        icon: Icons.support_agent_rounded,
+        color: const Color(0xFFFF6B00),
+        onTap: onEscalate ?? () => Navigator.of(context).pushNamed('/tickets'),
+        primary: true,
+      ));
+    }
+    if (txt.contains('کیف‌پول') || txt.contains('کیف پول') || txt.contains('موجودی') || txt.contains('شارژ')) {
+      actions.add((label: 'رفتن به کیف‌پول', icon: Icons.account_balance_wallet_rounded, color: const Color(0xFF10B981), onTap: () => goTab(2), primary: false));
+    }
+    if (txt.contains('سرویس') || txt.contains('قندشکن') || txt.contains('کانفیگ') || txt.contains('پلن')) {
+      actions.add((label: 'مشاهده سرویس‌ها', icon: Icons.shield_rounded, color: const Color(0xFF3B82F6), onTap: () => goTab(1), primary: false));
+    }
+    if (txt.contains('آگهی')) {
+      actions.add((label: 'بخش آگهی‌ها', icon: Icons.storefront_rounded, color: const Color(0xFFF59E0B), onTap: () => goTab(3), primary: false));
+    }
+    if (txt.contains('اقامتگاه') || txt.contains('ویلا') || txt.contains('رزرو')) {
+      actions.add((label: 'رزرو اقامتگاه', icon: Icons.villa_rounded, color: const Color(0xFFEC4899), onTap: () => Navigator.of(context).pushNamed('/stay'), primary: false));
+    }
+    if (txt.contains('فروشگاه')) {
+      actions.add((label: 'فروشگاه کارا', icon: Icons.shopping_bag_rounded, color: const Color(0xFFEF4056), onTap: () => Navigator.of(context).pushNamed('/shop'), primary: false));
+    }
+    if (txt.contains('مولتی‌مدیا') || txt.contains('ویدیو') || txt.contains('کلیپ')) {
+      actions.add((label: 'بخش مولتی‌مدیا', icon: Icons.movie_creation_rounded, color: const Color(0xFF8B5CF6), onTap: () => Navigator.of(context).pushNamed('/media'), primary: false));
+    }
+
+    if (actions.isEmpty) return const [];
+
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: actions.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final a = entry.value;
+            return Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: a.onTap,
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: a.primary ? 14 : 11, vertical: a.primary ? 10 : 8),
+                  decoration: BoxDecoration(
+                    gradient: a.primary
+                        ? const LinearGradient(
+                            colors: [Color(0xFFFF7A1A), Color(0xFFEA580C)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          )
+                        : LinearGradient(
+                            colors: [a.color.withValues(alpha: 0.16), a.color.withValues(alpha: 0.08)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: a.primary ? null : Border.all(color: a.color.withValues(alpha: 0.42)),
+                    boxShadow: a.primary
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFFFF6B00).withValues(alpha: 0.35),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(a.icon, size: a.primary ? 18 : 15, color: a.primary ? Colors.white : a.color),
+                      const SizedBox(width: 6),
+                      Text(
+                        a.label,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontFamilyFallback: const ['Shabnam'],
+                          fontSize: a.primary ? 12 : 11,
+                          fontWeight: FontWeight.w800,
+                          color: a.primary ? Colors.white : a.color,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(Icons.chevron_left_rounded, size: 15, color: a.primary ? Colors.white70 : a.color),
+                    ],
+                  ),
+                ),
+              ),
+            ).animate().fadeIn(delay: (idx * 55).ms, duration: 240.ms).slideY(begin: 0.12, end: 0, curve: Curves.easeOutBack);
+          }).toList(),
+        ),
+      ),
+    ];
   }
 }
 

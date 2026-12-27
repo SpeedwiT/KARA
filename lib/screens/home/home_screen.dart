@@ -105,14 +105,33 @@ class _HomeScreenState extends State<HomeScreen> {
       for (final raw in items) {
         if (raw is Map) {
           final ev = '${raw['event'] ?? ''}'.toLowerCase();
-          if ((isCredit && (ev == 'deposit' || ev == 'topup' || ev == 'refund')) ||
-              (!isCredit && ev == 'wallet_debit')) {
-            reasonText = '${raw['body'] ?? raw['text'] ?? ''}'.trim();
+          final body = '${raw['body'] ?? raw['text'] ?? ''}'.trim();
+          if (body.isNotEmpty &&
+              ((isCredit && (ev == 'deposit' || ev == 'topup' || ev == 'refund' || body.contains('اضافه') || body.contains('شارژ'))) ||
+               (!isCredit && (ev == 'wallet_debit' || body.contains('کسر'))))) {
+            reasonText = body;
             break;
           }
         }
       }
     } catch (_) {}
+    if (reasonText.isEmpty) {
+      try {
+        final txRes = await context.read<AppProvider>().api.get('/api/wallet/transactions?page=1&limit=5');
+        final txs = (txRes['items'] as List?) ?? [];
+        for (final raw in txs) {
+          if (raw is Map) {
+            final amt = num.tryParse('${raw['amount'] ?? 0}') ?? 0;
+            if ((isCredit && amt > 0) || (!isCredit && amt < 0)) {
+              final sub = '${raw['subtitle'] ?? ''}'.trim();
+              final desc = '${raw['description'] ?? raw['title'] ?? ''}'.trim();
+              reasonText = sub.isNotEmpty ? sub : desc;
+              if (reasonText.isNotEmpty) break;
+            }
+          }
+        }
+      } catch (_) {}
+    }
     if (!mounted) {
       _showingBalancePopup = false;
       return;
@@ -177,39 +196,76 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       color: accent.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(99),
                       border: Border.all(color: accent.withValues(alpha: 0.35)),
                     ),
-                    child: Text(
-                      '${isCredit ? '+' : '−'}${faFormatInt(absDiff)} تومان',
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w800, color: accent),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${isCredit ? '+' : '−'}${faFormatInt(absDiff)}',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 17, fontWeight: FontWeight.w800, color: accent),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'تومان',
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w700, color: accent),
+                        ),
+                      ],
                     ),
                   ),
                   if (reasonText.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(11),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
                         color: cc.surface,
-                        borderRadius: BorderRadius.circular(13),
-                        border: Border.all(color: cc.cardBorder),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: accent.withValues(alpha: 0.25)),
                       ),
-                      child: Text(
-                        faDigits(reasonText),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, height: 1.65, color: cc.textSecondary),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.info_outline_rounded, size: 13.5, color: accent),
+                              const SizedBox(width: 4),
+                              Text(
+                                'توضیحات / علت',
+                                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w800, color: accent),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            faDigits(reasonText),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, height: 1.65, color: cc.textPrimary),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                   const SizedBox(height: 12),
-                  Text(
-                    'موجودی جدید: ${faFormatInt(newBalance)} تومان',
-                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: cc.textPrimary),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: cc.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: cc.cardBorder),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('موجودی جدید:', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: cc.textSecondary)),
+                        Text('${faFormatInt(newBalance)} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: cc.textPrimary)),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
@@ -392,8 +448,8 @@ class _HomeScreenState extends State<HomeScreen> {
       drawer: _KaraDrawer(
         c: c,
         app: app,
-        fullName: '${_dashboard?['full_name'] ?? ''}'.trim(),
-        karaId: '${_dashboard?['kara_id'] ?? ''}'.trim(),
+        fullName: '${_dashboard?['full_name'] ?? (_dashboard?['user'] is Map ? _dashboard!['user']['full_name'] : '') ?? ''}'.trim(),
+        karaId: '${_dashboard?['kara_id'] ?? (_dashboard?['user'] is Map ? _dashboard!['user']['kara_id'] : '') ?? ''}'.trim(),
         showMore: _showMore,
         onToggleMore: (v) => setState(() => _showMore = v),
         onGoTab: (i) {
@@ -615,7 +671,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // ---- Floating Quick Dock (آپ bottom bar style) ----
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 116),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
                     decoration: BoxDecoration(

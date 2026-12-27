@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
@@ -272,7 +273,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
               onRefresh: _loadData,
               color: c.primary,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 116),
                 children: [
                   if (!_vpnEnabled)
                     Container(
@@ -1631,10 +1632,12 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     karaToast(context, '$label کپی شد.');
   }
 
-  ({String proto, Color color, String remark, String host}) _parseConfigMeta(String raw, int index) {
+  ({String proto, Color color, String remark, String host, bool isFile, String ext}) _parseConfigMeta(String raw, int index) {
     final lower = raw.trim().toLowerCase();
     String proto = 'CONFIG';
     Color color = const Color(0xFF3B82F6);
+    bool isFile = false;
+    String ext = 'txt';
     if (lower.startsWith('vless://')) {
       proto = 'VLESS';
       color = const Color(0xFF3B82F6);
@@ -1650,17 +1653,23 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     } else if (lower.startsWith('hy2://') || lower.startsWith('hysteria2://')) {
       proto = 'HY2';
       color = const Color(0xFFEC4899);
-    } else if (lower.startsWith('wg://') || lower.contains('[interface]')) {
+    } else if (lower.startsWith('wg://') || lower.startsWith('wireguard://') || lower.contains('[interface]') || (lower.contains('privatekey') && lower.contains('[peer]'))) {
       proto = 'WG';
-      color = const Color(0xFF10B981);
-    } else if (lower.contains('ovpn') || lower.contains('remote ')) {
+      color = const Color(0xFF0EA5E9);
+      isFile = true;
+      ext = 'conf';
+    } else if (lower.startsWith('ovpn://') || lower.startsWith('openvpn://') || lower.contains('dev tun') || lower.contains('dev tap') || lower.contains('<ca>') || (lower.contains('remote ') && lower.contains('proto '))) {
       proto = 'OVPN';
-      color = const Color(0xFFF59E0B);
+      color = const Color(0xFF10B981);
+      isFile = true;
+      ext = 'ovpn';
     }
 
-    String remark = 'کانفیگ ${faFormatInt(index + 1)}';
+    String remark = isFile
+        ? (proto == 'OVPN' ? 'فایل OpenVPN (${faFormatInt(index + 1)})' : 'فایل WireGuard (${faFormatInt(index + 1)})')
+        : 'کانفیگ ${faFormatInt(index + 1)}';
     final hashIdx = raw.lastIndexOf('#');
-    if (hashIdx != -1 && hashIdx + 1 < raw.length) {
+    if (!isFile && hashIdx != -1 && hashIdx + 1 < raw.length) {
       final rawFrag = raw.substring(hashIdx + 1).trim();
       if (rawFrag.isNotEmpty) {
         try {
@@ -1671,20 +1680,177 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
       }
     }
 
-    String host = raw.length > 54 ? '${raw.substring(0, 54)}…' : raw;
-    final atIdx = raw.indexOf('@');
-    if (atIdx != -1 && atIdx + 1 < raw.length) {
-      final afterAt = raw.substring(atIdx + 1);
-      final qIdx = afterAt.indexOf('?');
-      final hIdx = afterAt.indexOf('#');
-      int end = afterAt.length;
-      if (qIdx != -1 && qIdx < end) end = qIdx;
-      if (hIdx != -1 && hIdx < end) end = hIdx;
-      final candidate = afterAt.substring(0, end).trim();
-      if (candidate.isNotEmpty) host = candidate;
+    String host = isFile
+        ? '${faFormatInt(raw.length)} بایت • فایل آماده دانلود (.$ext)'
+        : (raw.length > 54 ? '${raw.substring(0, 54)}…' : raw);
+    if (!isFile) {
+      final atIdx = raw.indexOf('@');
+      if (atIdx != -1 && atIdx + 1 < raw.length) {
+        final afterAt = raw.substring(atIdx + 1);
+        final qIdx = afterAt.indexOf('?');
+        final hIdx = afterAt.indexOf('#');
+        int end = afterAt.length;
+        if (qIdx != -1 && qIdx < end) end = qIdx;
+        if (hIdx != -1 && hIdx < end) end = hIdx;
+        final candidate = afterAt.substring(0, end).trim();
+        if (candidate.isNotEmpty) host = candidate;
+      }
     }
 
-    return (proto: proto, color: color, remark: remark, host: host);
+    return (proto: proto, color: color, remark: remark, host: host, isFile: isFile, ext: ext);
+  }
+
+  Future<void> _downloadConfigFile(int index, String ext, {String? serverUrl}) async {
+    try {
+      final api = context.read<AppProvider>().api;
+      final svcId = _svc['id'];
+      final path = (serverUrl != null && serverUrl.isNotEmpty)
+          ? serverUrl
+          : '/api/vpn/services/$svcId/config-file?index=$index&format=$ext';
+      final sep = path.contains('?') ? '&' : '?';
+      final tok = api.token ?? '';
+      final fullUrl = '${api.baseUrl}$path${tok.isNotEmpty ? '${sep}token=${Uri.encodeComponent(tok)}' : ''}';
+      final uri = Uri.parse(fullUrl);
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!mounted) return;
+      if (ok) {
+        karaToast(context, 'دانلود فایل .$ext آغاز شد.');
+      } else {
+        karaToast(context, 'امکان باز کردن لینک دانلود وجود نداشت.', error: true);
+      }
+    } catch (_) {
+      if (mounted) karaToast(context, 'خطا در دریافت فایل کانفیگ.', error: true);
+    }
+  }
+
+  void _openConfigFileModal({
+    required String fileName,
+    required String proto,
+    required Color color,
+    required String content,
+    required int index,
+    required String ext,
+    String? downloadUrl,
+  }) {
+    final c = KaraColors.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 44,
+              height: 4,
+              decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(4)),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: color.withValues(alpha: 0.35)),
+                  ),
+                  child: Icon(Icons.description_rounded, color: color, size: 19),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        fileName,
+                        textDirection: TextDirection.ltr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary),
+                      ),
+                      Text(
+                        'فایل کانفیگ $proto (.$ext)',
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: color, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(Icons.close_rounded, color: c.textSecondary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    content,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      height: 1.5,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _copy(content, 'محتوای فایل $proto'),
+                    icon: const Icon(Icons.copy_rounded, size: 17),
+                    label: const Text('کپی کامل', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: c.textPrimary,
+                      side: BorderSide(color: c.cardBorder),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _downloadConfigFile(index, ext, serverUrl: downloadUrl),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: Text('دانلود .$ext', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800)),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: color,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _usageStatBox(KaraColors c, {required String label, required String value, required IconData icon, required Color color}) {
@@ -1742,7 +1908,9 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     final daysLeft = int.tryParse('${_svc['days_left'] ?? _svc['remaining_days'] ?? 0}') ?? 0;
     final subUrl = '${_svc['sub_url'] ?? ''}'.trim();
     final links = (_svc['links'] as List?)?.map((e) => '$e').where((e) => e.isNotEmpty).toList() ?? const <String>[];
-    final qrData = subUrl.isNotEmpty ? subUrl : (links.isNotEmpty ? links.first : '');
+    final files = (_svc['files'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? const <Map<String, dynamic>>[];
+    final planProtos = (_svc['protocols'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ?? const <String>[];
+    final qrData = subUrl.isNotEmpty ? subUrl : (links.isNotEmpty && !links.first.contains('\n') ? links.first : '');
     final accent = active ? c.success : (pending ? c.warning : c.danger);
     final gaugeColor = ratio > 0.85 ? c.danger : (ratio > 0.65 ? c.warning : c.primary);
     final usedLabel = used > 0 && used < 1
@@ -2237,6 +2405,36 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
               const SizedBox(height: 14),
             ],
 
+            // Empty protocol notice when OpenVPN/WireGuard file is pending from panel
+            if (links.isEmpty && files.isEmpty && active) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.warning.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: c.warning.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.hourglass_top_rounded, color: c.warning, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        planProtos.contains('openvpn')
+                            ? 'فایل کانفیگ OpenVPN (.ovpn) در حال آماده‌سازی از پنل است. دکمه «بروزرسانی از پنل» را بزنید.'
+                            : (planProtos.contains('wireguard')
+                                ? 'فایل کانفیگ WireGuard (.conf) در حال آماده‌سازی از پنل است. دکمه «بروزرسانی از پنل» را بزنید.'
+                                : 'کانفیگی برای پروتکل انتخابی این پلن هنوز از پنل دریافت نشده است.'),
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, height: 1.55, color: c.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             // Configs Section
             if (links.isNotEmpty) ...[
               Row(
@@ -2274,18 +2472,34 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
               const SizedBox(height: 10),
               ...links.asMap().entries.map((e) {
                 final meta = _parseConfigMeta(e.value, e.key);
+                final matchedFile = files.cast<Map<String, dynamic>?>().firstWhere(
+                      (f) => f != null && int.tryParse('${f['index']}') == e.key,
+                      orElse: () => null,
+                    );
+                final fileName = '${matchedFile?['name'] ?? 'kara-${_svc['username'] ?? _svc['id']}.${meta.ext}'}';
+                final dlUrl = matchedFile?['download_url']?.toString();
                 return Material(
                   color: Colors.transparent,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
-                    onTap: () => _copy(e.value, 'کانفیگ ${meta.proto} (${faFormatInt(e.key + 1)})'),
+                    onTap: () => meta.isFile
+                        ? _openConfigFileModal(
+                            fileName: fileName,
+                            proto: meta.proto,
+                            color: meta.color,
+                            content: e.value,
+                            index: e.key,
+                            ext: meta.ext,
+                            downloadUrl: dlUrl,
+                          )
+                        : _copy(e.value, 'کانفیگ ${meta.proto} (${faFormatInt(e.key + 1)})'),
                     child: Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: c.card,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: meta.color.withValues(alpha: 0.28)),
+                        border: Border.all(color: meta.color.withValues(alpha: 0.32)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2308,7 +2522,8 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  meta.remark,
+                                  meta.isFile ? fileName : meta.remark,
+                                  textDirection: meta.isFile ? TextDirection.ltr : null,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary),
@@ -2325,10 +2540,10 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.copy_rounded, size: 13.5, color: meta.color),
+                                    Icon(meta.isFile ? Icons.visibility_rounded : Icons.copy_rounded, size: 13.5, color: meta.color),
                                     const SizedBox(width: 4),
                                     Text(
-                                      'کپی',
+                                      meta.isFile ? 'باز کردن' : 'کپی',
                                       style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textPrimary),
                                     ),
                                   ],
@@ -2347,12 +2562,54 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                             ),
                             child: Text(
                               meta.host,
-                              textDirection: TextDirection.ltr,
+                              textDirection: meta.isFile ? TextDirection.rtl : TextDirection.ltr,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: 'Poppins', fontSize: 11, color: c.textSecondary, letterSpacing: 0.2),
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary, letterSpacing: meta.isFile ? 0 : 0.2),
                             ),
                           ),
+                          if (meta.isFile) ...[
+                            const SizedBox(height: 9),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => _openConfigFileModal(
+                                      fileName: fileName,
+                                      proto: meta.proto,
+                                      color: meta.color,
+                                      content: e.value,
+                                      index: e.key,
+                                      ext: meta.ext,
+                                      downloadUrl: dlUrl,
+                                    ),
+                                    icon: Icon(Icons.open_in_new_rounded, size: 15, color: meta.color),
+                                    label: const Text('مشاهده فایل', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700)),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: c.textPrimary,
+                                      side: BorderSide(color: c.cardBorder),
+                                      padding: const EdgeInsets.symmetric(vertical: 8),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    onPressed: () => _downloadConfigFile(e.key, meta.ext, serverUrl: dlUrl),
+                                    icon: const Icon(Icons.download_rounded, size: 16),
+                                    label: Text('دانلود .${meta.ext}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800)),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: meta.color,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 8),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),
