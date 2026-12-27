@@ -755,7 +755,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           children: [
             Expanded(
               child: DropdownButtonFormField<String>(
-                initialValue: _checkInFrom,
+                value: _checkInFrom,
                 decoration: InputDecoration(labelText: 'تحویل از', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
                 items: kStayCheckInTimes.skip(1).map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5)))).toList(),
                 onChanged: (v) => setState(() => _checkInFrom = v ?? _checkInFrom),
@@ -764,7 +764,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: DropdownButtonFormField<String>(
-                initialValue: _checkInTo,
+                value: _checkInTo,
                 decoration: InputDecoration(labelText: 'تا', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
                 items: kStayCheckInTimes.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5)))).toList(),
                 onChanged: (v) => setState(() => _checkInTo = v ?? _checkInTo),
@@ -794,7 +794,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           ).animate().fadeIn(),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
-          initialValue: _checkOut,
+          value: _checkOut,
           decoration: InputDecoration(labelText: 'زمان تخلیه', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
           items: kStayCheckOutTimes.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5)))).toList(),
           onChanged: (v) => setState(() => _checkOut = v ?? _checkOut),
@@ -872,7 +872,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
         const SizedBox(height: 10),
         _section(c, 'مدارک مالکیت (مرحله ۱۶)', Icons.badge_rounded),
         DropdownButtonFormField<String>(
-          initialValue: _ownershipType,
+          value: _ownershipType,
           decoration: InputDecoration(labelText: 'نوع مدرک', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
           items: const ['سند مالکیت', 'قولنامه معتبر', 'اجاره‌نامه با حق واگذاری', 'وکالت‌نامه']
               .map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5))))
@@ -889,7 +889,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
         const SizedBox(height: 12),
         SwitchListTile(
           value: _instantBook,
-          activeThumbColor: c.primary,
+          activeColor: c.primary,
           contentPadding: EdgeInsets.zero,
           title: Text('فعال‌سازی رزرو فوری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w700, color: c.textPrimary)),
           subtitle: Text('مهمان بدون انتظار برای تأیید شما رزرو کند.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
@@ -907,7 +907,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
 
   Widget _ruleSwitch(KaraColors c, String label, String key) => SwitchListTile(
         value: _rules[key] ?? false,
-        activeThumbColor: const Color(0xFF10B981),
+        activeColor: const Color(0xFF10B981),
         contentPadding: EdgeInsets.zero,
         title: Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary)),
         onChanged: (v) => setState(() => _rules[key] = v),

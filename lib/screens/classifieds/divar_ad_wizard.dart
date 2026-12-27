@@ -39,7 +39,7 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
   @override
   void initState() {
     super.initState();
-    final phone = context.read<AppProvider>().phone;
+    final phone = context.read<AppProvider>().phone ?? '';
     if (phone.isNotEmpty && !phone.contains('@')) {
       _phoneCtrl.text = phone;
     }
