@@ -31,7 +31,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
 
   String _bucketOf(Map<String, dynamic> it) {
     final ev = '${it['event'] ?? ''}'.toLowerCase();
-    if (ev.contains('payment') || ev.contains('topup') || ev.contains('refund') || ev.contains('wallet')) return 'finance';
+    if (ev.contains('payment') || ev.contains('topup') || ev.contains('refund') || ev.contains('wallet') || ev.contains('deposit')) return 'finance';
     if (ev.contains('purchase') || ev.contains('renew') || ev.contains('vpn') || ev.contains('cancel') || ev.contains('order')) return 'orders';
     return 'other';
   }
@@ -272,6 +272,11 @@ class _NotificationTile extends StatelessWidget {
     'payment_fail': Icons.error_rounded,
     'refund': Icons.replay_rounded,
     'cancel': Icons.cancel_rounded,
+    'wallet_debit': Icons.sentiment_dissatisfied_rounded,
+    'deposit': Icons.celebration_rounded,
+    'account_banned': Icons.block_rounded,
+    'account_active': Icons.verified_user_rounded,
+    'service_status': Icons.shield_rounded,
     'purchase': Icons.shopping_bag_rounded,
     'purchase_manual': Icons.hourglass_top_rounded,
     'renewal': Icons.autorenew_rounded,
@@ -290,6 +295,16 @@ class _NotificationTile extends StatelessWidget {
     switch (event) {
       case 'refund':
         return 'بازگشت وجه به کیف‌پول';
+      case 'wallet_debit':
+        return 'کسر موجودی از کیف‌پول';
+      case 'deposit':
+        return 'شارژ کیف‌پول';
+      case 'account_banned':
+        return 'مسدودسازی حساب کاربری';
+      case 'account_active':
+        return 'فعال‌سازی مجدد حساب';
+      case 'service_status':
+        return 'تغییر وضعیت سرویس';
       case 'cancel':
         return 'لغو سفارش';
       case 'purchase_manual':
@@ -308,11 +323,129 @@ class _NotificationTile extends StatelessWidget {
   }
 
   Color _colorFor(String event, KaraColors c) {
-    if (event.contains('fail') || event == 'cancel') return c.danger;
+    if (event.contains('fail') || event == 'cancel' || event == 'wallet_debit' || event == 'account_banned') return c.danger;
     if (event == 'refund') return const Color(0xFF0EA5E9);
-    if (event == 'purchase_manual') return const Color(0xFFF59E0B);
+    if (event == 'deposit' || event == 'account_active') return c.success;
+    if (event == 'purchase_manual' || event == 'service_status') return const Color(0xFFF59E0B);
     if (event.startsWith('payment') || event.contains('ok')) return c.success;
     return c.primary;
+  }
+
+  void _openDetail(BuildContext context, KaraColors c, String title, String body, String date, IconData icon, Color color) {
+    if (item['read'] != true) onRead(item);
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'notif_detail',
+      barrierColor: Colors.black.withValues(alpha: 0.55),
+      transitionDuration: const Duration(milliseconds: 260),
+      pageBuilder: (ctx, _, __) {
+        final cc = KaraColors.of(ctx);
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 340,
+              margin: const EdgeInsets.symmetric(horizontal: 18),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: cc.card,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: color.withValues(alpha: 0.4)),
+                boxShadow: [
+                  BoxShadow(color: color.withValues(alpha: 0.2), blurRadius: 28, offset: const Offset(0, 8)),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [color, color.withValues(alpha: 0.68)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(15),
+                          boxShadow: [
+                            BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4)),
+                          ],
+                        ),
+                        child: Icon(icon, color: Colors.white, size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              faDigits(title),
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w800, color: cc.textPrimary),
+                            ),
+                            if (date.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  Icon(Icons.schedule_rounded, size: 12.5, color: cc.textSecondary),
+                                  const SizedBox(width: 4),
+                                  Text(faDigits(date), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: cc.textSecondary)),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => Navigator.pop(ctx),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(Icons.close_rounded, color: cc.textSecondary, size: 20),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cc.surface,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: cc.cardBorder),
+                    ),
+                    child: Text(
+                      body.isNotEmpty ? faDigits(body) : 'جزئیات بیشتری برای این اعلان ثبت نشده است.',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, height: 1.8, color: cc.textPrimary),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: color,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      minimumSize: const Size.fromHeight(46),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('متوجه شدم', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, anim, __, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
+        return ScaleTransition(scale: curved, child: FadeTransition(opacity: anim, child: child));
+      },
+    );
   }
 
   @override
@@ -323,11 +456,13 @@ class _NotificationTile extends StatelessWidget {
     final icon = _icons[event] ?? Icons.notifications_rounded;
     final color = _colorFor(event, c);
     final displayTitle = _titleFor(event, '${item['title'] ?? ''}');
+    final bodyText = '${item['body'] ?? ''}'.trim();
+    final dateText = '${item['created_jalali'] ?? ''}'.trim();
 
     return KaraCard(
       padding: const EdgeInsets.all(14),
       borderColor: unread ? color.withValues(alpha: 0.45) : c.cardBorder,
-      onTap: unread ? () => onRead(item) : null,
+      onTap: () => _openDetail(context, c, displayTitle, bodyText, dateText, icon, color),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

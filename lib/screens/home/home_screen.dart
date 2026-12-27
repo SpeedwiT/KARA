@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../theme/kara/kara_logo.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_update_banner.dart';
 
 /// صفحه اصلی کارا — طراحی مدرن و روان الهام‌گرفته از سبک «آپ» (Asan Pardakht)
@@ -21,6 +23,11 @@ class _HomeScreenState extends State<HomeScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _bannerCtrl = PageController();
   Timer? _bannerTimer;
+  Timer? _balanceTimer;
+  int _lastTabIndex = 0;
+  int? _lastKnownBalance;
+  bool _showingBalancePopup = false;
+  int _unreadNotifs = 0;
 
   Map<String, dynamic>? _dashboard;
   Map<String, dynamic>? _license;
@@ -72,13 +79,168 @@ class _HomeScreenState extends State<HomeScreen> {
         curve: Curves.easeOutCubic,
       );
     });
+    _balanceTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted && context.read<AppProvider>().isLoggedIn) {
+        _loadDashboard();
+      }
+    });
   }
 
   @override
   void dispose() {
     _bannerTimer?.cancel();
+    _balanceTimer?.cancel();
     _bannerCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _showBalanceChangeModal({required int diff, required int newBalance}) async {
+    _showingBalancePopup = true;
+    final isCredit = diff > 0;
+    final absDiff = diff.abs();
+    String reasonText = '';
+    try {
+      final nRes = await context.read<AppProvider>().api.get('/api/notifications');
+      final items = (nRes['items'] as List?) ?? [];
+      for (final raw in items) {
+        if (raw is Map) {
+          final ev = '${raw['event'] ?? ''}'.toLowerCase();
+          if ((isCredit && (ev == 'deposit' || ev == 'topup' || ev == 'refund')) ||
+              (!isCredit && ev == 'wallet_debit')) {
+            reasonText = '${raw['body'] ?? raw['text'] ?? ''}'.trim();
+            break;
+          }
+        }
+      }
+    } catch (_) {}
+    if (!mounted) {
+      _showingBalancePopup = false;
+      return;
+    }
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'balance_change',
+      barrierColor: Colors.black.withValues(alpha: 0.62),
+      transitionDuration: const Duration(milliseconds: 320),
+      pageBuilder: (ctx, _, __) {
+        final cc = KaraColors.of(ctx);
+        final accent = isCredit ? cc.success : const Color(0xFFEF4444);
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 324,
+              margin: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: cc.card,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.5),
+                boxShadow: [
+                  BoxShadow(color: accent.withValues(alpha: 0.25), blurRadius: 30, offset: const Offset(0, 8)),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: isCredit
+                            ? [const Color(0xFF10B981), const Color(0xFF059669)]
+                            : [const Color(0xFFEF4444), const Color(0xFF991B1B)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: accent.withValues(alpha: 0.4), blurRadius: 18, offset: const Offset(0, 5)),
+                      ],
+                    ),
+                    child: Icon(
+                      isCredit ? Icons.celebration_rounded : Icons.sentiment_dissatisfied_rounded,
+                      color: Colors.white,
+                      size: 36,
+                    ),
+                  ).animate()
+                      .scaleXY(begin: 0.5, end: 1, duration: 420.ms, curve: Curves.elasticOut)
+                      .then()
+                      .shake(hz: isCredit ? 2 : 4, duration: 450.ms, offset: Offset(isCredit ? 0 : 4, isCredit ? -3 : 0)),
+                  const SizedBox(height: 16),
+                  Text(
+                    isCredit ? 'کیف پول شما شارژ شد!' : 'کسر موجودی از کیف پول',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16.5, fontWeight: FontWeight.w800, color: cc.textPrimary),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: accent.withValues(alpha: 0.35)),
+                    ),
+                    child: Text(
+                      '${isCredit ? '+' : '−'}${faFormatInt(absDiff)} تومان',
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w800, color: accent),
+                    ),
+                  ),
+                  if (reasonText.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: cc.surface,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: cc.cardBorder),
+                      ),
+                      child: Text(
+                        faDigits(reasonText),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, height: 1.65, color: cc.textSecondary),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    'موجودی جدید: ${faFormatInt(newBalance)} تومان',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: cc.textPrimary),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: accent,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(
+                        isCredit ? 'عالیه، متوجه شدم' : 'متوجه شدم',
+                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, anim, __, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
+        return ScaleTransition(scale: curved, child: FadeTransition(opacity: anim, child: child));
+      },
+    );
+    _showingBalancePopup = false;
   }
 
   Future<void> _loadLicense() async {
@@ -110,10 +272,32 @@ class _HomeScreenState extends State<HomeScreen> {
         await app.setIsAdmin(false);
       }
       if (mounted) {
+        final newBal = num.tryParse('${data['balance'] ?? ''}')?.round();
+        final prevBal = _lastKnownBalance;
+        final dashUnread = int.tryParse('${data['unread_notifications'] ?? data['notifications_unread'] ?? -1}') ?? -1;
         setState(() {
           _dashboard = data;
+          if (dashUnread >= 0) _unreadNotifs = dashUnread;
           _loading = false;
         });
+        // Also fetch unread notification count if dashboard didn't include it.
+        if (dashUnread < 0) {
+          try {
+            final nRes = await app.api.get('/api/notifications');
+            final list = (nRes['items'] as List?) ?? [];
+            final unreadCnt = list.where((e) => e is Map && e['read'] != true).length;
+            if (mounted && unreadCnt != _unreadNotifs) {
+              setState(() => _unreadNotifs = unreadCnt);
+            }
+          } catch (_) {}
+        }
+        if (newBal != null) {
+          _lastKnownBalance = newBal;
+          if (prevBal != null && newBal != prevBal && !_showingBalancePopup) {
+            final diff = newBal - prevBal;
+            _showBalanceChangeModal(diff: diff, newBalance: newBal);
+          }
+        }
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
@@ -122,7 +306,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _goTab(int index) => context.read<AppProvider>().goTab(index);
 
-  void _openRoute(String route) => Navigator.of(context).pushNamed(route);
+  Future<void> _openRoute(String route) async {
+    await Navigator.of(context).pushNamed(route);
+  }
 
   void _handleBanner(_PromoBanner b) {
     if (b.actionType == 'tab') {
@@ -138,6 +324,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = context.watch<AppProvider>();
     final isDark = c.isDark;
     final tileBg = isDark ? const Color(0xFF1A1D23) : Colors.white;
+    if (app.tabIndex == 0 && _lastTabIndex != 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadDashboard();
+      });
+    }
+    _lastTabIndex = app.tabIndex;
     final rawBal = num.tryParse('${_dashboard?['balance'] ?? ''}')?.round();
     final balance = rawBal == null
         ? null
@@ -200,6 +392,8 @@ class _HomeScreenState extends State<HomeScreen> {
       drawer: _KaraDrawer(
         c: c,
         app: app,
+        fullName: '${_dashboard?['full_name'] ?? ''}'.trim(),
+        karaId: '${_dashboard?['kara_id'] ?? ''}'.trim(),
         showMore: _showMore,
         onToggleMore: (v) => setState(() => _showMore = v),
         onGoTab: (i) {
@@ -252,8 +446,45 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Spacer(),
                       IconButton(
                         tooltip: 'اعلان‌ها',
-                        onPressed: () => _openRoute('/notifications'),
-                        icon: Icon(Icons.notifications_none_rounded, color: c.textPrimary, size: 24),
+                        onPressed: () async {
+                          setState(() => _unreadNotifs = 0);
+                          await _openRoute('/notifications');
+                          if (mounted) _loadDashboard();
+                        },
+                        icon: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(
+                              _unreadNotifs > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+                              color: _unreadNotifs > 0 ? const Color(0xFFFF6B00) : c.textPrimary,
+                              size: 24,
+                            ),
+                            if (_unreadNotifs > 0)
+                              Positioned(
+                                top: -5,
+                                left: -5,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEF4444),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: c.surface, width: 1.5),
+                                  ),
+                                  child: Text(
+                                    _unreadNotifs > 9 ? '+۹' : faFormatInt(_unreadNotifs),
+                                    style: const TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontFamilyFallback: ['Shabnam'],
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).scaleXY(begin: 0.9, end: 1.12, duration: 700.ms),
+                              ),
+                          ],
+                        ),
                       ),
                       IconButton(
                         tooltip: 'جستجو در آگهی‌ها',
@@ -798,6 +1029,8 @@ class _DockAction extends StatelessWidget {
 class _KaraDrawer extends StatelessWidget {
   final KaraColors c;
   final AppProvider app;
+  final String fullName;
+  final String karaId;
   final bool showMore;
   final ValueChanged<bool> onToggleMore;
   final ValueChanged<int> onGoTab;
@@ -806,6 +1039,8 @@ class _KaraDrawer extends StatelessWidget {
   const _KaraDrawer({
     required this.c,
     required this.app,
+    this.fullName = '',
+    this.karaId = '',
     required this.showMore,
     required this.onToggleMore,
     required this.onGoTab,
@@ -820,53 +1055,94 @@ class _KaraDrawer extends StatelessWidget {
       child: SafeArea(
         child: Column(
           children: [
-            // ---- Top Row: User Info + Theme Toggle Pill ----
+            // ---- Top Row: Framed User Info + Theme Toggle Pill ----
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onGoTab(4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                'حساب کاربری',
-                                style: TextStyle(
-                                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: c.textPrimary,
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: isDark ? Colors.white.withValues(alpha: 0.09) : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onGoTab(4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    fullName.isNotEmpty
+                                        ? fullName
+                                        : (app.isGuest ? 'کاربر مهمان' : 'حساب کاربری'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontFamilyFallback: const ['Shabnam'],
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(Icons.chevron_left_rounded, size: 17, color: c.textSecondary),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              app.phone ?? (app.isGuest ? 'ورود / ثبت‌نام' : 'کاربر کارا'),
+                              textDirection: TextDirection.ltr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontFamilyFallback: const ['Shabnam'],
+                                fontSize: 11.5,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                            if (karaId.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF6B00).withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  karaId.toUpperCase(),
+                                  textDirection: TextDirection.ltr,
+                                  style: const TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFFF6B00),
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              Icon(Icons.chevron_left_rounded, size: 18, color: c.textSecondary),
                             ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            app.phone ?? (app.isGuest ? 'کاربر مهمان' : 'کاربر کارا'),
-                            style: TextStyle(
-                              fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                              fontSize: 12,
-                              color: c.textSecondary,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  // Theme Toggle Pill (🌙 | ☀️)
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
+                    const SizedBox(width: 8),
+                    // Theme Toggle Pill (🌙 | ☀️)
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -888,6 +1164,7 @@ class _KaraDrawer extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
             Divider(color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0), height: 1),
@@ -947,22 +1224,6 @@ class _KaraDrawer extends StatelessWidget {
                     },
                   ),
                   // ---- Admin-Only Section (completely hidden from normal users) ----
-                  if (app.isAdmin) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Divider(
-                        color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
-                        height: 1,
-                      ),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.admin_panel_settings_rounded,
-                      label: 'پنل مدیریت ادمین',
-                      textColor: const Color(0xFFFF6B00),
-                      iconColor: const Color(0xFFFF6B00),
-                      onTap: () => onOpenRoute('/admin'),
-                    ),
-                  ],
                 ],
               ),
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
@@ -23,6 +24,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
   final List<_Msg> _messages = [];
   bool _sending = false;
   bool _loading = true;
+  bool _uploading = false;
+  String? _attachmentUrl;
   String? _error;
 
   static const _suggestions = [
@@ -67,8 +70,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
         _messages.add(_Msg(
           role: _Role.assistant,
           text: name.isEmpty
-              ? 'سلام! من دستیار هوشمند کارا هستم. هر سوالی درباره سرویس‌ها، کیف‌پول، آگهی‌ها یا اقامتگاه‌ها دارید بپرسید؛ اگر پاسخ را ندانست، شما را به پشتیبانی انسانی وصل می‌کنم.'
-              : 'سلام $name! من دستیار هوشمند کارا هستم. هر سوالی درباره سرویس‌ها، کیف‌پول، آگهی‌ها یا اقامتگاه‌ها دارید بپرسید؛ اگر پاسخ را ندانست، شما را به پشتیبانی انسانی وصل می‌کنم.',
+              ? 'سلام دوست عزیز! من دستیار هوشمند کارا هستم. هر سوالی درباره سرویس‌ها، کیف‌پول، آگهی‌ها، اقامتگاه‌ها یا فروشگاه داری ازم بپرس؛ اگه پاسخ رو ندونستم، خیلی راحت به تیم پشتیبانی وصلت می‌کنم!'
+              : 'سلام $name عزیز! من دستیار هوشمند کارا هستم. هر سوالی درباره سرویس‌ها، کیف‌پول، آگهی‌ها، اقامتگاه‌ها یا فروشگاه داری ازم بپرس؛ اگه پاسخ رو ندونستم، خیلی راحت به تیم پشتیبانی وصلت می‌کنم!',
         ));
       });
     } catch (_) {
@@ -77,7 +80,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         _loading = false;
         _messages.add(const _Msg(
           role: _Role.assistant,
-          text: 'سلام! من دستیار هوشمند کارا هستم. چطور می‌توانم کمکتان کنم؟',
+          text: 'سلام دوست عزیز! من دستیار هوشمند کارا هستم. چه کمکی از دستم برمیاد؟',
         ));
       });
     }
@@ -91,9 +94,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
       karaToast(context, 'ابتدا وارد حساب خود شوید.', error: true);
       return;
     }
+    final att = _attachmentUrl;
+    final composed = (att != null && att.isNotEmpty) ? '$text\n[پیوست: $att]' : text;
     setState(() {
-      _messages.add(_Msg(role: _Role.user, text: text));
+      _messages.add(_Msg(role: _Role.user, text: composed));
       _controller.clear();
+      _attachmentUrl = null;
       _sending = true;
       _error = null;
     });
@@ -109,10 +115,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
       final data = await app.api.sendAiMessage(text, history);
       if (!mounted) return;
       final reply = (data['reply'] ?? '').toString().trim();
+      final escalate = data['escalate'] == true;
       setState(() {
         _messages.add(_Msg(
           role: _Role.assistant,
           text: reply.isEmpty ? 'پاسخی برای شما ثبت نشد. لطفاً پیام را کمی کامل‌تر بنویسید.' : reply,
+          escalate: escalate,
         ));
         _sending = false;
       });
@@ -124,6 +132,25 @@ class _AiChatScreenState extends State<AiChatScreen> {
         _error = 'ارتباط با دستیار هوشمند برقرار نشد. لطفاً دوباره تلاش کنید.';
       });
       _scrollToEnd();
+    }
+  }
+
+  Future<void> _pickAttachment() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+      if (x == null || !mounted) return;
+      setState(() => _uploading = true);
+      final res = await context.read<AppProvider>().api.uploadFile('/api/forms/upload', 'file', x.path);
+      if (!mounted) return;
+      setState(() {
+        _attachmentUrl = '${res['url'] ?? ''}';
+        _uploading = false;
+      });
+      karaToast(context, 'فایل پیوست آماده ارسال شد.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _uploading = false);
+      karaToast(context, 'آپلود پیوست ناموفق بود.', error: true);
     }
   }
 
@@ -167,7 +194,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
                 .scaleXY(begin: 0.94, end: 1.06, duration: 1400.ms, curve: Curves.easeInOut),
             const SizedBox(width: 10),
-            const Text('دستیار هوشمند', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
+            const Text('دستیار هوشمند کارا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
           ],
         ),
         actions: [
@@ -186,17 +213,24 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 ? Center(child: CircularProgressIndicator(color: c.primary))
                 : ListView.builder(
                     controller: _scroll,
+                    physics: const BouncingScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    itemCount: _messages.length + (_error != null ? 1 : 0),
+                    itemCount: _messages.length + (_sending ? 1 : 0) + (_error != null ? 1 : 0),
                     itemBuilder: (context, i) {
-                      if (i == _messages.length) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: KaraErrorBanner(message: _error!, onRetry: () => _send()),
-                        );
+                      if (i < _messages.length) {
+                        final msg = _messages[i];
+                        return _Bubble(
+                          msg: msg,
+                          onEscalate: msg.escalate ? _openTickets : null,
+                        ).animate().fadeIn(duration: 280.ms).slideY(begin: 0.08, end: 0, curve: Curves.easeOutCubic);
                       }
-                      final msg = _messages[i];
-                      return _Bubble(msg: msg).animate().fadeIn(duration: 300.ms).slideY(begin: 0.06, end: 0);
+                      if (_sending && i == _messages.length) {
+                        return _TypingBubble(c: c);
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: KaraErrorBanner(message: _error!, onRetry: () => _send()),
+                      );
                     },
                   ),
           ),
@@ -218,6 +252,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
           _Composer(
             controller: _controller,
             sending: _sending,
+            uploading: _uploading,
+            hasAttachment: _attachmentUrl != null && _attachmentUrl!.isNotEmpty,
+            onAttach: _pickAttachment,
             onSend: _send,
           ),
         ],
@@ -231,12 +268,151 @@ enum _Role { user, assistant }
 class _Msg {
   final _Role role;
   final String text;
-  const _Msg({required this.role, required this.text});
+  final bool escalate;
+  const _Msg({required this.role, required this.text, this.escalate = false});
+}
+
+class _TypingBubble extends StatelessWidget {
+  final KaraColors c;
+  const _TypingBubble({required this.c});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [c.card, c.primary.withValues(alpha: 0.08)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: const BorderRadius.only(
+            topRight: Radius.circular(18),
+            topLeft: Radius.circular(18),
+            bottomRight: Radius.circular(5),
+            bottomLeft: Radius.circular(18),
+          ),
+          border: Border.all(color: c.primary.withValues(alpha: 0.35)),
+          boxShadow: [
+            BoxShadow(color: c.primary.withValues(alpha: 0.12), blurRadius: 14, offset: const Offset(0, 4)),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                gradient: c.primaryGradient,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: const Icon(Icons.auto_awesome_rounded, size: 15, color: Colors.white),
+            ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).scaleXY(begin: 0.9, end: 1.08, duration: 700.ms),
+            const SizedBox(width: 10),
+            Text(
+              'دستیار کارا در حال نوشتن',
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+            ),
+            const SizedBox(width: 6),
+            ...List.generate(3, (idx) => Container(
+              width: 6.5,
+              height: 6.5,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+            ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).scaleXY(
+              begin: 0.55,
+              end: 1.15,
+              delay: (idx * 160).ms,
+              duration: 500.ms,
+            )),
+          ],
+        ),
+      ),
+    ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0);
+  }
 }
 
 class _Bubble extends StatelessWidget {
   final _Msg msg;
-  const _Bubble({required this.msg});
+  final VoidCallback? onEscalate;
+  const _Bubble({required this.msg, this.onEscalate});
+
+  Widget _formattedText(String raw, KaraColors c, bool mine) {
+    final cleaned = raw.replaceAll('**', '').replaceAll('__', '').trim();
+    if (mine) {
+      return Text(
+        cleaned,
+        style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.75, fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam']),
+      );
+    }
+    final lines = cleaned.split('\n');
+    final widgets = <Widget>[];
+    for (final line in lines) {
+      final t = line.trim();
+      if (t.isEmpty) {
+        widgets.add(const SizedBox(height: 6));
+        continue;
+      }
+      final isBullet = t.startsWith('- ') || t.startsWith('• ') || t.startsWith('* ');
+      final isNumbered = RegExp(r'^[0-9۰-۹]+[\.\)]\s+').hasMatch(t);
+      if (isBullet || isNumbered) {
+        final content = isBullet ? t.substring(2).trim() : t;
+        widgets.add(
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: c.cardBorder),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isBullet)
+                  Container(
+                    width: 6,
+                    height: 6,
+                    margin: const EdgeInsets.only(top: 7, left: 7),
+                    decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
+                  ),
+                Expanded(
+                  child: Text(
+                    content,
+                    style: TextStyle(color: c.textPrimary, fontSize: 12.5, height: 1.65, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      } else {
+        final isHeader = t.endsWith(':') && t.length <= 60;
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              t,
+              style: TextStyle(
+                color: isHeader ? c.primary : c.textPrimary,
+                fontSize: isHeader ? 13 : 13,
+                fontWeight: isHeader ? FontWeight.w800 : FontWeight.w500,
+                height: 1.7,
+                fontFamily: 'Poppins',
+                fontFamilyFallback: const ['Shabnam'],
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: widgets);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,42 +420,59 @@ class _Bubble extends StatelessWidget {
     final mine = msg.role == _Role.user;
     return Align(
       alignment: mine ? Alignment.centerLeft : Alignment.centerRight,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
-        padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
-        decoration: BoxDecoration(
-          color: mine ? c.primary : c.card,
-          borderRadius: BorderRadius.only(
-            topRight: const Radius.circular(18),
-            topLeft: const Radius.circular(18),
-            bottomRight: Radius.circular(mine ? 18 : 5),
-            bottomLeft: Radius.circular(mine ? 5 : 18),
+      child: Column(
+        crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          Container(
+            margin: EdgeInsets.only(bottom: onEscalate != null ? 6 : 10),
+            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.86),
+            padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+            decoration: BoxDecoration(
+              gradient: mine ? c.primaryGradient : null,
+              color: mine ? null : c.card,
+              borderRadius: BorderRadius.only(
+                topRight: const Radius.circular(18),
+                topLeft: const Radius.circular(18),
+                bottomRight: Radius.circular(mine ? 18 : 5),
+                bottomLeft: Radius.circular(mine ? 5 : 18),
+              ),
+              border: mine ? null : Border.all(color: c.cardBorder),
+              boxShadow: c.shadow,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!mine) ...[
+                  Icon(Icons.auto_awesome_rounded, size: 15, color: c.primary),
+                  const SizedBox(width: 7),
+                ],
+                Flexible(
+                  child: _formattedText(msg.text, c, mine),
+                ),
+              ],
+            ),
           ),
-          border: mine ? null : Border.all(color: c.cardBorder),
-          boxShadow: c.shadow,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!mine) ...[
-              Icon(Icons.auto_awesome_rounded, size: 15, color: c.primary),
-              const SizedBox(width: 7),
-            ],
-            Flexible(
-              child: Text(
-                msg.text,
-                style: TextStyle(
-                  color: mine ? Colors.white : c.textPrimary,
-                  fontSize: 13.5,
-                  height: 1.75,
-                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+          if (onEscalate != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.primary,
+                  backgroundColor: c.primary.withValues(alpha: 0.08),
+                  side: BorderSide(color: c.primary.withValues(alpha: 0.4)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: onEscalate,
+                icon: const Icon(Icons.support_agent_rounded, size: 16),
+                label: const Text(
+                  'ارجاع مستقیم به پشتیبانی انسانی (تیکت)',
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800),
                 ),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -288,9 +481,19 @@ class _Bubble extends StatelessWidget {
 class _Composer extends StatelessWidget {
   final TextEditingController controller;
   final bool sending;
+  final bool uploading;
+  final bool hasAttachment;
+  final VoidCallback onAttach;
   final void Function([String?]) onSend;
 
-  const _Composer({required this.controller, required this.sending, required this.onSend});
+  const _Composer({
+    required this.controller,
+    required this.sending,
+    this.uploading = false,
+    this.hasAttachment = false,
+    required this.onAttach,
+    required this.onSend,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -306,6 +509,34 @@ class _Composer extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            SizedBox(
+              width: 48,
+              height: 48,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: (sending || uploading) ? null : onAttach,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: (hasAttachment ? c.success : c.primary).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: (hasAttachment ? c.success : c.cardBorder),
+                      width: hasAttachment ? 1.4 : 1,
+                    ),
+                  ),
+                  child: Center(
+                    child: uploading
+                        ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary))
+                        : Icon(
+                            hasAttachment ? Icons.check_circle_rounded : Icons.attach_file_rounded,
+                            color: hasAttachment ? c.success : c.textSecondary,
+                            size: 20,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: TextField(
                 controller: controller,
@@ -313,11 +544,11 @@ class _Composer extends StatelessWidget {
                 maxLines: 5,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (v) => onSend(),
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 decoration: InputDecoration(
-                  hintText: 'پیام خود را بنویسید…',
-                  hintStyle: TextStyle(color: c.textSecondary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                  prefixIcon: Icon(Icons.chat_bubble_outline_rounded, size: 19, color: c.textSecondary),
+                  hintText: hasAttachment ? 'توضیح فایل پیوست را بنویسید…' : 'پیام خود را بنویسید…',
+                  hintStyle: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  prefixIcon: Icon(Icons.chat_bubble_outline_rounded, size: 18, color: c.textSecondary),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
               ),

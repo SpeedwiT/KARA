@@ -44,11 +44,20 @@ class KaraApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = context.watch<AppProvider>().isDark;
+    final pt = const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: _KaraPageTransitionsBuilder(),
+        TargetPlatform.iOS: _KaraPageTransitionsBuilder(),
+        TargetPlatform.macOS: _KaraPageTransitionsBuilder(),
+        TargetPlatform.windows: _KaraPageTransitionsBuilder(),
+        TargetPlatform.linux: _KaraPageTransitionsBuilder(),
+      },
+    );
     return MaterialApp(
       title: 'کارا',
       debugShowCheckedModeBanner: false,
-      theme: KaraTheme.light(),
-      darkTheme: KaraTheme.dark(),
+      theme: KaraTheme.light().copyWith(pageTransitionsTheme: pt),
+      darkTheme: KaraTheme.dark().copyWith(pageTransitionsTheme: pt),
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
       themeAnimationDuration: const Duration(milliseconds: 110),
       themeAnimationCurve: Curves.easeOutCubic,
@@ -79,6 +88,30 @@ class KaraApp extends StatelessWidget {
         '/my-shop': (_) => const MyShopScreen(),
         '/media': (_) => const MediaScreen(),
       },
+    );
+  }
+}
+
+class _KaraPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _KaraPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final slide = Tween<Offset>(begin: const Offset(-0.06, 0), end: Offset.zero).animate(curved);
+    final scale = Tween<double>(begin: 0.985, end: 1.0).animate(curved);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: slide,
+        child: ScaleTransition(scale: scale, child: child),
+      ),
     );
   }
 }
@@ -118,50 +151,140 @@ class _KaraRootShellState extends State<KaraRootShell> {
     final index = app.tabIndex;
     final isGuest = app.isGuest;
     return Scaffold(
-      body: IndexedStack(
-        index: index,
-        children: _screens,
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: c.isDark ? const Color(0xFF14171D) : Colors.white,
-          border: Border(top: BorderSide(color: c.cardBorder.withValues(alpha: 0.7))),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: c.isDark ? 0.35 : 0.06),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
-          ],
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) {
+          final slide = Tween<Offset>(
+            begin: const Offset(0, 0.025),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic));
+          return FadeTransition(
+            opacity: anim,
+            child: SlideTransition(position: slide, child: child),
+          );
+        },
+        child: KeyedSubtree(
+          key: ValueKey<int>(index),
+          child: _screens[index],
         ),
-        child: NavigationBar(
-          height: 68,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          indicatorColor: const Color(0xFFFF6B00).withValues(alpha: 0.14),
-          selectedIndex: index,
-          onDestinationSelected: (i) {
-            if (isGuest && !_guestTabs.contains(i)) {
-              _askToSignIn();
-              return;
-            }
-            context.read<AppProvider>().goTab(i);
-          },
-          destinations: List.generate(_tabs.length, (i) {
-            final t = _tabs[i];
-            if (i == 1 && !app.vpnEnabled) {
-              return NavigationDestination(
-                icon: Icon(Icons.inventory_2_outlined, size: 23, color: c.textSecondary),
-                selectedIcon: const Icon(Icons.inventory_2_rounded, size: 24, color: Color(0xFFFF6B00)),
-                label: 'سرویس‌ها',
+      ),
+      extendBody: true,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: c.isDark
+                  ? [const Color(0xFF202530), const Color(0xFF141820)]
+                  : [Colors.white, const Color(0xFFF1F5F9)],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(
+              color: c.isDark
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : Colors.black.withValues(alpha: 0.06),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: c.isDark ? 0.55 : 0.14),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+              BoxShadow(
+                color: const Color(0xFFFF6B00).withValues(alpha: c.isDark ? 0.12 : 0.08),
+                blurRadius: 18,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: List.generate(_tabs.length, (i) {
+              final t = _tabs[i];
+              final isSelected = index == i;
+              final icon = (i == 1 && !app.vpnEnabled)
+                  ? (isSelected ? Icons.inventory_2_rounded : Icons.inventory_2_outlined)
+                  : (isSelected ? t.activeIcon : t.icon);
+              final label = (i == 1 && !app.vpnEnabled) ? 'سرویس‌ها' : t.label;
+
+              return Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (isGuest && !_guestTabs.contains(i)) {
+                      _askToSignIn();
+                      return;
+                    }
+                    HapticFeedback.selectionClick();
+                    context.read<AppProvider>().goTab(i);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutBack,
+                    padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+                    decoration: BoxDecoration(
+                      gradient: isSelected
+                          ? const LinearGradient(
+                              colors: [Color(0xFFFF7A1A), Color(0xFFEA580C)],
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                            )
+                          : null,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFFFF6B00).withValues(alpha: 0.45),
+                                blurRadius: 14,
+                                offset: const Offset(0, 4),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedSlide(
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutBack,
+                          offset: isSelected ? const Offset(0, -0.08) : Offset.zero,
+                          child: AnimatedScale(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutBack,
+                            scale: isSelected ? 1.14 : 1.0,
+                            child: Icon(
+                              icon,
+                              size: 22,
+                              color: isSelected ? Colors.white : c.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontFamilyFallback: const ['Shabnam'],
+                            fontSize: isSelected ? 10 : 9.5,
+                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                            color: isSelected ? Colors.white : c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               );
-            }
-            return NavigationDestination(
-              icon: Icon(t.icon, size: 23, color: c.textSecondary),
-              selectedIcon: Icon(t.activeIcon, size: 24, color: const Color(0xFFFF6B00)),
-              label: t.label,
-            );
-          }),
+            }),
+          ),
         ),
       ),
     );

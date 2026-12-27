@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 
 /// سیستم تیکت پشتیبانی — the same tickets the Telegram bot's operator sees.
@@ -230,80 +232,184 @@ class _TicketCard extends StatelessWidget {
     final unread = ticket['unread'] == true;
     final statusColor = _statusColor(status, c);
     final priorityColor = _priorityColor(priority, c);
+    final rawSubj = '${ticket['subject'] ?? ''}'.trim();
+    String category = '';
+    String cleanSubj = rawSubj;
+    final catMatch = RegExp(r'^\[([^\]]+)\]\s*(.*)$').firstMatch(rawSubj);
+    if (catMatch != null) {
+      category = catMatch.group(1)?.trim() ?? '';
+      cleanSubj = catMatch.group(2)?.trim() ?? rawSubj;
+    }
+    final lastMsg = '${ticket['last_message'] ?? ''}'.trim();
+    final lastSender = '${ticket['last_sender'] ?? ''}'.toLowerCase();
+    final statusIcon = status == 'closed'
+        ? Icons.lock_rounded
+        : (status == 'answered'
+            ? Icons.check_circle_rounded
+            : (unread ? Icons.mark_email_unread_rounded : Icons.forum_rounded));
 
-    return KaraCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(14),
-      borderColor: unread ? c.primary.withValues(alpha: 0.45) : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: unread ? c.primary.withValues(alpha: 0.55) : c.cardBorder,
+              width: unread ? 1.4 : 1,
+            ),
+            boxShadow: c.shadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '${ticket['code'] ?? ''}',
-                style: TextStyle(
-                  color: c.primary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                ),
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [statusColor.withValues(alpha: 0.24), statusColor.withValues(alpha: 0.08)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: statusColor.withValues(alpha: 0.35)),
+                    ),
+                    child: Icon(statusIcon, size: 19, color: statusColor),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: c.surface,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: c.cardBorder),
+                              ),
+                              child: Text(
+                                faDigits('${ticket['code'] ?? ''}'),
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(color: c.primary, fontSize: 10.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                              ),
+                            ),
+                            if (category.isNotEmpty) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: c.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  category,
+                                  style: TextStyle(color: c.primary, fontSize: 9.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          faDigits(cleanSubj.isNotEmpty ? cleanSubj : 'تیکت پشتیبانی'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      KaraChip(label: _statusLabel(status), color: statusColor, filled: true),
+                      if (unread) ...[
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(999)),
+                          child: const Text(
+                            'پاسخ جدید',
+                            style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam']),
+                          ),
+                        ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).fade(begin: 0.65, end: 1.0, duration: 750.ms),
+                      ],
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              KaraChip(label: _statusLabel(status), color: statusColor, filled: true),
-              const Spacer(),
-              if (unread)
+              if (lastMsg.isNotEmpty) ...[
+                const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                   decoration: BoxDecoration(
-                    color: c.primary,
-                    borderRadius: BorderRadius.circular(999),
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: c.cardBorder),
                   ),
-                  child: const Text(
-                    'جدید',
-                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  child: Text(
+                    '${lastSender == 'admin' ? 'پشتیبانی: ' : (lastSender == 'user' ? 'شما: ' : '')}${faDigits(lastMsg)}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c.textSecondary, fontSize: 11.5, height: 1.55, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                 ),
+              ],
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                    decoration: BoxDecoration(
+                      color: priorityColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: priorityColor.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.flag_rounded, size: 12, color: priorityColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          _priorityLabel(priority),
+                          style: TextStyle(color: priorityColor, fontSize: 10.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.schedule_rounded, size: 12.5, color: c.textSecondary),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      faDigits('${ticket['created_jalali'] ?? ''}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                    ),
+                  ),
+                  Text(
+                    'مشاهده',
+                    style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  ),
+                  Icon(Icons.chevron_left_rounded, size: 16, color: c.primary),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            '${ticket['subject'] ?? ''}',
-            style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 14.5,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-            ),
-          ),
-          if ('${ticket['last_message'] ?? ''}'.isNotEmpty) ...[
-            const SizedBox(height: 5),
-            Text(
-              '${ticket['last_message'] ?? ''}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textSecondary, fontSize: 12.5, height: 1.6, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Icon(Icons.priority_high_rounded, size: 14, color: priorityColor),
-              const SizedBox(width: 3),
-              Text(
-                _priorityLabel(priority),
-                style: TextStyle(color: priorityColor, fontSize: 11.5, fontWeight: FontWeight.w600, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              ),
-              const Spacer(),
-              Icon(Icons.schedule_rounded, size: 13, color: c.textSecondary),
-              const SizedBox(width: 4),
-              Text(
-                '${ticket['created_jalali'] ?? ''}',
-                style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -553,14 +659,18 @@ class _NewTicketSheetState extends State<_NewTicketSheet> {
   final _subject = TextEditingController();
   final _message = TextEditingController();
   String _priority = 'medium';
+  String _category = 'پشتیبانی';
+  String? _attachmentUrl;
+  bool _uploading = false;
   bool _sending = false;
 
-  static const _priorities = <String, String>{
-    'low': 'کم',
-    'medium': 'متوسط',
-    'high': 'زیاد',
-    'urgent': 'فوری',
-  };
+  static const _categories = <String>['سرویس', 'کیف‌پول', 'آگهی', 'اقامتگاه', 'پشتیبانی'];
+  static const _priorities = <({String id, String label, Color color})>[
+    (id: 'low', label: 'کم', color: Color(0xFF64748B)),
+    (id: 'medium', label: 'متوسط', color: Color(0xFF3B82F6)),
+    (id: 'high', label: 'زیاد', color: Color(0xFFF59E0B)),
+    (id: 'urgent', label: 'فوری', color: Color(0xFFEF4444)),
+  ];
 
   @override
   void dispose() {
@@ -569,21 +679,130 @@ class _NewTicketSheetState extends State<_NewTicketSheet> {
     super.dispose();
   }
 
+  Future<void> _pickAttachment() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+      if (x == null || !mounted) return;
+      setState(() => _uploading = true);
+      final res = await context.read<AppProvider>().api.uploadFile('/api/forms/upload', 'file', x.path);
+      if (!mounted) return;
+      setState(() {
+        _attachmentUrl = '${res['url'] ?? ''}';
+        _uploading = false;
+      });
+      karaToast(context, 'فایل پیوست با موفقیت آپلود شد.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _uploading = false);
+      karaToast(context, 'آپلود فایل پیوست ناموفق بود.', error: true);
+    }
+  }
+
+  Future<void> _showSuccessPopup(String subject) async {
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'ticket_created',
+      barrierColor: Colors.black.withValues(alpha: 0.6),
+      transitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (ctx, _, __) {
+        final cc = KaraColors.of(ctx);
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 318,
+              margin: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: cc.card,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: cc.success.withValues(alpha: 0.45), width: 1.4),
+                boxShadow: [
+                  BoxShadow(color: cc.success.withValues(alpha: 0.22), blurRadius: 28, offset: const Offset(0, 8)),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF10B981), Color(0xFF059669)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.4), blurRadius: 16, offset: const Offset(0, 5)),
+                      ],
+                    ),
+                    child: const Icon(Icons.mark_email_read_rounded, color: Colors.white, size: 34),
+                  ).animate().scaleXY(begin: 0.45, end: 1, duration: 480.ms, curve: Curves.elasticOut),
+                  const SizedBox(height: 14),
+                  Text(
+                    'تیکت شما ثبت شد!',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16.5, fontWeight: FontWeight.w800, color: cc.textPrimary),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'درخواست «$subject» در بخش $_category ثبت گردید. کارشناسان کارا در سریع‌ترین زمان پاسخ می‌دهند.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, height: 1.7, color: cc.textSecondary),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: cc.success,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('عالیه، متوجه شدم', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, anim, __, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
+        return ScaleTransition(scale: curved, child: FadeTransition(opacity: anim, child: child));
+      },
+    );
+  }
+
   Future<void> _submit() async {
-    if (_subject.text.trim().length < 3 || _message.text.trim().isEmpty) {
+    final subj = _subject.text.trim();
+    final msg = _message.text.trim();
+    if (subj.length < 3 || msg.isEmpty) {
       karaToast(context, 'موضوع و متن پیام را کامل بنویسید.', error: true);
       return;
     }
-    setState(() { _sending = true; });
+    setState(() => _sending = true);
     final app = context.read<AppProvider>();
     try {
-      await app.api.createTicket(_subject.text.trim(), _message.text.trim());
+      await app.api.post('/api/tickets', {
+        'subject': '[$_category] $subj',
+        'message': msg,
+        'priority': _priority,
+        if (_attachmentUrl != null && _attachmentUrl!.isNotEmpty) 'attachment_url': _attachmentUrl,
+      });
       if (!mounted) return;
-      karaToast(context, 'تیکت شما ثبت شد. کارشناسان پشتیبانی پاسخ می‌دهند.');
+      await _showSuccessPopup(subj);
+      if (!mounted) return;
       Navigator.of(context).pop(true);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      setState(() { _sending = false; });
+      setState(() => _sending = false);
       karaToast(context, 'ثبت تیکت ناموفق بود. دوباره تلاش کنید.', error: true);
     }
   }
@@ -594,77 +813,205 @@ class _NewTicketSheetState extends State<_NewTicketSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.90),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           border: Border.all(color: c.cardBorder),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 28, offset: const Offset(0, -6)),
+          ],
         ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
         child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
                 child: Container(
                   width: 44,
                   height: 4,
-                  decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(4)),
+                  decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                'ثبت تیکت جدید',
-                style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      gradient: c.primaryGradient,
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(color: c.primary.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4)),
+                      ],
+                    ),
+                    child: const Icon(Icons.support_agent_rounded, color: Colors.white, size: 23),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ثبت تیکت جدید',
+                          style: TextStyle(color: c.textPrimary, fontSize: 15.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                        Text(
+                          'درخواست خود را دقیق بنویسید تا سریع‌تر پاسخ بگیرید',
+                          style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.close_rounded, color: c.textSecondary)),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                'درخواست خود را دقیق بنویسید تا سریع‌تر پاسخ دریافت کنید.',
-                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _subject,
-                maxLength: 128,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                decoration: const InputDecoration(
-                  labelText: 'موضوع',
-                  hintText: 'مثلاً: مشکل در اتصال کانفیگ',
-                  counterText: '',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _message,
-                minLines: 4,
-                maxLines: 8,
-                maxLength: 3500,
-                style: TextStyle(color: c.textPrimary, fontSize: 14, height: 1.7, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                decoration: const InputDecoration(
-                  labelText: 'متن پیام',
-                  hintText: 'جزئیات مشکل یا درخواست خود را توضیح دهید…',
-                  alignLabelWithHint: true,
-                ),
-              ),
+              const SizedBox(height: 14),
+
+              Text('بخش مرتبط', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
               const SizedBox(height: 6),
-              Text(
-                'اولویت',
-                style: TextStyle(color: c.textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              ),
-              const SizedBox(height: 8),
               Wrap(
-                spacing: 8,
-                children: _priorities.entries.map((e) {
-                  final selected = _priority == e.key;
-                  return KaraChip(
-                    label: e.value,
-                    color: selected ? c.primary : c.textSecondary,
-                    filled: selected,
-                    onTap: () => setState(() => _priority = e.key),
+                spacing: 6,
+                runSpacing: 6,
+                children: _categories.map((cat) {
+                  final sel = _category == cat;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(() => _category = cat),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: sel ? c.primary.withValues(alpha: 0.16) : c.card,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: sel ? c.primary : c.cardBorder, width: sel ? 1.4 : 1),
+                      ),
+                      child: Text(cat, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: sel ? c.primary : c.textSecondary)),
+                    ),
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+
+              Text('موضوع *', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+              const SizedBox(height: 5),
+              TextField(
+                controller: _subject,
+                maxLength: 128,
+                style: TextStyle(color: c.textPrimary, fontSize: 13, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                decoration: InputDecoration(
+                  hintText: 'مثلاً مشکل در اتصال کانفیگ یا شارژ کیف‌پول',
+                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.55), fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  counterText: '',
+                  filled: true,
+                  fillColor: c.card,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.primary, width: 1.4)),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              Text('متن پیام *', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+              const SizedBox(height: 5),
+              TextField(
+                controller: _message,
+                minLines: 4,
+                maxLines: 7,
+                maxLength: 3500,
+                onChanged: (_) => setState(() {}),
+                style: TextStyle(color: c.textPrimary, fontSize: 13, height: 1.7, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                decoration: InputDecoration(
+                  hintText: 'جزئیات مشکل یا درخواست خود را توضیح دهید…',
+                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.55), fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  counterText: '',
+                  filled: true,
+                  fillColor: c.card,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.primary, width: 1.4)),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${faFormatInt(_message.text.length)} / ۳,۵۰۰',
+                    style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Attachment button
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _uploading ? null : _pickAttachment,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: (_attachmentUrl != null ? c.success : c.primary).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: (_attachmentUrl != null ? c.success : c.primary).withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (_uploading)
+                        SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary))
+                      else
+                        Icon(_attachmentUrl != null ? Icons.check_circle_rounded : Icons.attach_file_rounded, size: 17, color: _attachmentUrl != null ? c.success : c.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        _uploading ? 'در حال آپلود پیوست...' : (_attachmentUrl != null ? 'فایل پیوست شد (تغییر)' : 'افزودن تصویر یا فایل پیوست'),
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: _attachmentUrl != null ? c.success : c.primary),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              Text('اولویت', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+              const SizedBox(height: 6),
+              Row(
+                children: _priorities.map((p) {
+                  final sel = _priority == p.id;
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: p.id == 'urgent' ? 0 : 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(11),
+                        onTap: () => setState(() => _priority = p.id),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: sel ? p.color.withValues(alpha: 0.16) : c.card,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: sel ? p.color : c.cardBorder, width: sel ? 1.4 : 1),
+                          ),
+                          child: Text(
+                            p.label,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: sel ? p.color : c.textSecondary),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
               KaraPrimaryButton(
                 label: 'ثبت و ارسال تیکت',
                 icon: Icons.send_rounded,
