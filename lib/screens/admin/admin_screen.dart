@@ -13,6 +13,8 @@ import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_update_banner.dart';
 import '../shop/my_shop_screen.dart';
+import '../stay/stay_screen.dart';
+import '../stay/stay_wizard_screen.dart';
 import 'kara_sms_panel.dart';
 import 'kara_forms_admin.dart';
 import 'kara_media_admin.dart';
@@ -8373,8 +8375,16 @@ class _BookingsTabState extends State<_BookingsTab> {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
+                              if (idx == 1 && _editingId == null) {
+                                Navigator.push<bool>(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const StayWizardScreen()),
+                                ).then((added) {
+                                  if (added == true) _load();
+                                });
+                                return;
+                              }
                               setState(() {
-                                if (idx == 1 && _sub != 1 && _editingId == null) _resetForm();
                                 _sub = idx;
                               });
                             },
@@ -8443,22 +8453,57 @@ class _BookingsTabState extends State<_BookingsTab> {
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEC4899),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            onPressed: () {
-              setState(() {
-                _resetForm();
-                _sub = 1;
-              });
-            },
-            icon: const Icon(Icons.add_home_work_rounded, size: 20),
-            label: const Text('ثبت اقامتگاه جدید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800)),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFEC4899),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () async {
+                    final added = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(builder: (_) => const StayWizardScreen()),
+                    );
+                    if (added == true) _load();
+                  },
+                  icon: const Icon(Icons.add_home_work_rounded, size: 19),
+                  label: const Text(
+                    'ثبت اقامتگاه (ویزارد ۱۷ مرحله)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: c.primary,
+                    side: BorderSide(color: c.primary.withValues(alpha: 0.5)),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const StayScreen()),
+                  ),
+                  icon: const Icon(Icons.visibility_rounded, size: 17),
+                  label: const Text(
+                    'نمای کاربر',
+                    maxLines: 1,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           if (_stays.isEmpty)
