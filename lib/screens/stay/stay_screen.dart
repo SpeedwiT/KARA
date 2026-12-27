@@ -267,75 +267,143 @@ class _StayScreenState extends State<StayScreen> {
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          // Hero header
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 48, 16, 22),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF312E81)],
-              ),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          // Scenic Hero Header with real forest villa photo & KARA slogan
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                height: 228,
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    IconButton(
-                      onPressed: () => Navigator.maybePop(context),
-                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                    Image.asset(
+                      'assets/stays/hero_banner.jpg',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                            colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF312E81)],
+                          ),
+                        ),
+                      ),
                     ),
-                    const Expanded(
-                      child: Text('اقامتگاه‌های کارا',
-                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white)),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x880F172A), Color(0x550F172A), Color(0xCC0F172A)],
+                        ),
+                      ),
                     ),
-                    IconButton(
-                      onPressed: _openWizard,
-                      tooltip: 'ثبت اقامتگاه',
-                      icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFFF59E0B)),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 42, 12, 34),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              IconButton(
+                                onPressed: () => Navigator.maybePop(context),
+                                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                              ),
+                              const Expanded(
+                                child: Text(
+                                  'اقامتگاه‌های کارا',
+                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white),
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: _openWizard,
+                                tooltip: 'ثبت اقامتگاه',
+                                icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFFFACC15)),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 10),
+                            child: Text(
+                              'با کارا، هر جایی خونه‌ی توئه ✨',
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontFamilyFallback: ['Shabnam'],
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFFFDE047),
+                                shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                              ),
+                            ),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(10, 3, 10, 0),
+                            child: Text(
+                              'اجاره ویلا، کلبه سوئیسی و بومگردی در سراسر ایران',
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(right: 12),
-                  child: Text('اجاره ویلا، کلبه سوئیسی و بومگردی در سراسر ایران',
-                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, color: Colors.white70)),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _searchCtrl,
-                  onSubmitted: (_) => _load(),
-                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'میخوای کجا بری؟ (شهر، ویلا، کلبه...)',
-                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, color: Colors.black54),
-                    prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFF59E0B)),
-                    suffixIcon: (_city.isNotEmpty || _selectedKind.isNotEmpty || _selectedTag.isNotEmpty || _searchCtrl.text.isNotEmpty)
-                        ? IconButton(
-                            onPressed: () {
-                              setState(() {
-                                _city = '';
-                                _selectedKind = '';
-                                _selectedTag = '';
-                                _searchCtrl.clear();
-                              });
-                              _load();
-                            },
-                            icon: const Icon(Icons.close_rounded, color: Colors.black54),
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: -24,
+                child: Material(
+                  elevation: 8,
+                  shadowColor: Colors.black.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(99),
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onSubmitted: (_) => _load(),
+                    style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'میخوای کجا بری؟ (شهر، ویلا، کلبه...)',
+                      hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, color: Colors.black54),
+                      prefixIcon: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: const BoxDecoration(color: Color(0xFFFACC15), shape: BoxShape.circle),
+                          child: const Icon(Icons.search_rounded, color: Color(0xFF0F172A), size: 19),
+                        ),
+                      ),
+                      suffixIcon: (_city.isNotEmpty || _selectedKind.isNotEmpty || _selectedTag.isNotEmpty || _searchCtrl.text.isNotEmpty)
+                          ? IconButton(
+                              onPressed: () {
+                                setState(() {
+                                  _city = '';
+                                  _selectedKind = '';
+                                  _selectedTag = '';
+                                  _searchCtrl.clear();
+                                });
+                                _load();
+                              },
+                              icon: const Icon(Icons.close_rounded, color: Colors.black54),
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(99), borderSide: BorderSide.none),
+                    ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ).animate().fadeIn(duration: 280.ms),
-          const SizedBox(height: 14),
+          const SizedBox(height: 38),
           // Category carousel
           SizedBox(
             height: 86,
@@ -384,10 +452,10 @@ class _StayScreenState extends State<StayScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          // Popular destinations
+          // Popular destinations with real city landmark photography
           _header(c, 'مقاصد پرطرفدار'),
           SizedBox(
-            height: 92,
+            height: 132,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -401,21 +469,47 @@ class _StayScreenState extends State<StayScreen> {
                     setState(() => _city = sel ? '' : d.city);
                     _load();
                   },
-                  child: Container(
-                    width: 138,
-                    padding: const EdgeInsets.all(12),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    width: 124,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [d.start, d.end]),
-                      borderRadius: BorderRadius.circular(18),
-                      border: sel ? Border.all(color: Colors.white, width: 2.5) : null,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: sel ? const Color(0xFFFACC15) : c.cardBorder, width: sel ? 2.5 : 1),
+                      boxShadow: [
+                        BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 10, offset: const Offset(0, 4)),
+                      ],
                     ),
-                    child: Row(
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        Icon(d.icon, color: Colors.white.withValues(alpha: 0.9), size: 26),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        if (d.assetPath.isNotEmpty)
+                          Image.asset(
+                            d.assetPath,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => DecoratedBox(
+                              decoration: BoxDecoration(gradient: LinearGradient(colors: [d.start, d.end])),
+                            ),
+                          )
+                        else
+                          DecoratedBox(
+                            decoration: BoxDecoration(gradient: LinearGradient(colors: [d.start, d.end])),
+                            child: Center(child: Icon(d.icon, color: Colors.white.withValues(alpha: 0.35), size: 54)),
+                          ),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.transparent, Color(0xBB0F172A)],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 10,
+                          left: 10,
+                          bottom: 10,
                           child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(d.subtitle, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9.5, color: Colors.white70)),

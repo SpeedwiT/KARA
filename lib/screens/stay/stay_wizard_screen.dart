@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -40,33 +41,30 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
   final _descCtrl = TextEditingController();
 
   // Step 5: Space, Kind, Region
-  String _spaceType = kStaySpaceTypes.first;
-  String _kind = 'villa';
-  String _region = 'جنگلی';
+  String _spaceType = '';
+  String _kind = '';
+  String _region = '';
 
   // Step 6: Capacity & Area
-  int _stdGuests = 4;
-  int _maxGuests = 6;
-  final _landAreaCtrl = TextEditingController(text: '250');
-  final _buildAreaCtrl = TextEditingController(text: '120');
+  int _stdGuests = 1;
+  int _maxGuests = 1;
+  final _landAreaCtrl = TextEditingController();
+  final _buildAreaCtrl = TextEditingController();
 
   // Step 7: Sleeping Spaces
-  int _bedrooms = 2;
-  final List<Map<String, int>> _rooms = [
-    {'single': 0, 'double': 1, 'traditional': 0, 'sofa': 0},
-    {'single': 1, 'double': 0, 'traditional': 1, 'sofa': 0},
-  ];
-  final Map<String, int> _commonSpace = {'single': 0, 'double': 0, 'traditional': 2, 'sofa': 1};
-  int _expandedRoom = -1; // -1 = common expanded, 0..n = room index
+  int _bedrooms = 0;
+  final List<Map<String, int>> _rooms = [];
+  final Map<String, int> _commonSpace = {'single': 0, 'double': 0, 'traditional': 0, 'sofa': 0};
+  int _expandedRoom = -99; // all collapsed initially
   final _sleepNoteCtrl = TextEditingController();
 
   // Step 8: Amenities
-  final Set<String> _amenities = {'wifi', 'cooling', 'heating', 'parking'};
+  final Set<String> _amenities = {};
   final Map<String, TextEditingController> _amenityNoteCtrls = {};
   final _otherAmenitiesCtrl = TextEditingController();
 
   // Step 9: Hygiene
-  final Set<String> _hygiene = {'تعویض ملحفه (برای هر مهمان جدید)', 'شارژ مایع دستشویی یا صابون'};
+  final Set<String> _hygiene = {};
   final _otherHygieneCtrl = TextEditingController();
 
   // Step 10: Check-in / Check-out
@@ -76,38 +74,40 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
   String _checkOut = '۱۱ صبح';
 
   // Step 11: Seasonal Pricing
-  final _basePriceCtrl = TextEditingController(text: '2500000');
-  final _nowruzCtrl = TextEditingController(text: '4500000');
+  final _basePriceCtrl = TextEditingController();
+  final _nowruzCtrl = TextEditingController();
   final Map<String, Map<String, TextEditingController>> _seasonCtrls = {
     for (final s in kStaySeasons)
       s: {
-        'mid': TextEditingController(text: '2500000'),
-        'wknd': TextEditingController(text: '3500000'),
-        'peak': TextEditingController(text: '4200000'),
+        'mid': TextEditingController(),
+        'wknd': TextEditingController(),
+        'peak': TextEditingController(),
       }
   };
 
   // Step 12: Multi-night Discounts
-  int _midTermDiscount = 10;
-  int _longTermDiscount = 20;
+  int _midTermDiscount = 0;
+  int _longTermDiscount = 0;
 
   // Step 13: Safety
-  final Set<String> _safety = {'کپسول آتش‌نشانی', 'قفل ایمن درب ورودی'};
+  final Set<String> _safety = {};
 
   // Step 14: Rules
-  final Map<String, bool> _rules = {'pets': false, 'party': false, 'smoking': false, 'foreign': true};
+  final Map<String, bool> _rules = {'pets': false, 'party': false, 'smoking': false, 'foreign': false};
   final _rulesNoteCtrl = TextEditingController();
 
   // Step 15: Cancel Policy
-  String _cancelPolicy = 'balanced';
+  String _cancelPolicy = '';
 
   // Step 16: Ownership Docs
-  String _ownershipType = 'سند مالکیت';
+  String _ownershipType = '';
   String _ownershipDocUrl = '';
 
   // Step 17: Terms
   bool _instantBook = false;
   bool _acceptTerms = false;
+  bool _termsScrolledToEnd = false;
+  final _termsScrollCtrl = ScrollController();
 
   static const _stepTitles = <String>[
     'نقشه و موقعیت مکانی',
@@ -150,7 +150,22 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _termsScrollCtrl.addListener(_onTermsScroll);
+  }
+
+  void _onTermsScroll() {
+    if (_termsScrolledToEnd || !_termsScrollCtrl.hasClients) return;
+    if (_termsScrollCtrl.offset >= _termsScrollCtrl.position.maxScrollExtent - 16) {
+      setState(() => _termsScrolledToEnd = true);
+    }
+  }
+
+  @override
   void dispose() {
+    _termsScrollCtrl.removeListener(_onTermsScroll);
+    _termsScrollCtrl.dispose();
     _neighborhoodCtrl.dispose();
     _addressCtrl.dispose();
     _titleCtrl.dispose();
@@ -250,19 +265,50 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
                 const SizedBox(height: 10),
                 Expanded(
                   child: ListView.separated(
+                    physics: const BouncingScrollPhysics(),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    separatorBuilder: (_, __) => const SizedBox(height: 6),
                     itemBuilder: (_, i) {
                       final it = filtered[i];
                       final isSel = it == selected;
-                      return ListTile(
-                        title: Text(it, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: isSel ? FontWeight.w900 : FontWeight.w500, color: isSel ? const Color(0xFFD97706) : Colors.black87)),
-                        trailing: isSel ? const Icon(Icons.check_circle_rounded, color: Color(0xFFD97706)) : null,
+                      return GestureDetector(
                         onTap: () {
                           onSelected(it);
                           Navigator.pop(ctx);
                         },
-                      );
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                          decoration: BoxDecoration(
+                            color: isSel ? const Color(0xFFFFFBEB) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isSel ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
+                              width: isSel ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  it,
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontFamilyFallback: const ['Shabnam'],
+                                    fontSize: 13.5,
+                                    fontWeight: isSel ? FontWeight.w900 : FontWeight.w600,
+                                    color: isSel ? const Color(0xFFB45309) : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ),
+                              if (isSel)
+                                const Icon(Icons.check_circle_rounded, color: Color(0xFFF59E0B), size: 20)
+                              else
+                                const Icon(Icons.radio_button_unchecked_rounded, color: Color(0xFFCBD5E1), size: 19),
+                            ],
+                          ),
+                        ),
+                      ).animate(delay: (i * 22).clamp(0, 260).ms).fadeIn(duration: 180.ms).slideY(begin: 0.08, end: 0);
                     },
                   ),
                 ),
@@ -384,7 +430,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
       }
       await api.submitStay({
         'title': _titleCtrl.text.trim(),
-        'kind': _kind,
+        'kind': _kind.isEmpty ? 'villa' : _kind,
         'city': _city,
         'neighborhood': _neighborhoodCtrl.text.trim(),
         'address': _addressCtrl.text.trim(),
@@ -418,7 +464,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           'discounts': {'mid_term_percent': _midTermDiscount, 'long_term_percent': _longTermDiscount},
           'safety_items': _safety.toList(),
           'rules': {..._rules, 'note': _rulesNoteCtrl.text.trim()},
-          'cancel_policy': _cancelPolicy,
+          'cancel_policy': _cancelPolicy.isEmpty ? 'balanced' : _cancelPolicy,
           'ownership_type': _ownershipType,
           'ownership_doc': _ownershipDocUrl,
           'instant_book': _instantBook,
@@ -596,11 +642,19 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
                           if (_step < _stepTitles.length - 1) {
                             setState(() => _step++);
                           } else {
+                            if (!_termsScrolledToEnd) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('لطفاً ابتدا قوانین را تا پایین اسکرول و مطالعه کنید.')),
+                              );
+                              return;
+                            }
                             _submit();
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _step == _stepTitles.length - 1 ? const Color(0xFF10B981) : const Color(0xFFFACC15),
+                    backgroundColor: _step == _stepTitles.length - 1
+                        ? (_acceptTerms ? const Color(0xFF10B981) : const Color(0xFF94A3B8))
+                        : const Color(0xFFFACC15),
                     foregroundColor: _step == _stepTitles.length - 1 ? Colors.white : const Color(0xFF0F172A),
                     elevation: 0,
                     minimumSize: const Size.fromHeight(46),
@@ -719,6 +773,44 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
       case 1: // Step 2: Province (all 31) & City + Exact Address
         final cities = iranCitiesFor(_province);
         return [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.lock_outline_rounded, color: Color(0xFF34D399), size: 21),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_province.isEmpty ? 'استان' : _province}  ·  ${_city.isEmpty ? 'شهر' : _city}',
+                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                      const SizedBox(height: 3),
+                      const Text(
+                        'آدرس دقیق فقط پس از تأیید نهایی رزرو برای مهمان ارسال می‌شود.',
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           _selectTile('استان (۳۱ استان ایران)', _province, Icons.map_outlined, () {
             _pickFromList(
               title: 'انتخاب استان',
@@ -739,39 +831,148 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
               onSelected: (ct) => setState(() => _city = ct),
             );
           }),
-          _textField('محله / منطقه', _neighborhoodCtrl, hint: 'مثال: بلوار کازینو'),
-          _textField('آدرس دقیق', _addressCtrl, hint: 'پلاک، کوچه، طبقه و توضیحات دسترسی...', maxLines: 3, maxLen: 250),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('محله / منطقه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _neighborhoodCtrl,
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, color: Color(0xFF0F172A)),
+                  decoration: InputDecoration(
+                    hintText: 'مثال: بلوار کازینو / منطقه ۵',
+                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, color: Color(0xFF94A3B8)),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('آدرس دقیق', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _addressCtrl,
+                  maxLines: 3,
+                  maxLength: 250,
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, height: 1.55, color: Color(0xFF0F172A)),
+                  decoration: InputDecoration(
+                    hintText: 'پلاک، کوچه، طبقه و توضیحات دقیق دسترسی...',
+                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, color: Color(0xFF94A3B8)),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ];
 
       case 2: // Step 3: Photos
+        final imgRatio = (_images.length / 10.0).clamp(0.0, 1.0);
         return [
-          _card(
-            child: const Column(
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('• حداقل ۱۰ عکس باکیفیت از پذیرایی، اتاق‌ها، آشپزخانه و حیاط آپلود کنید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, height: 1.7)),
-                Text('• ترجیحاً از تصاویر افقی (Landscape) استفاده کنید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, height: 1.7)),
-                Text('• از آپلود اسکرین‌شات خودداری کنید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, height: 1.7)),
+                Row(
+                  children: [
+                    const Icon(Icons.photo_library_rounded, color: Color(0xFFFACC15), size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('گالری تصاویر اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                    Text('${stayFaNum(_images.length)} از ۱۰', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFFACC15))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: imgRatio),
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 6,
+                      backgroundColor: Colors.white24,
+                      valueColor: const AlwaysStoppedAnimation(Color(0xFFFACC15)),
+                    ),
+                  ),
+                ),
               ],
+            ),
+          ),
+          _card(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                (Icons.crop_landscape_rounded, 'تصاویر افقی'),
+                (Icons.wb_sunny_outlined, 'نور مناسب'),
+                (Icons.no_photography_outlined, 'بدون اسکرین‌شات'),
+                (Icons.star_outline_rounded, 'عکس اول = کاور اصلی'),
+              ].map((t) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(t.$1, size: 15, color: const Color(0xFFD97706)),
+                        const SizedBox(width: 5),
+                        Text(t.$2, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+                      ],
+                    ),
+                  )).toList(),
             ),
           ),
           InkWell(
             onTap: _uploading ? null : () => _pickImages(),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 26),
+              padding: const EdgeInsets.symmetric(vertical: 28),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
+                gradient: const LinearGradient(colors: [Color(0xFFFFFBEB), Colors.white], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: const Color(0xFFF59E0B), width: 1.6),
+                boxShadow: [BoxShadow(color: const Color(0xFFF59E0B).withValues(alpha: 0.12), blurRadius: 14, offset: const Offset(0, 4))],
               ),
               child: Column(
                 children: [
-                  _uploading
-                      ? const CircularProgressIndicator(color: Color(0xFFF59E0B))
-                      : const Icon(Icons.add_a_photo_rounded, size: 38, color: Color(0xFFD97706)),
-                  const SizedBox(height: 8),
-                  const Text('انتخاب عکس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                  Container(
+                    width: 62,
+                    height: 62,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: _uploading
+                        ? const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(color: Color(0xFFF59E0B), strokeWidth: 2.5))
+                        : const Icon(Icons.add_a_photo_rounded, size: 30, color: Color(0xFFD97706))
+                            .animate(onPlay: (c) => c.repeat(reverse: true))
+                            .scale(begin: const Offset(0.94, 0.94), end: const Offset(1.08, 1.08), duration: 1500.ms, curve: Curves.easeInOut),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('انتخاب عکس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                  const SizedBox(height: 3),
+                  const Text('می‌توانید چند عکس را همزمان انتخاب کنید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Color(0xFF64748B))),
                 ],
               ),
             ),
@@ -786,169 +987,980 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
               itemBuilder: (_, i) => Stack(
                 fit: StackFit.expand,
                 children: [
-                  ClipRRect(borderRadius: BorderRadius.circular(12), child: CachedNetworkImage(imageUrl: _images[i], fit: BoxFit.cover)),
+                  ClipRRect(borderRadius: BorderRadius.circular(14), child: CachedNetworkImage(imageUrl: _images[i], fit: BoxFit.cover)),
                   if (i == 0)
                     Positioned(
-                      bottom: 4,
-                      right: 4,
+                      bottom: 5,
+                      right: 5,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: const Color(0xFFFACC15), borderRadius: BorderRadius.circular(6)),
+                        decoration: BoxDecoration(color: const Color(0xFFFACC15), borderRadius: BorderRadius.circular(7)),
                         child: const Text('عکس اصلی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9, fontWeight: FontWeight.w900)),
                       ),
                     ),
                   Positioned(
-                    top: 4,
-                    left: 4,
+                    top: 5,
+                    left: 5,
                     child: InkWell(
                       onTap: () => setState(() => _images.removeAt(i)),
-                      child: const CircleAvatar(radius: 10, backgroundColor: Colors.black54, child: Icon(Icons.close_rounded, size: 13, color: Colors.white)),
+                      child: const CircleAvatar(radius: 11, backgroundColor: Colors.black54, child: Icon(Icons.close_rounded, size: 13, color: Colors.white)),
                     ),
                   ),
                 ],
-              ),
+              ).animate().fadeIn(duration: 200.ms).scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1)),
             ),
           ],
         ];
 
       case 3: // Step 4: Title & About
+        final titleLen = _titleCtrl.text.trim().length;
+        final descLen = _descCtrl.text.trim().length;
+        final score = ((titleLen >= 8 ? 0.4 : (titleLen / 20.0)) + (descLen >= 80 ? 0.6 : (descLen / 133.0))).clamp(0.0, 1.0);
         return [
-          _textField('عنوان اقامتگاه', _titleCtrl, hint: 'مثال: ویلا دوبلکس استخردار در رامسر'),
-          _textField('درباره اقامتگاه', _descCtrl, hint: 'نقاط قوت، چشم‌انداز، فاصله تا ساحل/جنگل و دسترسی محلی...', maxLines: 7, maxLen: 1000),
-        ];
-
-      case 4: // Step 5: Space / Kind / Region
-        return [
-          _selectTile('فضای اقامتگاه', _spaceType, Icons.roofing_rounded, () => _pickFromList(title: 'فضای اقامتگاه', items: kStaySpaceTypes, selected: _spaceType, onSelected: (v) => setState(() => _spaceType = v))),
-          _selectTile('نوع اقامتگاه', stayKindLabel(_kind), Icons.villa_rounded, () {
-            final labels = kStayKinds.map((e) => e['label']!).toList();
-            _pickFromList(
-              title: 'نوع اقامتگاه',
-              items: labels,
-              selected: stayKindLabel(_kind),
-              onSelected: (lbl) {
-                final found = kStayKinds.firstWhere((e) => e['label'] == lbl, orElse: () => kStayKinds.first);
-                setState(() => _kind = found['key']!);
-              },
-            );
-          }),
-          _selectTile('منطقه اقامتگاه', _region, Icons.terrain_rounded, () => _pickFromList(title: 'منطقه اقامتگاه', items: kStayRegions, selected: _region, onSelected: (v) => setState(() => _region = v))),
-        ];
-
-      case 5: // Step 6: Capacity & Area
-        return [
-          _stepperCard('ظرفیت استاندارد (نفر)', _stdGuests, (v) => setState(() {
-            _stdGuests = v.clamp(1, 25);
-            if (_maxGuests < _stdGuests) _maxGuests = _stdGuests;
-          })),
-          _stepperCard('حداکثر ظرفیت (نفر)', _maxGuests, (v) => setState(() => _maxGuests = v.clamp(_stdGuests, 30))),
-          _textField('متراژ زمین (متر مربع)', _landAreaCtrl, type: TextInputType.number),
-          _textField('متراژ زیربنا (متر مربع)', _buildAreaCtrl, type: TextInputType.number),
-        ];
-
-      case 6: // Step 7: Sleeping Spaces
-        return [
-          _stepperCard('تعداد اتاق خواب', _bedrooms, _syncBedrooms),
-          ...List.generate(_rooms.length, (i) => _bedAccordionCard('اتاق ${stayFaNum(i + 1)}', _rooms[i], i)),
-          _bedAccordionCard('فضای مشترک', _commonSpace, -1),
-          _textField('توضیحات فضای خواب', _sleepNoteCtrl, maxLines: 3, maxLen: 250),
-        ];
-
-      case 7: // Step 8: Amenities
-        return [
-          ...kStayAmenities.map((a) {
-            final k = a['key'] as String;
-            final on = _amenities.contains(k);
-            return _card(
-              bg: on ? const Color(0xFFFFFBEB) : Colors.white,
-              border: on ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
-              child: Column(
-                children: [
-                  CheckboxListTile(
-                    value: on,
-                    activeColor: const Color(0xFF0F172A),
-                    contentPadding: EdgeInsets.zero,
-                    secondary: Icon(a['icon'] as IconData, color: on ? const Color(0xFFD97706) : Colors.black45),
-                    title: Text(a['label'] as String, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w700)),
-                    onChanged: (v) => setState(() => v == true ? _amenities.add(k) : _amenities.remove(k)),
-                  ),
-                  if (on)
-                    TextField(
-                      controller: _noteCtrl(k),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: 'توضیحات اختیاری درباره ${a['label']}',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                ],
-              ),
-            );
-          }),
-          _textField('سایر امکانات', _otherAmenitiesCtrl),
-        ];
-
-      case 8: // Step 9: Hygiene
-        return [
-          ...kStayHygieneItems.map((h) => _card(
-                child: CheckboxListTile(
-                  value: _hygiene.contains(h),
-                  activeColor: const Color(0xFF0F172A),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(h, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13)),
-                  onChanged: (v) => setState(() => v == true ? _hygiene.add(h) : _hygiene.remove(h)),
-                ),
-              )),
-          _textField('سایر موارد بهداشتی', _otherHygieneCtrl),
-        ];
-
-      case 9: // Step 10: Check-in / Check-out
-        return [
-          _stepperCard('حداقل مدت رزرو (شب)', _minNights, (v) => setState(() => _minNights = v.clamp(1, 14))),
-          _card(
-            child: Row(
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _checkInFrom,
-                    decoration: const InputDecoration(labelText: 'زمان تحویل از', border: InputBorder.none),
-                    items: kStayCheckInTimes.skip(1).map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                    onChanged: (v) => setState(() => _checkInFrom = v ?? _checkInFrom),
-                  ),
+                Row(
+                  children: [
+                    const Icon(Icons.edit_note_rounded, color: Color(0xFFFACC15), size: 22),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('معرفی حرفه‌ای اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                    Text('${stayFaNum((score * 100).round())}٪', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFFACC15))),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _checkInTo,
-                    decoration: const InputDecoration(labelText: 'تا', border: InputBorder.none),
-                    items: kStayCheckInTimes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                    onChanged: (v) => setState(() => _checkInTo = v ?? _checkInTo),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: score),
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 6,
+                      backgroundColor: Colors.white24,
+                      valueColor: const AlwaysStoppedAnimation(Color(0xFFFACC15)),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          if (_checkInTo == 'نامحدود')
-            _card(
-              bg: const Color(0xFFE0F2FE),
-              border: const Color(0xFF7DD3FC),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('عنوان اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _titleCtrl,
+                  onChanged: (_) => setState(() {}),
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                  decoration: InputDecoration(
+                    hintText: 'مثال: ویلا دوبلکس استخردار در رامسر',
+                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, color: Color(0xFF94A3B8)),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: ['استخردار', 'جنگلی', 'ساحلی', 'دوبلکس', 'جکوزی‌دار', 'لوکس'].map((tag) {
+                    return GestureDetector(
+                      onTap: () {
+                        final cur = _titleCtrl.text.trim();
+                        if (!cur.contains(tag)) {
+                          _titleCtrl.text = cur.isEmpty ? tag : '$cur $tag';
+                          _titleCtrl.selection = TextSelection.collapsed(offset: _titleCtrl.text.length);
+                          setState(() {});
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: const Color(0xFFFCD34D)),
+                        ),
+                        child: Text('+ $tag', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('درباره اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+                const SizedBox(height: 4),
+                const Text('نقاط قوت، چشم‌انداز، فاصله تا ساحل/جنگل و دسترسی محلی را بنویسید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B))),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _descCtrl,
+                  onChanged: (_) => setState(() {}),
+                  maxLines: 7,
+                  maxLength: 1000,
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, height: 1.6, color: Color(0xFF0F172A)),
+                  decoration: InputDecoration(
+                    hintText: 'اقامتگاه در منطقه‌ای دنج و خوش‌آب‌وهوا قرار دارد...',
+                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, color: Color(0xFF94A3B8)),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ];
+
+      case 4: // Step 5: Space / Kind / Region
+        final kindLabel = _kind.isEmpty ? '' : stayKindLabel(_kind);
+        final summaryParts = [
+          if (_spaceType.isNotEmpty) _spaceType,
+          if (kindLabel.isNotEmpty) kindLabel,
+          if (_region.isNotEmpty) _region,
+        ];
+        return [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFACC15).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.holiday_village_rounded, color: Color(0xFFFACC15), size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'هویت و سبک اقامتگاه',
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        summaryParts.isEmpty ? 'گزینه‌های زیر را متناسب با اقامتگاه خود انتخاب کنید.' : summaryParts.join('  ·  '),
+                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _chipPickerCard(
+            title: 'فضای اقامتگاه',
+            subtitle: 'میزان دسترسی مهمان به کل فضا یا بخشی از آن',
+            icon: Icons.roofing_rounded,
+            color: const Color(0xFFF59E0B),
+            items: kStaySpaceTypes,
+            selected: _spaceType,
+            onSelected: (v) => setState(() => _spaceType = v),
+          ),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(color: const Color(0xFF8B5CF6).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                      child: const Icon(Icons.villa_rounded, size: 20, color: Color(0xFF8B5CF6)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('نوع اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                          Text(kindLabel.isEmpty ? 'از ۱۳ نوع اقامتگاه انتخاب کنید' : 'انتخاب‌شده: $kindLabel', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B))),
+                        ],
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        final labels = kStayKinds.map((e) => e['label']!).toList();
+                        _pickFromList(
+                          title: 'انتخاب نوع اقامتگاه',
+                          items: labels,
+                          selected: kindLabel,
+                          onSelected: (lbl) {
+                            final found = kStayKinds.firstWhere((e) => e['label'] == lbl, orElse: () => kStayKinds.first);
+                            setState(() => _kind = found['key']!);
+                          },
+                        );
+                      },
+                      icon: const Icon(Icons.list_rounded, size: 17),
+                      label: const Text('همه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: kStayKinds.take(6).map((k) {
+                    final sel = _kind == k['key'];
+                    return GestureDetector(
+                      onTap: () => setState(() => _kind = k['key']!),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: sel ? const Color(0xFF8B5CF6) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: sel ? const Color(0xFF8B5CF6) : const Color(0xFFCBD5E1)),
+                        ),
+                        child: Text(
+                          k['label']!,
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF334155)),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          _chipPickerCard(
+            title: 'منطقه اقامتگاه',
+            subtitle: 'بافت و آب‌وهوای محیط اطراف اقامتگاه',
+            icon: Icons.terrain_rounded,
+            color: const Color(0xFF10B981),
+            items: kStayRegions,
+            selected: _region,
+            onSelected: (v) => setState(() => _region = v),
+          ),
+        ];
+
+      case 5: // Step 6: Capacity & Area
+        final extraGuests = (_maxGuests - _stdGuests).clamp(0, 30);
+        return [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.groups_rounded, color: Color(0xFF38BDF8), size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'خلاصه ظرفیت و فضای اقامتگاه',
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'استاندارد: ${stayFaNum(_stdGuests)} نفر  ·  حداکثر: ${stayFaNum(_maxGuests)} نفر${extraGuests > 0 ? ' (${stayFaNum(extraGuests)} اضافه)' : ''}',
+                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _capacityCard(
+            title: 'ظرفیت استاندارد',
+            subtitle: 'تعداد نفراتی که با نرخ پایه پذیرش می‌شوند',
+            icon: Icons.person_rounded,
+            color: const Color(0xFFF59E0B),
+            value: _stdGuests,
+            presets: const [2, 4, 6, 8],
+            onChanged: (v) => setState(() {
+              _stdGuests = v.clamp(1, 25);
+              if (_maxGuests < _stdGuests) _maxGuests = _stdGuests;
+            }),
+          ),
+          _capacityCard(
+            title: 'حداکثر ظرفیت',
+            subtitle: 'بیشترین تعداد مهمان قابل پذیرش (با نفرات اضافه)',
+            icon: Icons.groups_rounded,
+            color: const Color(0xFF10B981),
+            value: _maxGuests,
+            presets: const [4, 6, 8, 12],
+            onChanged: (v) => setState(() => _maxGuests = v.clamp(_stdGuests, 30)),
+          ),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.square_foot_rounded, color: Color(0xFF6366F1), size: 19),
+                    SizedBox(width: 6),
+                    Text('متراژ اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _unitNumberInput('متراژ زمین', _landAreaCtrl, 'متر مربع', 'مثال: 250'),
+                const SizedBox(height: 10),
+                _unitNumberInput('متراژ زیربنا', _buildAreaCtrl, 'متر مربع', 'مثال: 120'),
+              ],
+            ),
+          ),
+        ];
+
+      case 6: // Step 7: Sleeping Spaces
+        final totalBeds = _rooms.fold<int>(0, (s, r) => s + r.values.fold<int>(0, (a, b) => a + b)) +
+            _commonSpace.values.fold<int>(0, (a, b) => a + b);
+        return [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFACC15).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.king_bed_rounded, color: Color(0xFFFACC15), size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'خلاصه فضای خواب اقامتگاه',
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${stayFaNum(_bedrooms)} اتاق خواب  ·  ${stayFaNum(totalBeds)} مورد تخت / رختخواب',
+                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text('تعداد اتاق خواب', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                    ),
+                    IconButton(onPressed: () => _syncBedrooms(_bedrooms - 1), icon: const Icon(Icons.remove_circle_outline_rounded, color: Color(0xFFD97706))),
+                    Text(stayFaNum(_bedrooms), style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w900)),
+                    IconButton(onPressed: () => _syncBedrooms(_bedrooms + 1), icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFFD97706))),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [0, 1, 2, 3, 4].map((n) {
+                    final sel = _bedrooms == n;
+                    return GestureDetector(
+                      onTap: () => _syncBedrooms(n),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: sel ? const Color(0xFFF59E0B) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: sel ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1)),
+                        ),
+                        child: Text(
+                          n == 0 ? 'بدون اتاق' : '${stayFaNum(n)} اتاق',
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF334155)),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          ...List.generate(_rooms.length, (i) => _bedAccordionCard('اتاق ${stayFaNum(i + 1)}', _rooms[i], i)),
+          _bedAccordionCard('فضای مشترک (پذیرایی)', _commonSpace, -1),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'توضیحات فضای خواب',
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _sleepNoteCtrl,
+                  maxLines: 3,
+                  maxLength: 250,
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, color: Color(0xFF0F172A)),
+                  decoration: InputDecoration(
+                    hintText: 'مثال: رختخواب سنتی شامل پتو، تشک و بالش اضافی است...',
+                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, color: Color(0xFF94A3B8)),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ];
+
+      case 7: // Step 8: Amenities
+        final aRatio = kStayAmenities.isEmpty ? 0.0 : _amenities.length / kStayAmenities.length;
+        return [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.widgets_rounded, color: Color(0xFFFACC15), size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('امکانات انتخاب‌شده', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                    Text('${stayFaNum(_amenities.length)} از ${stayFaNum(kStayAmenities.length)}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFFACC15))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: aRatio),
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 6,
+                      backgroundColor: Colors.white24,
+                      valueColor: const AlwaysStoppedAnimation(Color(0xFFFACC15)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...kStayAmenities.map((a) {
+            final k = a['key'] as String;
+            final label = a['label'] as String;
+            final icon = a['icon'] as IconData;
+            final on = _amenities.contains(k);
+            return GestureDetector(
+              onTap: () => setState(() => on ? _amenities.remove(k) : _amenities.add(k)),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: on ? [const Color(0xFFFEF3C7), Colors.white] : [Colors.white, Colors.white],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: on ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
+                    width: on ? 1.5 : 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: on ? const Color(0xFFF59E0B).withValues(alpha: 0.14) : Colors.black.withValues(alpha: 0.03),
+                      blurRadius: on ? 12 : 6,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: on ? const Color(0xFFF59E0B).withValues(alpha: 0.2) : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(icon, size: 20, color: on ? const Color(0xFFD97706) : const Color(0xFF64748B)),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontFamilyFallback: const ['Shabnam'],
+                              fontSize: 13.5,
+                              fontWeight: on ? FontWeight.w900 : FontWeight.w700,
+                              color: const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutBack,
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: on ? const Color(0xFFF59E0B) : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(color: on ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1), width: 1.5),
+                          ),
+                          child: on ? const Icon(Icons.check_rounded, size: 17, color: Colors.white) : null,
+                        ),
+                      ],
+                    ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: on
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: TextField(
+                                controller: _noteCtrl(k),
+                                style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, color: Color(0xFF0F172A)),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  hintText: 'توضیحات اختیاری درباره $label...',
+                                  hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, color: Color(0xFF94A3B8)),
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: Color(0xFFFCD34D))),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: Color(0xFFFCD34D))),
+                                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'سایر امکانات',
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _otherAmenitiesCtrl,
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, color: Color(0xFF0F172A)),
+                  decoration: InputDecoration(
+                    hintText: 'مثال: میز پینگ‌پنگ، آلاچیق، تاب...',
+                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, color: Color(0xFF94A3B8)),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ];
+
+      case 8: // Step 9: Hygiene
+        final hygieneMeta = <({String key, String desc, IconData icon, Color color})>[
+          (key: 'تعویض روبالشتی و روتختی (برای هر مهمان جدید)', desc: 'شست‌وشوی کامل و تعویض قبل از ورود مهمان', icon: Icons.bed_rounded, color: const Color(0xFF0EA5E9)),
+          (key: 'تعویض ملحفه (برای هر مهمان جدید)', desc: 'ملحفه تمیز، اتوکشیده و ضدعفونی‌شده', icon: Icons.dry_cleaning_rounded, color: const Color(0xFF6366F1)),
+          (key: 'شارژ کاغذ توالت', desc: 'موجود و شارژشده در تمامی سرویس‌های بهداشتی', icon: Icons.cleaning_services_rounded, color: const Color(0xFF10B981)),
+          (key: 'مایع ظرفشویی', desc: 'همراه با اسکاچ تمیز در آشپزخانه', icon: Icons.kitchen_rounded, color: const Color(0xFFF59E0B)),
+          (key: 'شارژ مایع دستشویی یا صابون', desc: 'قرارداده‌شده در روشویی‌ها و حمام', icon: Icons.soap_rounded, color: const Color(0xFFEC4899)),
+          (key: 'مواد ضدعفونی‌کننده', desc: 'اسپری یا ژل ضدعفونی در دسترس مهمان', icon: Icons.sanitizer_rounded, color: const Color(0xFF14B8A6)),
+        ];
+        final hRatio = _hygiene.length / hygieneMeta.length;
+        return [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.clean_hands_rounded, color: Color(0xFF38BDF8), size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('سطح بهداشت و نظافت اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                    Text('${stayFaNum(_hygiene.length)} از ${stayFaNum(hygieneMeta.length)}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: hRatio),
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 6,
+                      backgroundColor: Colors.white24,
+                      valueColor: const AlwaysStoppedAnimation(Color(0xFF38BDF8)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...hygieneMeta.map((it) {
+            final on = _hygiene.contains(it.key);
+            return GestureDetector(
+              onTap: () => setState(() => on ? _hygiene.remove(it.key) : _hygiene.add(it.key)),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: on ? [it.color.withValues(alpha: 0.12), Colors.white] : [Colors.white, Colors.white],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: on ? it.color.withValues(alpha: 0.55) : const Color(0xFFE2E8F0),
+                    width: on ? 1.5 : 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: on ? it.color.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.03),
+                      blurRadius: on ? 12 : 6,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: it.color.withValues(alpha: on ? 0.18 : 0.09),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(it.icon, size: 21, color: it.color),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(it.key, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                          const SizedBox(height: 2),
+                          Text(it.desc, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B))),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutBack,
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: on ? it.color : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: on ? it.color : const Color(0xFFCBD5E1), width: 1.5),
+                      ),
+                      child: on ? const Icon(Icons.check_rounded, size: 17, color: Colors.white) : null,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'سایر موارد بهداشتی',
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _otherHygieneCtrl,
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, color: Color(0xFF0F172A)),
+                  decoration: InputDecoration(
+                    hintText: 'مثال: مسواک یک‌بارمصرف، شامپو، حوله...',
+                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, color: Color(0xFF94A3B8)),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0EA5E9), width: 1.5)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ];
+
+      case 9: // Step 10: Check-in / Check-out
+        final is24h = _checkInTo == 'نامحدود';
+        return [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.schedule_rounded, color: Color(0xFFFACC15), size: 20)
+                        .animate(onPlay: (c) => c.repeat(reverse: true))
+                        .rotate(begin: -0.08, end: 0.08, duration: 1600.ms, curve: Curves.easeInOut),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('زمان‌بندی تحویل و تخلیه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                    if (is24h)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0EA5E9).withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.55)),
+                        ),
+                        child: const Text('۲۴ ساعته', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF7DD3FC))),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('ورود مهمان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9.5, color: Colors.white60)),
+                            Text('$_checkInFrom تا $_checkInTo', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: Icon(Icons.arrow_back_rounded, size: 16, color: Color(0xFFFACC15)),
+                    ),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('تخلیه مهمان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9.5, color: Colors.white60)),
+                            Text(_checkOut, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text('حداقل مدت رزرو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                    ),
+                    IconButton(onPressed: () => setState(() => _minNights = (_minNights - 1).clamp(1, 14)), icon: const Icon(Icons.remove_circle_outline_rounded, color: Color(0xFFD97706))),
+                    Text('${stayFaNum(_minNights)} شب', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w900)),
+                    IconButton(onPressed: () => setState(() => _minNights = (_minNights + 1).clamp(1, 14)), icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFFD97706))),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [1, 2, 3, 7].map((n) {
+                    final sel = _minNights == n;
+                    return GestureDetector(
+                      onTap: () => setState(() => _minNights = n),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: sel ? const Color(0xFFF59E0B) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: sel ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1)),
+                        ),
+                        child: Text(
+                          '${stayFaNum(n)} شب',
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF334155)),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('بازه تحویل به مهمان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _cleanTimePicker('از ساعت', _checkInFrom, kStayCheckInTimes.skip(1).toList(), (v) => setState(() => _checkInFrom = v)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _cleanTimePicker('تا ساعت', _checkInTo, kStayCheckInTimes, (v) => setState(() => _checkInTo = v)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (is24h)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFFE0F2FE), Color(0xFFF0F9FF)]),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF38BDF8)),
+              ),
               child: const Row(
                 children: [
-                  Icon(Icons.info_rounded, color: Color(0xFF0284C7)),
+                  Icon(Icons.bolt_rounded, color: Color(0xFF0284C7), size: 22),
                   SizedBox(width: 8),
                   Expanded(
-                    child: Text('تحویل ۲۴ ساعته فعال شد. مهمانان می‌توانند حتی در رزرو شبانگاهی (نیمه‌شب تا ۴ صبح) مراجعه کنند.',
-                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, height: 1.6, color: Color(0xFF0369A1))),
+                    child: Text(
+                      'تحویل ۲۴ ساعته فعال شد! مهمانان می‌توانند حتی در رزرو شبانگاهی (نیمه‌شب تا ۴ صبح) مراجعه کنند.',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, height: 1.55, color: Color(0xFF0369A1), fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),
-            ).animate().fadeIn(),
+            ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
           _card(
-            child: DropdownButtonFormField<String>(
-              value: _checkOut,
-              decoration: const InputDecoration(labelText: 'زمان تخلیه', border: InputBorder.none),
-              items: kStayCheckOutTimes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-              onChanged: (v) => setState(() => _checkOut = v ?? _checkOut),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _cleanTimePicker('زمان تخلیه مهمان', _checkOut, kStayCheckOutTimes, (v) => setState(() => _checkOut = v)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  children: ['۱۰ صبح', '۱۱ صبح', '۱۲ ظهر'].map((t) {
+                    final sel = _checkOut == t;
+                    return GestureDetector(
+                      onTap: () => setState(() => _checkOut = t),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: sel ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: sel ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1)),
+                        ),
+                        child: Text(t, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF334155))),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
             ),
           ),
         ];
@@ -958,56 +1970,290 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           _card(
             bg: const Color(0xFFFFFBEB),
             border: const Color(0xFFF59E0B),
-            child: TextField(
-              controller: _nowruzCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'نرخ ایام نوروز (تومان)', border: InputBorder.none),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.auto_awesome_rounded, size: 17, color: Color(0xFFD97706))
+                          .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                          .scale(begin: const Offset(0.9, 0.9), end: const Offset(1.14, 1.14), duration: 1400.ms, curve: Curves.easeInOut),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'نرخ ویژه ایام نوروز',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF92400E)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _priceInput('مبلغ هر شب در نوروز', _nowruzCtrl),
+              ],
             ),
           ),
-          _textField('نرخ پایه هر شب (تومان)', _basePriceCtrl, type: TextInputType.number),
+          _card(child: _priceInput('نرخ پایه هر شب', _basePriceCtrl)),
           ...kStaySeasons.asMap().entries.map((e) {
             final s = e.value;
             return _card(
-              child: ExpansionTile(
-                initiallyExpanded: e.key == 0,
-                tilePadding: EdgeInsets.zero,
-                title: Text('نرخ فصل $s', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900)),
-                children: [
-                  TextField(controller: _seasonCtrls[s]!['mid'], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'وسط هفته (تومان)')),
-                  TextField(controller: _seasonCtrls[s]!['wknd'], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'آخر هفته و تعطیلات عادی (تومان)')),
-                  TextField(controller: _seasonCtrls[s]!['peak'], keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'ایام پیک (تومان)')),
-                ],
+              child: Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  initiallyExpanded: e.key == 0,
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(top: 10, bottom: 4),
+                  title: Row(
+                    children: [
+                      _seasonAnimatedBadge(s),
+                      const SizedBox(width: 10),
+                      Text(
+                        'نرخ فصل $s',
+                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                      ),
+                    ],
+                  ),
+                  children: [
+                    _priceInput('وسط هفته', _seasonCtrls[s]!['mid']!),
+                    const SizedBox(height: 10),
+                    _priceInput('آخر هفته و تعطیلات عادی', _seasonCtrls[s]!['wknd']!),
+                    const SizedBox(height: 10),
+                    _priceInput('ایام پیک', _seasonCtrls[s]!['peak']!),
+                  ],
+                ),
               ),
             );
           }),
         ];
 
       case 11: // Step 12: Multi-night Discounts
+        final baseNum = int.tryParse(_basePriceCtrl.text.replaceAll(',', '').trim()) ?? 0;
         return [
-          _stepperCard('تخفیف میان‌مدت (بیش از ۳ شب - درصد)', _midTermDiscount, (v) => setState(() => _midTermDiscount = v.clamp(0, 60))),
-          _stepperCard('تخفیف بلندمدت (بیش از ۷ شب - درصد)', _longTermDiscount, (v) => setState(() => _longTermDiscount = v.clamp(0, 70))),
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFACC15).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.local_offer_rounded, color: Color(0xFFFACC15), size: 21)
+                      .animate(onPlay: (c) => c.repeat(reverse: true))
+                      .rotate(begin: -0.08, end: 0.08, duration: 1800.ms, curve: Curves.easeInOut),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'تخفیف هوشمند برای اقامت‌های طولانی‌تر',
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        baseNum > 0
+                            ? 'نرخ پس از تخفیف میان‌مدت: ${stayToman((baseNum * (100 - _midTermDiscount)) / 100)}'
+                            : 'ارائه تخفیف چندشبه باعث افزایش چشمگیر رزروهای شما می‌شود.',
+                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _discountTicketCard(
+            title: 'تخفیف میان‌مدت',
+            subtitle: 'برای رزروهای بیشتر از ۳ شب',
+            icon: Icons.calendar_view_week_rounded,
+            color: const Color(0xFFF59E0B),
+            value: _midTermDiscount,
+            maxVal: 60,
+            presets: const [0, 5, 10, 15, 20, 25],
+            onChanged: (v) => setState(() => _midTermDiscount = v),
+          ),
+          _discountTicketCard(
+            title: 'تخفیف بلندمدت',
+            subtitle: 'برای رزروهای بیشتر از ۷ شب',
+            icon: Icons.date_range_rounded,
+            color: const Color(0xFF10B981),
+            value: _longTermDiscount,
+            maxVal: 70,
+            presets: const [0, 10, 15, 20, 30, 40],
+            onChanged: (v) => setState(() => _longTermDiscount = v),
+          ),
         ];
 
       case 12: // Step 13: Safety
+        final safetyMeta = <({String key, String desc, IconData icon, Color color})>[
+          (key: 'کپسول آتش‌نشانی', desc: 'دسترسی سریع در آشپزخانه یا راهرو اصلی', icon: Icons.fire_extinguisher_rounded, color: const Color(0xFFEF4444)),
+          (key: 'جعبه کمک‌های اولیه', desc: 'شامل بانداژ، ضدعفونی‌کننده و ملزومات ضروری', icon: Icons.medical_services_rounded, color: const Color(0xFF10B981)),
+          (key: 'حفاظ پله و بالکن', desc: 'مناسب و ایمن برای کودکان و سالمندان', icon: Icons.fence_rounded, color: const Color(0xFF0EA5E9)),
+          (key: 'دوربین مداربسته در ورودی (خارج از فضا)', desc: 'فقط محوطه بیرونی و جهت امنیت بیشتر', icon: Icons.videocam_rounded, color: const Color(0xFF6366F1)),
+          (key: 'سنسور دود / مونوکسید کربن', desc: 'هشداردهنده فعال در فضاهای بسته و اتاق‌ها', icon: Icons.sensors_rounded, color: const Color(0xFFF59E0B)),
+          (key: 'قفل ایمن درب ورودی', desc: 'قفل مطمئن، دزدگیر یا درب ضدسرقت', icon: Icons.lock_rounded, color: const Color(0xFF8B5CF6)),
+        ];
+        final sRatio = _safety.length / safetyMeta.length;
         return [
-          ...kStaySafetyItems.map((s) => _card(
-                child: CheckboxListTile(
-                  value: _safety.contains(s),
-                  activeColor: const Color(0xFF0F172A),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(s, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13)),
-                  onChanged: (v) => setState(() => v == true ? _safety.add(s) : _safety.remove(s)),
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.verified_user_rounded, color: Color(0xFF34D399), size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('امتیاز ایمنی اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                    Text('${stayFaNum(_safety.length)} از ${stayFaNum(safetyMeta.length)}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF34D399))),
+                  ],
                 ),
-              )),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: sRatio),
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, __) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 6,
+                      backgroundColor: Colors.white24,
+                      valueColor: const AlwaysStoppedAnimation(Color(0xFF34D399)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...safetyMeta.map((it) {
+            final on = _safety.contains(it.key);
+            return GestureDetector(
+              onTap: () => setState(() => on ? _safety.remove(it.key) : _safety.add(it.key)),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: on
+                        ? [it.color.withValues(alpha: 0.12), Colors.white]
+                        : [Colors.white, Colors.white],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: on ? it.color.withValues(alpha: 0.55) : const Color(0xFFE2E8F0),
+                    width: on ? 1.5 : 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: on ? it.color.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.03),
+                      blurRadius: on ? 12 : 6,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: it.color.withValues(alpha: on ? 0.18 : 0.09),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(it.icon, size: 21, color: it.color),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(it.key, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                          const SizedBox(height: 2),
+                          Text(it.desc, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B))),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutBack,
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: on ? it.color : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: on ? it.color : const Color(0xFFCBD5E1), width: 1.5),
+                      ),
+                      child: on
+                          ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
         ];
 
       case 13: // Step 14: Rules
         return [
-          _ruleCard('ورود حیوان خانگی مجاز است', 'pets'),
-          _ruleCard('برگزاری مهمانی و مراسم مجاز است', 'party'),
-          _ruleCard('استعمال دخانیات مجاز است', 'smoking'),
-          _ruleCard('پذیرش مهمان خارجی مجاز است', 'foreign'),
-          _textField('توضیحات تکمیلی مقررات', _rulesNoteCtrl, maxLines: 3),
+          _ruleCard('ورود حیوان خانگی', 'آوردن حیوان خانگی (سگ/گربه) داخل اقامتگاه', Icons.pets_rounded, const Color(0xFF8B5CF6), 'pets'),
+          _ruleCard('برگزاری مهمانی و مراسم', 'جشن تولد، دورهمی و مراسم با صدای بلند', Icons.celebration_rounded, const Color(0xFFEC4899), 'party'),
+          _ruleCard('استعمال دخانیات', 'سیگار، قلیان و ویپ در فضای داخلی اقامتگاه', Icons.smoking_rooms_rounded, const Color(0xFFF59E0B), 'smoking'),
+          _ruleCard('پذیرش مهمان خارجی', 'امکان میزبانی از مسافران و گردشگران غیرایرانی', Icons.public_rounded, const Color(0xFF0EA5E9), 'foreign'),
+          _card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'توضیحات تکمیلی مقررات',
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF334155)),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _rulesNoteCtrl,
+                  maxLines: 3,
+                  style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, color: Color(0xFF0F172A)),
+                  decoration: InputDecoration(
+                    hintText: 'مثال: ارائه کارت ملی هوشمند هنگام تحویل الزامی است...',
+                    hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, color: Color(0xFF94A3B8)),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ];
 
       case 14: // Step 15: Cancel Policy
@@ -1041,49 +2287,341 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
 
       case 15: // Step 16: Ownership Docs
         return [
-          _card(
-            child: DropdownButtonFormField<String>(
-              value: _ownershipType,
-              decoration: const InputDecoration(labelText: 'نوع مدرک مالکیت', border: InputBorder.none),
-              items: const ['سند مالکیت', 'قولنامه معتبر', 'اجاره‌نامه با حق واگذاری', 'وکالت‌نامه']
-                  .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                  .toList(),
-              onChanged: (v) => setState(() => _ownershipType = v ?? _ownershipType),
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.verified_user_rounded, color: Color(0xFF34D399), size: 21),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('احراز مالکیت اقامتگاه (اختیاری)', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                      SizedBox(height: 3),
+                      Text('مدارک شما فقط برای بررسی مدیریت کارا محفوظ می‌ماند و نمایش عمومی ندارد.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Colors.white70)),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          _card(
-            child: SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _uploading ? null : () => _pickImages(ownershipDoc: true),
-                icon: const Icon(Icons.upload_file_rounded),
-                label: Text(_ownershipDocUrl.isEmpty ? 'انتخاب تصویر مدرک مالکیت' : 'مدرک آپلود شد (تغییر تصویر)'),
-              ),
-            ),
+          _chipPickerCard(
+            title: 'نوع مدرک مالکیت',
+            subtitle: 'ابتدا نوع مدرک خود را انتخاب کنید (اختیاری)',
+            icon: Icons.badge_rounded,
+            color: const Color(0xFFF59E0B),
+            items: const ['سند مالکیت', 'قولنامه معتبر', 'اجاره‌نامه با حق واگذاری', 'وکالت‌نامه'],
+            selected: _ownershipType,
+            onSelected: (v) => setState(() => _ownershipType = _ownershipType == v ? '' : v),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: _ownershipType.isEmpty
+                ? const SizedBox.shrink()
+                : InkWell(
+                    onTap: _uploading ? null : () => _pickImages(ownershipDoc: true),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: _ownershipDocUrl.isNotEmpty
+                              ? [const Color(0xFFECFDF5), Colors.white]
+                              : [const Color(0xFFFFFBEB), Colors.white],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _ownershipDocUrl.isNotEmpty ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          if (_ownershipDocUrl.isNotEmpty) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: CachedNetworkImage(imageUrl: _ownershipDocUrl, height: 140, width: double.infinity, fit: BoxFit.cover),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 18),
+                                const SizedBox(width: 6),
+                                Text('تصویر $_ownershipType بارگذاری شد', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF065F46))),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () => _pickImages(ownershipDoc: true),
+                                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                                  label: const Text('تغییر تصویر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w700)),
+                                ),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
+                                  onPressed: () => setState(() => _ownershipDocUrl = ''),
+                                  icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                                  label: const Text('حذف', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w700)),
+                                ),
+                              ],
+                            ),
+                          ] else ...[
+                            Container(
+                              width: 58,
+                              height: 58,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                                shape: BoxShape.circle,
+                              ),
+                              child: _uploading
+                                  ? const Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(color: Color(0xFFF59E0B), strokeWidth: 2.5))
+                                  : const Icon(Icons.upload_file_rounded, size: 28, color: Color(0xFFD97706)),
+                            ),
+                            const SizedBox(height: 10),
+                            Text('انتخاب تصویر $_ownershipType (اختیاری)', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                            const SizedBox(height: 3),
+                            const Text('تصویر واضح و خوانا آپلود کنید یا مستقیم به مرحله بعد بروید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Color(0xFF64748B))),
+                          ],
+                        ],
+                      ),
+                    ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.06, end: 0),
+                  ),
           ),
         ];
 
       default: // Step 17: Terms & Final Submit
+        const clauses = <(String, String)>[
+          ('۱. صحت اطلاعات و تصاویر', 'میزبان متعهد است تمامی مشخصات، متراژ، امکانات و تصاویر بارگذاری‌شده کاملاً واقعی، به‌روز و متعلق به همین اقامتگاه باشند.'),
+          ('۲. تحویل به‌موقع و نظافت', 'اقامتگاه باید در ساعت تعیین‌شده، تمیز و آماده با تعویض کامل ملحفه و روبالشتی برای مهمان جدید تحویل داده شود.'),
+          ('۳. شفافیت نرخ و عدم دریافت وجه خارج از پلتفرم', 'تمامی مبالغ اقامت مطابق تقویم نرخ کارا محاسبه می‌شود و هرگونه درخواست وجه خارج از اپلیکیشن ممنوع است.'),
+          ('۴. احترام به حریم خصوصی مهمان', 'استفاده از دوربین یا شنود داخل فضای خصوصی اقامتگاه مطلقاً ممنوع و موجب لغو فوری همکاری خواهد بود.'),
+          ('۵. رعایت استانداردهای ایمنی', 'میزبان موظف است سیستم‌های گرمایشی/سرمایشی، برق، گاز و موارد ایمنی ثبت‌شده را سالم و آماده نگه دارد.'),
+          ('۶. پایبندی به سیاست لغو رزرو', 'لغو یک‌طرفه رزرو تأییدشده توسط میزبان بدون عذر موجه ممکن است باعث جریمه یا کاهش رتبه اقامتگاه شود.'),
+          ('۷. قوانین کشور و احراز هویت', 'پذیرش مهمان مطابق قوانین جاری کشور و ارائه مدارک هویتی معتبر هنگام تحویل اقامتگاه الزامی است.'),
+          ('۸. پشتیبانی و داوری کارا', 'در صورت بروز هرگونه اختلاف یا مشکل در تحویل، تیم پشتیبانی کارا بر اساس مستندات و قوانین پلتفرم میانجی‌گری خواهد کرد.'),
+        ];
         return [
-          _card(
-            child: SwitchListTile(
-              value: _instantBook,
-              activeColor: const Color(0xFF10B981),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('فعال‌سازی رزرو فوری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800)),
-              subtitle: const Text('مهمان بدون انتظار برای تأیید شما رزرو کند.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5)),
-              onChanged: (v) => setState(() => _instantBook = v),
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFACC15).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.gavel_rounded, color: Color(0xFFFACC15), size: 21),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('قوانین و تأیید نهایی انتشار', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                      SizedBox(height: 3),
+                      Text('برای فعال شدن گزینه پذیرش، قوانین زیر را تا انتها مطالعه کنید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Colors.white70)),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
+          // Animated Instant Book card
+          GestureDetector(
+            onTap: () => setState(() => _instantBook = !_instantBook),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: _instantBook ? [const Color(0xFF10B981).withValues(alpha: 0.12), Colors.white] : [Colors.white, Colors.white],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _instantBook ? const Color(0xFF10B981) : const Color(0xFFE2E8F0), width: _instantBook ? 1.5 : 1),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(color: const Color(0xFF10B981).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(13)),
+                    child: const Icon(Icons.bolt_rounded, color: Color(0xFF059669), size: 22),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('فعال‌سازی رزرو فوری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                        Text('مهمان بدون انتظار برای تأیید شما رزرو کند', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B))),
+                      ],
+                    ),
+                  ),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutBack,
+                    width: 54,
+                    height: 30,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: _instantBook ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: AnimatedAlign(
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutBack,
+                      alignment: _instantBook ? Alignment.centerLeft : Alignment.centerRight,
+                      child: Container(width: 24, height: 24, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // Scrollable Terms & Conditions box
           _card(
-            bg: const Color(0xFFF0FDF4),
-            border: const Color(0xFFBBF7D0),
-            child: CheckboxListTile(
-              value: _acceptTerms,
-              activeColor: const Color(0xFF10B981),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('قوانین و مقررات میزبانی کارا را مطالعه کرده و می‌پذیرم.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800)),
-              onChanged: (v) => setState(() => _acceptTerms = v == true),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.description_rounded, size: 18, color: Color(0xFFD97706)),
+                    const SizedBox(width: 6),
+                    const Expanded(
+                      child: Text('قوانین و مقررات جامع میزبانی کارا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: (_termsScrolledToEnd ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        _termsScrolledToEnd ? 'مطالعه شد ✓' : 'اسکرول کنید ↓',
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10, fontWeight: FontWeight.w800, color: _termsScrolledToEnd ? const Color(0xFF059669) : const Color(0xFFB45309)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  height: 230,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Scrollbar(
+                    controller: _termsScrollCtrl,
+                    thumbVisibility: true,
+                    child: ListView.separated(
+                      controller: _termsScrollCtrl,
+                      itemCount: clauses.length,
+                      separatorBuilder: (_, __) => const Divider(height: 16),
+                      itemBuilder: (_, i) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(clauses[i].$1, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                          const SizedBox(height: 3),
+                          Text(clauses[i].$2, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, height: 1.6, color: Color(0xFF475569))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Scroll-gated acceptance card
+          GestureDetector(
+            onTap: _termsScrolledToEnd
+                ? () => setState(() => _acceptTerms = !_acceptTerms)
+                : () => ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('لطفاً ابتدا کادر قوانین را تا انتها اسکرول کنید.')),
+                    ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: !_termsScrolledToEnd
+                    ? const Color(0xFFF1F5F9)
+                    : (_acceptTerms ? const Color(0xFFECFDF5) : Colors.white),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: !_termsScrolledToEnd
+                      ? const Color(0xFFCBD5E1)
+                      : (_acceptTerms ? const Color(0xFF10B981) : const Color(0xFFF59E0B)),
+                  width: _acceptTerms ? 1.6 : 1.2,
+                ),
+              ),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutBack,
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: !_termsScrolledToEnd
+                          ? const Color(0xFFE2E8F0)
+                          : (_acceptTerms ? const Color(0xFF10B981) : Colors.white),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: _acceptTerms ? const Color(0xFF10B981) : const Color(0xFF94A3B8), width: 1.5),
+                    ),
+                    child: _acceptTerms
+                        ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+                        : (!_termsScrolledToEnd ? const Icon(Icons.lock_rounded, size: 14, color: Color(0xFF64748B)) : null),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _termsScrolledToEnd
+                          ? 'قوانین و مقررات جامع میزبانی کارا را مطالعه کرده و می‌پذیرم.'
+                          : 'برای فعال شدن این گزینه، قوانین بالا را تا پایین اسکرول کنید.',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontFamilyFallback: const ['Shabnam'],
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: _termsScrolledToEnd ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ];
@@ -1094,17 +2632,45 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
     final total = data.values.fold<int>(0, (s, v) => s + v);
     final expanded = _expandedRoom == idx;
     const labels = {'single': 'تخت یک نفره', 'double': 'تخت دو نفره', 'traditional': 'رختخواب سنتی', 'sofa': 'مبل تخت‌خواب‌شو'};
-    return _card(
+    const icons = {
+      'single': Icons.single_bed_rounded,
+      'double': Icons.king_bed_rounded,
+      'traditional': Icons.airline_seat_flat_rounded,
+      'sofa': Icons.weekend_rounded,
+    };
+    final accent = idx == -1 ? const Color(0xFF0EA5E9) : const Color(0xFFF59E0B);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: expanded ? accent : const Color(0xFFE2E8F0), width: expanded ? 1.5 : 1),
+        boxShadow: [
+          BoxShadow(color: (expanded ? accent : Colors.black).withValues(alpha: expanded ? 0.12 : 0.03), blurRadius: 10, offset: const Offset(0, 3)),
+        ],
+      ),
       child: Column(
         children: [
           Row(
             children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                child: Icon(idx == -1 ? Icons.weekend_rounded : Icons.bed_rounded, size: 20, color: accent),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900)),
-                    Text(total == 0 ? 'تخت خواب ندارد' : '${stayFaNum(total)} مورد تخت / رختخواب', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, color: Color(0xFF64748B))),
+                    Text(title, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                    Text(
+                      total == 0 ? 'تخت خواب ندارد' : '${stayFaNum(total)} مورد تخت / رختخواب',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: total > 0 ? FontWeight.w700 : FontWeight.w500, color: total > 0 ? accent : const Color(0xFF64748B)),
+                    ),
                   ],
                 ),
               ),
@@ -1113,36 +2679,644 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
                   backgroundColor: expanded ? const Color(0xFFE2E8F0) : const Color(0xFFFACC15),
                   foregroundColor: const Color(0xFF0F172A),
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
                 ),
                 onPressed: () => setState(() => _expandedRoom = expanded ? -99 : idx),
                 child: Text(expanded ? 'بستن' : 'افزودن تخت', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800)),
               ),
             ],
           ),
-          if (expanded) ...[
-            const Divider(height: 18),
-            ...labels.entries.map((e) => Row(
-                  children: [
-                    Expanded(child: Text(e.value, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13))),
-                    IconButton(onPressed: () => setState(() => data[e.key] = ((data[e.key] ?? 0) - 1).clamp(0, 12)), icon: const Icon(Icons.remove_circle_outline_rounded)),
-                    Text(stayFaNum(data[e.key] ?? 0), style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w900)),
-                    IconButton(onPressed: () => setState(() => data[e.key] = ((data[e.key] ?? 0) + 1).clamp(0, 12)), icon: const Icon(Icons.add_circle_outline_rounded)),
-                  ],
-                )),
-          ],
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            child: expanded
+                ? Column(
+                    children: [
+                      const Divider(height: 18),
+                      ...labels.entries.map((e) {
+                        final count = data[e.key] ?? 0;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: count > 0 ? accent.withValues(alpha: 0.08) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(icons[e.key] ?? Icons.bed_rounded, size: 18, color: count > 0 ? accent : const Color(0xFF64748B)),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text(e.value, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700))),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => setState(() => data[e.key] = (count - 1).clamp(0, 12)),
+                                icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
+                              ),
+                              SizedBox(
+                                width: 22,
+                                child: Text(stayFaNum(count), textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w900)),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => setState(() => data[e.key] = (count + 1).clamp(0, 12)),
+                                icon: Icon(Icons.add_circle_outline_rounded, size: 20, color: accent),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );
   }
 
-  Widget _ruleCard(String label, String key) => _card(
-        child: SwitchListTile(
-          value: _rules[key] ?? false,
-          activeColor: const Color(0xFF10B981),
-          contentPadding: EdgeInsets.zero,
-          title: Text(label, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w700)),
-          onChanged: (v) => setState(() => _rules[key] = v),
+  Widget _cleanTimePicker(String label, String value, List<String> items, ValueChanged<String> onChanged) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+          ),
+          const SizedBox(height: 6),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _pickFromList(title: label, items: items, selected: value, onSelected: onChanged),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(value, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                  ),
+                  const Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: Color(0xFF64748B)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+
+  Widget _chipPickerCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required List<String> items,
+    required String selected,
+    required ValueChanged<String> onSelected,
+  }) =>
+      _card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(icon, size: 20, color: color),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                      Text(selected.isEmpty ? subtitle : 'انتخاب‌شده: $selected', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: items.map((it) {
+                final sel = selected == it;
+                return GestureDetector(
+                  onTap: () => onSelected(it),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: sel ? color : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: sel ? color : const Color(0xFFCBD5E1)),
+                      boxShadow: sel
+                          ? [BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 8, offset: const Offset(0, 2))]
+                          : const [],
+                    ),
+                    child: Text(
+                      it,
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF334155)),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
         ),
       );
+
+  Widget _capacityCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required int value,
+    required List<int> presets,
+    required ValueChanged<int> onChanged,
+  }) =>
+      _card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(icon, size: 20, color: color),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                      Text(subtitle, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B))),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: presets.map((p) {
+                      final sel = value == p;
+                      return GestureDetector(
+                        onTap: () => onChanged(p),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: sel ? color : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(color: sel ? color : const Color(0xFFCBD5E1)),
+                          ),
+                          child: Text(
+                            '${stayFaNum(p)} نفر',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF334155)),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                IconButton(onPressed: () => onChanged(value - 1), icon: Icon(Icons.remove_circle_outline_rounded, color: color)),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                  child: Text(
+                    stayFaNum(value),
+                    key: ValueKey(value),
+                    style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w900),
+                  ),
+                ),
+                IconButton(onPressed: () => onChanged(value + 1), icon: Icon(Icons.add_circle_outline_rounded, color: color)),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget _unitNumberInput(String label, TextEditingController ctrl, String unit, String hint) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+          const SizedBox(height: 6),
+          TextField(
+            controller: ctrl,
+            keyboardType: TextInputType.number,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.left,
+            style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, color: Color(0xFF94A3B8)),
+              suffixText: unit,
+              suffixStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5)),
+            ),
+          ),
+        ],
+      );
+
+  Widget _discountTicketCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required int value,
+    required int maxVal,
+    required List<int> presets,
+    required ValueChanged<int> onChanged,
+  }) {
+    final active = value > 0;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: active ? [color.withValues(alpha: 0.11), Colors.white] : [Colors.white, Colors.white],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: active ? color.withValues(alpha: 0.55) : const Color(0xFFE2E8F0), width: active ? 1.5 : 1),
+        boxShadow: [
+          BoxShadow(color: (active ? color : Colors.black).withValues(alpha: active ? 0.12 : 0.03), blurRadius: 12, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(13)),
+                child: Icon(icon, size: 20, color: color),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                    Text(subtitle, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B))),
+                  ],
+                ),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                child: Container(
+                  key: ValueKey(value),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: active ? color : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${stayFaNum(value)}٪',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontFamilyFallback: const ['Shabnam'],
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: active ? Colors.white : const Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: color,
+              inactiveTrackColor: color.withValues(alpha: 0.18),
+              thumbColor: color,
+              overlayColor: color.withValues(alpha: 0.14),
+            ),
+            child: Slider(
+              value: value.toDouble(),
+              min: 0,
+              max: maxVal.toDouble(),
+              divisions: maxVal,
+              onChanged: (v) => onChanged(v.round()),
+            ),
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: presets.map((p) {
+              final sel = value == p;
+              return GestureDetector(
+                onTap: () => onChanged(p),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: sel ? color : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: sel ? color : const Color(0xFFCBD5E1)),
+                  ),
+                  child: Text(
+                    p == 0 ? 'بدون تخفیف' : '${stayFaNum(p)}٪',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontFamilyFallback: const ['Shabnam'],
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: sel ? Colors.white : const Color(0xFF334155),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _seasonAnimatedBadge(String season) {
+    final (Color color, Color bg, Widget animIcon) = switch (season) {
+      'بهار' => (
+          const Color(0xFFEC4899),
+          const Color(0xFFFCE7F3),
+          const Icon(Icons.local_florist_rounded, size: 18, color: Color(0xFFEC4899))
+              .animate(onPlay: (c) => c.repeat(reverse: true))
+              .rotate(begin: -0.08, end: 0.08, duration: 1600.ms, curve: Curves.easeInOut)
+              .scale(begin: const Offset(0.95, 0.95), end: const Offset(1.08, 1.08), duration: 1600.ms),
+        ),
+      'تابستان' => (
+          const Color(0xFFF59E0B),
+          const Color(0xFFFEF3C7),
+          const Icon(Icons.wb_sunny_rounded, size: 18, color: Color(0xFFF59E0B))
+              .animate(onPlay: (c) => c.repeat())
+              .rotate(duration: 6000.ms, curve: Curves.linear),
+        ),
+      'پاییز' => (
+          const Color(0xFFEA580C),
+          const Color(0xFFFFEDD5),
+          const Icon(Icons.eco_rounded, size: 18, color: Color(0xFFEA580C))
+              .animate(onPlay: (c) => c.repeat(reverse: true))
+              .moveY(begin: -1.8, end: 1.8, duration: 1800.ms, curve: Curves.easeInOut)
+              .rotate(begin: -0.1, end: 0.12, duration: 1800.ms, curve: Curves.easeInOut),
+        ),
+      _ => (
+          const Color(0xFF0EA5E9),
+          const Color(0xFFE0F2FE),
+          const Icon(Icons.ac_unit_rounded, size: 18, color: Color(0xFF0EA5E9))
+              .animate(onPlay: (c) => c.repeat())
+              .rotate(duration: 7500.ms, curve: Curves.linear)
+              .fade(begin: 0.78, end: 1.0, duration: 1800.ms),
+        ),
+    };
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Center(child: animIcon),
+    );
+  }
+
+  Widget _priceInput(String label, TextEditingController ctrl) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontFamilyFallback: ['Shabnam'],
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF475569),
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: ctrl,
+            keyboardType: TextInputType.number,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.left,
+            inputFormatters: [_StayThousandsFormatter()],
+            style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontFamilyFallback: ['Shabnam'],
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F172A),
+            ),
+            decoration: InputDecoration(
+              hintText: '0',
+              suffixText: 'تومان',
+              suffixStyle: const TextStyle(
+                fontFamily: 'Poppins',
+                fontFamilyFallback: ['Shabnam'],
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B),
+              ),
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.6)),
+            ),
+          ),
+        ],
+      );
+
+  Widget _ruleCard(String title, String subtitle, IconData icon, Color accent, String key) {
+    final on = _rules[key] ?? false;
+    final activeColor = const Color(0xFF10B981);
+    return GestureDetector(
+      onTap: () => setState(() => _rules[key] = !on),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: on
+                ? [activeColor.withValues(alpha: 0.12), Colors.white]
+                : [accent.withValues(alpha: 0.04), Colors.white],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: on ? activeColor.withValues(alpha: 0.55) : const Color(0xFFE2E8F0),
+            width: on ? 1.5 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: on ? activeColor.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.03),
+              blurRadius: on ? 14 : 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: (on ? activeColor : accent).withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: (on ? activeColor : accent).withValues(alpha: 0.3)),
+              ),
+              child: Icon(icon, size: 22, color: on ? activeColor : accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontFamilyFallback: ['Shabnam'],
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontFamilyFallback: ['Shabnam'],
+                      fontSize: 10.5,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: Text(
+                      on ? '✓ مجاز است' : '✕ ممنوع است',
+                      key: ValueKey(on),
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontFamilyFallback: ['Shabnam'],
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: on ? const Color(0xFF059669) : const Color(0xFFEF4444),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Silky-smooth animated custom toggle
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutBack,
+              width: 56,
+              height: 32,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: on
+                      ? [const Color(0xFF10B981), const Color(0xFF059669)]
+                      : [const Color(0xFFCBD5E1), const Color(0xFF94A3B8)],
+                ),
+                borderRadius: BorderRadius.circular(99),
+                boxShadow: [
+                  BoxShadow(
+                    color: (on ? activeColor : Colors.black).withValues(alpha: on ? 0.35 : 0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: AnimatedAlign(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutBack,
+                alignment: on ? Alignment.centerLeft : Alignment.centerRight,
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 1))],
+                  ),
+                  child: Icon(
+                    on ? Icons.check_rounded : Icons.close_rounded,
+                    size: 14,
+                    color: on ? const Color(0xFF059669) : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StayThousandsFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final normalized = newValue.text
+        .replaceAll('۰', '0')
+        .replaceAll('۱', '1')
+        .replaceAll('۲', '2')
+        .replaceAll('۳', '3')
+        .replaceAll('۴', '4')
+        .replaceAll('۵', '5')
+        .replaceAll('۶', '6')
+        .replaceAll('۷', '7')
+        .replaceAll('۸', '8')
+        .replaceAll('۹', '9')
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    if (normalized.isEmpty) {
+      return const TextEditingValue(text: '', selection: TextSelection.collapsed(offset: 0));
+    }
+    final buf = StringBuffer();
+    for (var i = 0; i < normalized.length; i++) {
+      if (i > 0 && (normalized.length - i) % 3 == 0) buf.write(',');
+      buf.write(normalized[i]);
+    }
+    final formatted = buf.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
 }

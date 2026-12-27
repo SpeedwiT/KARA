@@ -32,15 +32,16 @@ class StayDestination {
   final Color start;
   final Color end;
   final IconData icon;
-  const StayDestination(this.city, this.subtitle, this.start, this.end, this.icon);
+  final String assetPath;
+  const StayDestination(this.city, this.subtitle, this.start, this.end, this.icon, {this.assetPath = ''});
 }
 
 const kStayDestinations = <StayDestination>[
-  StayDestination('رامسر', 'اجاره ویلا در', Color(0xFF0EA5E9), Color(0xFF0369A1), Icons.beach_access_rounded),
-  StayDestination('رشت', 'اجاره ویلا در', Color(0xFF10B981), Color(0xFF047857), Icons.forest_rounded),
-  StayDestination('تهران', 'اجاره سوئیت در', Color(0xFF6366F1), Color(0xFF4338CA), Icons.location_city_rounded),
-  StayDestination('مشهد', 'اجاره سوئیت در', Color(0xFFF59E0B), Color(0xFFB45309), Icons.mosque_rounded),
-  StayDestination('ماسال', 'کلبه جنگلی در', Color(0xFF22C55E), Color(0xFF15803D), Icons.cabin_rounded),
+  StayDestination('رامسر', 'اجاره ویلا در', Color(0xFF0EA5E9), Color(0xFF0369A1), Icons.beach_access_rounded, assetPath: 'assets/stays/ramsar.jpg'),
+  StayDestination('رشت', 'اجاره ویلا در', Color(0xFF10B981), Color(0xFF047857), Icons.forest_rounded, assetPath: 'assets/stays/rasht.jpg'),
+  StayDestination('تهران', 'اجاره سوئیت در', Color(0xFF6366F1), Color(0xFF4338CA), Icons.location_city_rounded, assetPath: 'assets/stays/tehran.jpg'),
+  StayDestination('مشهد', 'اجاره سوئیت در', Color(0xFFF59E0B), Color(0xFFB45309), Icons.mosque_rounded, assetPath: 'assets/stays/mashhad.jpg'),
+  StayDestination('ماسال', 'کلبه جنگلی در', Color(0xFF22C55E), Color(0xFF15803D), Icons.cabin_rounded, assetPath: 'assets/stays/masal.jpg'),
   StayDestination('شیراز', 'بومگردی در', Color(0xFFEC4899), Color(0xFFBE185D), Icons.account_balance_rounded),
   StayDestination('کیش', 'ویلای ساحلی در', Color(0xFF06B6D4), Color(0xFF0E7490), Icons.sailing_rounded),
 ];
