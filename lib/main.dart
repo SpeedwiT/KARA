@@ -147,13 +147,21 @@ class _KaraRootShellState extends State<KaraRootShell> {
             }
             context.read<AppProvider>().goTab(i);
           },
-          destinations: _tabs
-              .map((t) => NavigationDestination(
-                    icon: Icon(t.icon, size: 23, color: c.textSecondary),
-                    selectedIcon: Icon(t.activeIcon, size: 24, color: const Color(0xFFFF6B00)),
-                    label: t.label,
-                  ))
-              .toList(),
+          destinations: List.generate(_tabs.length, (i) {
+            final t = _tabs[i];
+            if (i == 1 && !app.vpnEnabled) {
+              return NavigationDestination(
+                icon: Icon(Icons.inventory_2_outlined, size: 23, color: c.textSecondary),
+                selectedIcon: const Icon(Icons.inventory_2_rounded, size: 24, color: Color(0xFFFF6B00)),
+                label: 'سرویس‌ها',
+              );
+            }
+            return NavigationDestination(
+              icon: Icon(t.icon, size: 23, color: c.textSecondary),
+              selectedIcon: Icon(t.activeIcon, size: 24, color: const Color(0xFFFF6B00)),
+              label: t.label,
+            );
+          }),
         ),
       ),
     );

@@ -92,8 +92,10 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
         svcs = [];
       }
       if (mounted) {
+        final enabled = data['vpn_enabled'] != false;
+        context.read<AppProvider>().setVpnEnabled(enabled);
         setState(() {
-          _vpnEnabled = data['vpn_enabled'] != false;
+          _vpnEnabled = enabled;
           _plans = List<Map<String, dynamic>>.from(data['plans'] ?? []);
           _subscription = data['subscription'] as Map<String, dynamic>?;
           _services = svcs;
@@ -261,7 +263,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       appBar: AppBar(
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
-        title: Text('قندشکن', style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
+        title: Text(_vpnEnabled ? 'قندشکن' : 'سرویس‌های من', style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
         centerTitle: true,
       ),
       body: _loading

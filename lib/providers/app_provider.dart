@@ -26,8 +26,15 @@ class AppProvider extends ChangeNotifier {
   String? _phone;
   bool _isGuest = false;
   int _tabIndex = 0;
+  bool _vpnEnabled = true;
 
   int get tabIndex => _tabIndex;
+  bool get vpnEnabled => _vpnEnabled;
+  void setVpnEnabled(bool v) {
+    if (_vpnEnabled == v) return;
+    _vpnEnabled = v;
+    notifyListeners();
+  }
   bool get isDark => _isDark;
   bool get isLoggedIn => _token != null && _token!.isNotEmpty;
   bool get isAdmin => !_isGuest && isLoggedIn && _isAdmin;

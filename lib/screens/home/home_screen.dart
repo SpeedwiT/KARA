@@ -419,8 +419,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           onTap: () => _openRoute('/media'),
                         ),
                         _DockAction(
-                          icon: Icons.wifi_tethering_rounded,
-                          label: 'قندشکن',
+                          icon: context.watch<AppProvider>().vpnEnabled ? Icons.wifi_tethering_rounded : Icons.inventory_2_rounded,
+                          label: context.watch<AppProvider>().vpnEnabled ? 'قندشکن' : 'سرویس من',
                           color: const Color(0xFF3B82F6),
                           textColor: c.textPrimary,
                           onTap: () => _goTab(1),
