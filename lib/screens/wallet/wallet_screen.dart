@@ -1851,8 +1851,21 @@ class _DepositSheetState extends State<_DepositSheet> {
   final _payerCardCtrl = TextEditingController();
 
   late String _method = widget.initialMethod;
+  String _purpose = 'سایر موارد';
   bool _busy = false;
   String? _error;
+
+  static const List<({String label, IconData icon, Color color})> _purposes = [
+    (label: 'قندشکن / VPN', icon: Icons.shield_rounded, color: Color(0xFFFF6B00)),
+    (label: 'محصولات مجازی', icon: Icons.auto_awesome_rounded, color: Color(0xFF7C3AED)),
+    (label: 'مولتی‌مدیا', icon: Icons.play_circle_filled_rounded, color: Color(0xFFE1306C)),
+    (label: 'دانلودر', icon: Icons.download_for_offline_rounded, color: Color(0xFF0EA5E9)),
+    (label: 'کارا پی / فروشگاه', icon: Icons.storefront_rounded, color: Color(0xFF10B981)),
+    (label: 'اقامتگاه‌ها', icon: Icons.villa_rounded, color: Color(0xFFF59E0B)),
+    (label: 'آگهی‌ها', icon: Icons.campaign_rounded, color: Color(0xFF6366F1)),
+    (label: 'سفارش شخصی', icon: Icons.tune_rounded, color: Color(0xFFEC4899)),
+    (label: 'سایر موارد', icon: Icons.more_horiz_rounded, color: Color(0xFF64748B)),
+  ];
 
   // card-to-card
   Uint8List? _receiptBytes;
@@ -1943,7 +1956,13 @@ class _DepositSheetState extends State<_DepositSheet> {
     });
     try {
       final app = context.read<AppProvider>();
-      final res = await app.api.createPaymentIntent(_method, amount);
+      final userNote = _noteCtrl.text.trim();
+      final res = await app.api.createPaymentIntent(
+        _method,
+        amount,
+        purpose: _purpose,
+        note: userNote.isNotEmpty ? userNote : null,
+      );
       final url = (res['redirect_url'] ?? res['payment_url'] ?? res['url'] ?? res['link'])?.toString();
       if (url == null || url.trim().isEmpty) {
         if (!mounted) return;
@@ -2111,7 +2130,8 @@ class _DepositSheetState extends State<_DepositSheet> {
         amount: amount,
         receiptBytes: bytes,
         receiptFilename: _receiptName ?? 'receipt.jpg',
-        note: note.isEmpty ? 'شارژ کارت به کارت' : note,
+        note: note.isEmpty ? 'شارژ کیف‌پول ($_purpose)' : note,
+        purpose: _purpose,
         cardNumber: payerDigits,
       );
       if (!mounted) return;
@@ -2263,7 +2283,91 @@ class _DepositSheetState extends State<_DepositSheet> {
                   ],
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+
+              // Purpose / section selector for this top-up
+              Row(
+                children: [
+                  Icon(Icons.category_rounded, size: 16, color: c.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'این شارژ برای کدام بخش است؟',
+                    style: TextStyle(color: c.textPrimary, fontSize: 12.2, fontWeight: FontWeight.w800, fontFamily: 'Shabnam'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: _purposes.map((item) {
+                  final active = _purpose == item.label;
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _purpose = item.label);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
+                      decoration: BoxDecoration(
+                        color: active ? item.color.withValues(alpha: c.isDark ? 0.24 : 0.14) : c.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: active ? item.color : c.cardBorder,
+                          width: active ? 1.4 : 1,
+                        ),
+                        boxShadow: active
+                            ? [BoxShadow(color: item.color.withValues(alpha: 0.2), blurRadius: 8, offset: const Offset(0, 2))]
+                            : null,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(item.icon, size: 14.5, color: active ? item.color : c.textSecondary),
+                          const SizedBox(width: 5),
+                          Text(
+                            item.label,
+                            style: TextStyle(
+                              fontFamily: 'Shabnam',
+                              fontSize: 10.6,
+                              fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                              color: active ? (c.isDark ? Colors.white : item.color) : c.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+
+              // Optional user note / description
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: TextField(
+                  controller: _noteCtrl,
+                  maxLines: 2,
+                  style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary, fontSize: 11.8),
+                  decoration: InputDecoration(
+                    labelText: 'توضیحات احتمالی (اختیاری)',
+                    hintText: 'مثلاً: جهت خرید اشتراک مولتی‌مدیا، دانلودر یا توضیح سفارش شخصی...',
+                    labelStyle: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 10.8),
+                    hintStyle: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary.withValues(alpha: 0.7), fontSize: 10.4),
+                    prefixIcon: Icon(Icons.edit_note_rounded, color: c.primary, size: 20),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
 
               // methods
               Text('روش پرداخت', style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
@@ -3592,7 +3696,22 @@ class _ReceiptsSheetState extends State<_ReceiptsSheet> {
                                         ),
                                         const SizedBox(height: 3),
                                       ],
-                                      Text(desc, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w800, fontFamily: 'Shabnam')),
+                                      Text(desc, style: TextStyle(color: c.textPrimary, fontSize: 12.4, height: 1.4, fontWeight: FontWeight.w800, fontFamily: 'Shabnam')),
+                                      if ('${p['user_note'] ?? p['note'] ?? ''}'.trim().isNotEmpty && '${p['user_note'] ?? p['note'] ?? ''}'.trim() != desc) ...[
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+                                          decoration: BoxDecoration(
+                                            color: c.surface,
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: c.cardBorder),
+                                          ),
+                                          child: Text(
+                                            'توضیحات: ${p['user_note'] ?? p['note']}',
+                                            style: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 10.4, height: 1.4),
+                                          ),
+                                        ),
+                                      ],
                                       const SizedBox(height: 3),
                                       Row(
                                         children: [

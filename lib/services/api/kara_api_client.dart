@@ -338,8 +338,18 @@ class KaraApiClient {
       _post('/api/wallet/charge', {'gateway': gateway, 'amount': amount});
 
   /// Returns a redirect URL for the online gateways (zarinpal / cubipal / crypto).
-  Future<Map<String, dynamic>> createPaymentIntent(String gateway, int amount) async =>
-      _post('/api/wallet/payment-intent', {'gateway': gateway, 'amount': amount});
+  Future<Map<String, dynamic>> createPaymentIntent(
+    String gateway,
+    int amount, {
+    String? purpose,
+    String? note,
+  }) async =>
+      _post('/api/wallet/payment-intent', {
+        'gateway': gateway,
+        'amount': amount,
+        if (purpose != null && purpose.isNotEmpty) 'purpose': purpose,
+        if (note != null && note.isNotEmpty) 'note': note,
+      });
 
   /// Card-to-card: uploads the receipt image and the payer reference.
   Future<Map<String, dynamic>> submitCardReceipt({
@@ -348,6 +358,7 @@ class KaraApiClient {
     List<int>? receiptBytes,
     String? receiptFilename,
     String? note,
+    String? purpose,
     String? cardNumber,
     int? planId,
     String? vpnUsername,
@@ -355,6 +366,7 @@ class KaraApiClient {
       _postMultipart('/api/wallet/card-receipt', {
         'amount': '$amount',
         if (note != null && note.isNotEmpty) 'note': note,
+        if (purpose != null && purpose.isNotEmpty) 'purpose': purpose,
         if (cardNumber != null && cardNumber.isNotEmpty) 'card_number': cardNumber,
         if (planId != null && planId > 0) 'plan_id': '$planId',
         if (vpnUsername != null && vpnUsername.isNotEmpty) 'vpn_username': vpnUsername,
