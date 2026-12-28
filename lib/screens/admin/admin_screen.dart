@@ -360,17 +360,21 @@ class _AdminShellState extends State<_AdminShell> {
       final results = await Future.wait([
         api.get('/api/admin/stats'),
         api.get('/api/admin/orders?status=pending'),
+        api.get('/api/admin/alerts?after_id=0'),
       ]);
       if (!mounted) return;
       final stats = results[0];
       final ordersRes = results[1];
+      final alertsRes = results[2];
       final openTickets = int.tryParse('${stats['open_tickets'] ?? 0}') ?? 0;
       final pendingAds = int.tryParse('${stats['pending_ads'] ?? 0}') ?? 0;
       final pendingOrders = int.tryParse('${(ordersRes['counts'] is Map ? ordersRes['counts']['pending'] : 0) ?? 0}') ?? 0;
+      final pendingReceipts = int.tryParse('${alertsRes['pending_receipts'] ?? 0}') ?? 0;
       setState(() {
         if (openTickets > 0 && !_seenTabs.contains(3) && _index != 3) _unreadByTab[3] = openTickets;
         if (pendingAds > 0 && !_seenTabs.contains(4) && _index != 4) _unreadByTab[4] = pendingAds;
         if (pendingOrders > 0 && !_seenTabs.contains(16) && _index != 16) _unreadByTab[16] = pendingOrders;
+        if (pendingReceipts > 0 && !_seenTabs.contains(15) && _index != 15) _unreadByTab[15] = pendingReceipts;
       });
     } catch (_) {}
   }
@@ -388,14 +392,25 @@ class _AdminShellState extends State<_AdminShell> {
       final res = await context.read<AppProvider>().api.get('/api/admin/alerts?after_id=$after');
       if (!mounted) return;
       final latestId = int.tryParse('${res['latest_id'] ?? 0}') ?? 0;
+      final pendingReceipts = int.tryParse('${res['pending_receipts'] ?? 0}') ?? 0;
       if (_lastAlertId < 0) {
-        // First sync: seed watermark without flooding old alerts.
+        // First sync: seed watermark without flooding old alerts, but keep live receipt badge count.
         _lastAlertId = latestId;
+        if (pendingReceipts > 0 && _index != 15) {
+          setState(() => _unreadByTab[15] = pendingReceipts);
+        }
         return;
+      }
+      bool changed = false;
+      if (pendingReceipts > 0 && _index != 15 && _unreadByTab[15] != pendingReceipts) {
+        _unreadByTab[15] = pendingReceipts;
+        changed = true;
+      } else if (pendingReceipts == 0 && _unreadByTab.containsKey(15)) {
+        _unreadByTab.remove(15);
+        changed = true;
       }
       final items = _list(res['items']);
       if (items.isNotEmpty) {
-        bool changed = false;
         for (final it in items) {
           final tIdx = _tabForAlertKind('${it['kind'] ?? ''}');
           if (tIdx != null && tIdx != _index) {
@@ -414,6 +429,8 @@ class _AdminShellState extends State<_AdminShell> {
           body.isNotEmpty ? '$title — $body' : title,
           error: kind == 'manual_order',
         );
+      } else if (changed) {
+        setState(() {});
       }
       if (latestId > _lastAlertId) _lastAlertId = latestId;
     } catch (_) {}

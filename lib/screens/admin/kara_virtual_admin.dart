@@ -1486,6 +1486,8 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
             Builder(builder: (_) {
               ({String label, Color color, IconData icon}) stMeta(String st) {
                 switch (st) {
+                  case 'review':
+                    return (label: 'تأیید رسید', color: const Color(0xFF8B5CF6), icon: Icons.receipt_long_rounded);
                   case 'processing':
                     return (label: 'در حال انجام', color: const Color(0xFF0EA5E9), icon: Icons.autorenew_rounded);
                   case 'delivered':
@@ -1602,6 +1604,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
 
               final filters = [
                 ('all', 'همه'),
+                ('review', 'تأیید رسید'),
                 ('pending', 'در انتظار'),
                 ('processing', 'در حال انجام'),
                 ('delivered', 'انجام شد'),

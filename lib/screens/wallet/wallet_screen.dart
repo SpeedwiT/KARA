@@ -153,13 +153,17 @@ String _txBucketLabel(String bucket) {
 /// Returns the status chip label + color for a transaction.
 ({String label, Color color}) _txStatus(Map<String, dynamic> tx, KaraColors c) {
   final raw = (tx['status'] ?? tx['state'] ?? 'success').toString().toLowerCase();
-  if (raw.contains('fail') || raw.contains('error') || raw.contains('reject') || raw.contains('ناموفق')) {
-    return (label: 'ناموفق', color: c.danger);
+  final customLabel = (tx['status_label'] ?? '').toString().trim();
+  if (raw.contains('fail') || raw.contains('error') || raw.contains('reject') || raw.contains('ناموفق') || raw.contains('رد')) {
+    return (label: customLabel.isNotEmpty ? customLabel : 'ناموفق', color: c.danger);
   }
-  if (raw.contains('pend') || raw.contains('wait') || raw.contains('progress') || raw.contains('انتظار')) {
-    return (label: 'در انتظار', color: c.warning);
+  if (raw.contains('review') || raw.contains('pend') || raw.contains('wait') || raw.contains('progress') || raw.contains('انتظار')) {
+    return (
+      label: customLabel.isNotEmpty ? customLabel : (raw.contains('review') ? 'در انتظار تأیید' : 'در انتظار'),
+      color: raw.contains('review') ? const Color(0xFF8B5CF6) : c.warning,
+    );
   }
-  return (label: 'موفق', color: c.success);
+  return (label: customLabel.isNotEmpty ? customLabel : 'موفق', color: c.success);
 }
 
 // ---------------------------------------------------------------------------
@@ -1639,6 +1643,7 @@ class _TxRow extends StatelessWidget {
     final status = _txStatus(tx, c);
     final bucket = _txBucket(tx);
     final rawTitle = (tx['title'] ?? tx['description'] ?? tx['name'] ?? '').toString();
+    final rawSubtitle = '${tx['subtitle'] ?? ''}'.trim();
     final refCode = (tx['ref_code'] ?? '').toString();
     final date = _txDate(tx);
     final dateJalali = (tx['date_jalali'] ?? '').toString().trim();
@@ -1651,126 +1656,168 @@ class _TxRow extends StatelessWidget {
         : (bucket == 'purchase' ? Icons.shopping_bag_rounded : Icons.arrow_upward_rounded);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 11),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.cardBorder),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: status.label.contains('انتظار')
+              ? status.color.withValues(alpha: 0.45)
+              : c.cardBorder,
+          width: status.label.contains('انتظار') ? 1.3 : 1.0,
+        ),
         boxShadow: c.shadow,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.13),
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: accent.withValues(alpha: 0.22)),
-            ),
-            child: Icon(icon, color: accent, size: 21),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _prettyTitle(rawTitle, bucket),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: accent.withValues(alpha: 0.24)),
                 ),
-                if ('${tx['subtitle'] ?? ''}'.trim().isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    '${tx['subtitle']}'.trim(),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.textSecondary, fontSize: 11, height: 1.4, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                  ),
-                ],
-                const SizedBox(height: 5),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                child: Icon(icon, color: accent, size: 20),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(
+                      _prettyTitle(rawTitle, bucket),
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 13.2,
+                        height: 1.4,
+                        fontWeight: FontWeight.w900,
+                        fontFamily: 'Shabnam',
+                      ),
+                    ),
+                    const SizedBox(height: 3),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.schedule_rounded, size: 12, color: c.textSecondary),
-                        const SizedBox(width: 3),
-                        Text(
-                          dateLabel,
-                          style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            dateLabel,
+                            style: TextStyle(
+                              color: c.textSecondary,
+                              fontSize: 10.3,
+                              fontFamily: 'Shabnam',
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                    if ('${tx['product_label'] ?? ''}'.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.11),
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(color: accent.withValues(alpha: 0.25)),
-                        ),
-                        child: Text(
-                          '${tx['product_label']}',
-                          style: TextStyle(color: accent, fontSize: 9.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                        ),
-                      ),
-                    if (refCode.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: c.surface,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: c.cardBorder),
-                        ),
-                        child: Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Text(
-                            '#$refCode',
-                            style: TextStyle(color: c.textSecondary, fontSize: 9.5, fontWeight: FontWeight.w600, fontFamily: 'Poppins'),
-                          ),
-                        ),
-                      ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: status.color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Text(
-                        status.label,
-                        style: TextStyle(color: status.color, fontSize: 9.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                      ),
-                    ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${isPositive ? '+' : '-'}${_toman(amount.abs())}',
-                style: TextStyle(
-                  color: isPositive ? c.success : c.danger,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w900,
-                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                ),
               ),
-              const SizedBox(height: 2),
-              Text('تومان', style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${isPositive ? '+' : '-'}${_toman(amount.abs())}',
+                    style: TextStyle(
+                      color: isPositive ? c.success : c.danger,
+                      fontSize: 13.2,
+                      fontWeight: FontWeight.w900,
+                      fontFamily: 'Shabnam',
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text('تومان', style: TextStyle(color: c.textSecondary, fontSize: 9.8, fontFamily: 'Shabnam')),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                    decoration: BoxDecoration(
+                      color: status.color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: status.color.withValues(alpha: 0.3)),
+                    ),
+                    child: Text(
+                      status.label,
+                      style: TextStyle(
+                        color: status.color,
+                        fontSize: 9.4,
+                        fontWeight: FontWeight.w800,
+                        fontFamily: 'Shabnam',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
+          if (rawSubtitle.isNotEmpty) ...[
+            const SizedBox(height: 9),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: c.cardBorder),
+              ),
+              child: Text(
+                rawSubtitle,
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 11.4,
+                  height: 1.5,
+                  fontWeight: FontWeight.w600,
+                  fontFamily: 'Shabnam',
+                ),
+              ),
+            ),
+          ],
+          if ('${tx['product_label'] ?? ''}'.isNotEmpty || refCode.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 5,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if ('${tx['product_label'] ?? ''}'.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: accent.withValues(alpha: 0.25)),
+                    ),
+                    child: Text(
+                      '${tx['product_label']}',
+                      style: TextStyle(color: accent, fontSize: 9.8, fontWeight: FontWeight.w800, fontFamily: 'Shabnam'),
+                    ),
+                  ),
+                if (refCode.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '#$refCode',
+                        style: TextStyle(color: c.textSecondary, fontSize: 9.6, fontWeight: FontWeight.w700, fontFamily: 'Poppins'),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

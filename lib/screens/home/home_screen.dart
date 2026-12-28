@@ -1707,11 +1707,34 @@ class _KaraDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = c.isDark;
-    return Drawer(
-      backgroundColor: isDark ? const Color(0xFF171A1F) : Colors.white,
-      child: SafeArea(
-        child: Column(
-          children: [
+    final pad = MediaQuery.of(context).padding;
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: pad.top + 10,
+          bottom: pad.bottom + 88,
+          right: 10,
+          left: 10,
+        ),
+        child: Material(
+          color: isDark ? const Color(0xFF171A1F) : Colors.white,
+          elevation: 16,
+          shadowColor: Colors.black.withValues(alpha: isDark ? 0.5 : 0.16),
+          borderRadius: BorderRadius.circular(26),
+          clipBehavior: Clip.antiAlias,
+          child: Container(
+            width: 292,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
+                width: 1.1,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
             // ---- Top Row: Framed User Info + Theme Toggle Pill ----
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
@@ -1826,10 +1849,13 @@ class _KaraDrawer extends StatelessWidget {
             ),
             Divider(color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0), height: 1),
             // ---- Menu Items ----
-            Expanded(
-              child: ListView(
+            Flexible(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                children: [
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   _DrawerTile(
                     icon: Icons.receipt_long_rounded,
                     label: 'فهرست تراکنش‌ها',
@@ -1881,7 +1907,8 @@ class _KaraDrawer extends StatelessWidget {
                     },
                   ),
                   // ---- Admin-Only Section (completely hidden from normal users) ----
-                ],
+                  ],
+                ),
               ),
             ),
             // ---- Footer: Version (long-press opens admin login for server owner) ----
@@ -1890,7 +1917,7 @@ class _KaraDrawer extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onLongPress: () => onOpenRoute('/admin'),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                 child: Row(
                   children: [
                     Icon(Icons.smartphone_rounded, size: 18, color: c.textSecondary),
@@ -1909,7 +1936,9 @@ class _KaraDrawer extends StatelessWidget {
                 ),
               ),
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
