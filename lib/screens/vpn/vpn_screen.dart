@@ -12,6 +12,7 @@ import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
+import '../../widgets/kara_saved_card_picker.dart';
 
 class VpnScreen extends StatefulWidget {
   const VpnScreen({super.key});
@@ -2386,6 +2387,11 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                             ),
                           ),
                           const SizedBox(height: 12),
+                          KaraSavedCardPicker(
+                            controller: _payerCardCtrl,
+                            dark: true,
+                            onSelected: () => setState(() {}),
+                          ),
                           TextField(
                             controller: _payerCardCtrl,
                             keyboardType: TextInputType.number,

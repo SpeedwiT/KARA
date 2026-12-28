@@ -892,9 +892,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
 
-              // ---- 3-Column Squircle Grid ----
+              // ---- Smart 4-Column Squircle Grid (auto-wraps cleanly when items grow) ----
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 sliver: SliverGrid(
                   delegate: SliverChildBuilderDelegate(
                     (context, i) {
@@ -909,10 +909,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     childCount: _showMore ? tiles.length + extraTiles.length : tiles.length,
                   ),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 16,
-                    childAspectRatio: 0.90,
+                    crossAxisCount: 4,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 0.78,
                   ),
                 ),
               ),
@@ -920,7 +920,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // ---- Floating Quick Dock (آپ bottom bar style) ----
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 116),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 98),
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
                     decoration: BoxDecoration(

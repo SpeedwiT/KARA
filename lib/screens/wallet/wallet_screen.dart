@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../widgets/kara_kit.dart';
+import '../../widgets/kara_saved_card_picker.dart';
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -2461,6 +2462,11 @@ class _DepositSheetState extends State<_DepositSheet> {
             children: [
               Text('شماره کارت پرداخت‌کننده *', style: TextStyle(color: c.textPrimary, fontSize: 11.5, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
               const SizedBox(height: 8),
+              KaraSavedCardPicker(
+                controller: _payerCardCtrl,
+                dark: c.isDark,
+                onSelected: () => setState(() {}),
+              ),
               Directionality(
                 textDirection: TextDirection.ltr,
                 child: TextField(

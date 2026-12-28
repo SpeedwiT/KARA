@@ -20,6 +20,7 @@ class KaraVirtualAdminPanel extends StatefulWidget {
 class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
   bool _loading = true;
   int _tab = 0; // 0: Products, 1: Orders
+  String _orderFilter = 'all';
   List<Map<String, dynamic>> _products = [];
   List<Map<String, dynamic>> _orders = [];
 
@@ -1393,47 +1394,295 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                 );
               }),
           ] else ...[
-            if (_orders.isEmpty)
-              const KaraEmpty(icon: Icons.inventory_2_outlined, title: 'سفارشی ثبت نشده', message: 'سفارش‌های کاربران در اینجا نمایش داده می‌شوند.')
-            else
-              ..._orders.map((o) {
-                final st = '${o['status'] ?? 'pending'}';
-                final isDone = st == 'delivered';
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+            Builder(builder: (_) {
+              ({String label, Color color, IconData icon}) stMeta(String st) {
+                switch (st) {
+                  case 'processing':
+                    return (label: 'در حال انجام', color: const Color(0xFF0EA5E9), icon: Icons.autorenew_rounded);
+                  case 'delivered':
+                    return (label: 'انجام شد ✓', color: const Color(0xFF10B981), icon: Icons.check_circle_rounded);
+                  case 'issue':
+                    return (label: 'دارای مشکل', color: const Color(0xFFF97316), icon: Icons.report_problem_rounded);
+                  case 'cancelled':
+                    return (label: 'لغو شد', color: const Color(0xFFEF4444), icon: Icons.cancel_rounded);
+                  default:
+                    return (label: 'در انتظار', color: const Color(0xFFF59E0B), icon: Icons.schedule_rounded);
+                }
+              }
+
+              Future<void> openStatusSheet(Map<String, dynamic> o, String target) async {
+                final m = stMeta(target);
+                final noteCtrl = TextEditingController(text: '${o['delivery_note'] ?? ''}');
+                bool sending = false;
+                await showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (ctx) => StatefulBuilder(
+                    builder: (ctx, setS) => Container(
+                      padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).viewInsets.bottom + 22),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF0B1120),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                        border: Border(top: BorderSide(color: Colors.white12)),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('${o['code'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', color: c.primary, fontWeight: FontWeight.w800, fontSize: 11)),
-                          const Spacer(),
-                          KaraChip(label: isDone ? 'تحویل‌شده' : 'در انتظار تحویل', color: isDone ? c.success : const Color(0xFFF59E0B), filled: true),
+                          Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(color: m.color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(11)),
+                                child: Icon(m.icon, color: m.color, size: 20),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('تغییر وضعیت به «${m.label}»', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.8, fontWeight: FontWeight.w900)),
+                                    Text('${o['code'] ?? ''} • ${o['product_title'] ?? ''}', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.4)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: noteCtrl,
+                            maxLines: 3,
+                            style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12),
+                            decoration: InputDecoration(
+                              labelText: target == 'issue'
+                                  ? 'شرح مشکل برای کاربر (در نوتیف ارسال می‌شود)'
+                                  : (target == 'cancelled' ? 'دلیل لغو سفارش (اختیاری)' : 'پیام یا اطلاعات تحویل برای کاربر (اختیاری)'),
+                              labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
+                              hintText: target == 'issue'
+                                  ? 'مثلاً: آیدی واردشده صحیح نیست، لطفاً در تیکت ارسال کنید...'
+                                  : 'مثلاً: سرویس با موفقیت فعال شد ✓',
+                              hintStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white30, fontSize: 10.5),
+                              filled: true,
+                              fillColor: const Color(0xFF131C31),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Colors.white12)),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: m.color.withValues(alpha: 0.45))),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          ElevatedButton.icon(
+                            onPressed: sending
+                                ? null
+                                : () async {
+                                    setS(() => sending = true);
+                                    try {
+                                      await context.read<AppProvider>().api.post(
+                                        '/api/admin/virtual/orders/${o['id']}/status',
+                                        {
+                                          'status': target,
+                                          'delivery_note': noteCtrl.text.trim(),
+                                        },
+                                      );
+                                      if (!mounted) return;
+                                      Navigator.pop(ctx);
+                                      karaToast(context, 'وضعیت سفارش به «${m.label}» تغییر کرد و اعلان برای کاربر ارسال شد.');
+                                      await _load();
+                                    } catch (_) {
+                                      setS(() => sending = false);
+                                      if (mounted) karaToast(context, 'خطا در ثبت وضعیت سفارش', error: true);
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: m.color,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            icon: Icon(m.icon, size: 18),
+                            label: Text(sending ? 'در حال ارسال...' : 'ثبت وضعیت و ارسال اعلان به کاربر', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, fontWeight: FontWeight.w900)),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text('${o['product_title'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                      Text('${o['user_name'] ?? ''} (${o['user_kara_id'] ?? ''}) • ${faFormatInt(int.tryParse('${o['price'] ?? 0}') ?? 0)} ت', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary)),
-                      if ('${o['account_info'] ?? ''}'.isNotEmpty)
-                        Text('اطلاعات ارسالی کاربر: ${o['account_info']}', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: Color(0xFF0EA5E9), fontWeight: FontWeight.w700)),
-                      if (!isDone) ...[
-                        const SizedBox(height: 8),
-                        ElevatedButton.icon(
-                          onPressed: () async {
-                            await context.read<AppProvider>().api.post('/api/admin/virtual/orders/${o['id']}/status', {'status': 'delivered'});
-                            await _load();
-                          },
-                          style: ElevatedButton.styleFrom(backgroundColor: c.success, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(38), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                          icon: const Icon(Icons.check_circle_rounded, size: 16),
-                          label: const Text('ثبت به‌عنوان تحویل‌شده', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800)),
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
                 );
-              }),
+              }
+
+              final filters = [
+                ('all', 'همه'),
+                ('pending', 'در انتظار'),
+                ('processing', 'در حال انجام'),
+                ('delivered', 'انجام شد'),
+                ('issue', 'مشکل'),
+                ('cancelled', 'لغو شد'),
+              ];
+              final shown = _orders.where((o) => _orderFilter == 'all' || '${o['status'] ?? 'pending'}' == _orderFilter).toList();
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: filters.map((f) {
+                        final sel = _orderFilter == f.$1;
+                        final cnt = f.$1 == 'all' ? _orders.length : _orders.where((o) => '${o['status'] ?? 'pending'}' == f.$1).length;
+                        final col = f.$1 == 'all' ? const Color(0xFF7C3AED) : stMeta(f.$1).color;
+                        return GestureDetector(
+                          onTap: () => setState(() => _orderFilter = f.$1),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            margin: const EdgeInsets.only(left: 7, bottom: 10),
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: sel ? col : c.card,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: sel ? col : c.cardBorder),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(f.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: sel ? Colors.white : c.textPrimary)),
+                                const SizedBox(width: 5),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1),
+                                  decoration: BoxDecoration(color: sel ? Colors.white24 : col.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+                                  child: Text(faFormatInt(cnt), style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.2, fontWeight: FontWeight.w900, color: sel ? Colors.white : col)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  if (shown.isEmpty)
+                    const KaraEmpty(icon: Icons.inventory_2_outlined, title: 'سفارشی در این بخش نیست', message: 'سفارش‌های کاربران در اینجا نمایش داده می‌شوند.')
+                  else
+                    ...shown.map((o) {
+                      final st = '${o['status'] ?? 'pending'}';
+                      final sm = stMeta(st);
+                      final acc = '${o['account_info'] ?? ''}'.trim();
+                      final note = '${o['delivery_note'] ?? ''}'.trim();
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: c.card,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: sm.color.withValues(alpha: 0.36), width: 1.15),
+                          boxShadow: [BoxShadow(color: sm.color.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4))],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.cardBorder)),
+                                  child: Text('${o['code'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', color: c.primary, fontWeight: FontWeight.w800, fontSize: 10.5)),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 3.5),
+                                  decoration: BoxDecoration(color: sm.color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99), border: Border.all(color: sm.color.withValues(alpha: 0.4))),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(sm.icon, size: 12.5, color: sm.color),
+                                      const SizedBox(width: 4),
+                                      Text(sm.label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w900, color: sm.color)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text('${o['product_title'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                            const SizedBox(height: 3),
+                            Text('${o['user_name'] ?? ''} (${o['user_kara_id'] ?? ''}) • ${faFormatInt(int.tryParse('${o['price'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary)),
+                            if ('${o['created_jalali'] ?? ''}'.isNotEmpty)
+                              Text('${o['created_jalali']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: c.textSecondary.withValues(alpha: 0.8))),
+                            if (acc.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(color: const Color(0xFF0EA5E9).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(11), border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.3))),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.assignment_ind_rounded, color: Color(0xFF0EA5E9), size: 16),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        acc,
+                                        textDirection: RegExp(r'[A-Za-z@]').hasMatch(acc) ? TextDirection.ltr : TextDirection.rtl,
+                                        textAlign: RegExp(r'[A-Za-z@]').hasMatch(acc) ? TextAlign.left : TextAlign.right,
+                                        style: const TextStyle(fontFamily: 'Poppins', fontSize: 11.8, color: Color(0xFF0284C7), fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      onTap: () {
+                                        Clipboard.setData(ClipboardData(text: acc));
+                                        karaToast(context, 'اطلاعات مشتری کپی شد');
+                                      },
+                                      child: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFF0EA5E9)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            if (note.isNotEmpty) ...[
+                              const SizedBox(height: 7),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(color: sm.color.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(10)),
+                                child: Text('پیام ثبت‌شده: $note', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, color: c.textPrimary, fontWeight: FontWeight.w700)),
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final act in [
+                                  ('processing', 'در حال انجام', Icons.autorenew_rounded, const Color(0xFF0EA5E9)),
+                                  ('delivered', 'انجام شد', Icons.check_circle_rounded, const Color(0xFF10B981)),
+                                  ('issue', 'اعلام مشکل', Icons.report_problem_rounded, const Color(0xFFF97316)),
+                                  ('cancelled', 'لغو شد', Icons.cancel_rounded, const Color(0xFFEF4444)),
+                                ])
+                                  GestureDetector(
+                                    onTap: () => openStatusSheet(o, act.$1),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 9.5, vertical: 6.5),
+                                      decoration: BoxDecoration(
+                                        color: st == act.$1 ? act.$4 : act.$4.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: act.$4.withValues(alpha: 0.5)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(act.$3, size: 13.5, color: st == act.$1 ? Colors.white : act.$4),
+                                          const SizedBox(width: 4),
+                                          Text(act.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, fontWeight: FontWeight.w800, color: st == act.$1 ? Colors.white : act.$4)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                ],
+              );
+            }),
           ],
         ],
       ),

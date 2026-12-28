@@ -34,6 +34,7 @@ class _MediaScreenState extends State<MediaScreen> {
   int _monthlyPrice = 0;
   String _selectedCat = 'all';
   String _query = '';
+  final TextEditingController _searchCtrl = TextEditingController();
   final Set<String> _liked = {};
   final Set<String> _saved = {};
 
@@ -45,6 +46,12 @@ class _MediaScreenState extends State<MediaScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   String _resolveUrl(String raw) {
@@ -182,9 +189,10 @@ class _MediaScreenState extends State<MediaScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) {
-          final deduct = useWallet ? (_walletBalance < price ? _walletBalance : price) : 0;
-          final payable = (price - deduct).clamp(0, price);
-          final needGateway = payable > 0;
+          final isFree = price <= 0;
+          final deduct = (useWallet && !isFree) ? (_walletBalance < price ? _walletBalance : price) : 0;
+          final payable = isFree ? 0 : (price - deduct).clamp(0, price);
+          final needGateway = !isFree && (!useWallet || payable > 0);
           final selMeta = gwMeta(selGateway);
           final card = _cards.isNotEmpty ? _cards.first : null;
 
@@ -350,7 +358,14 @@ class _MediaScreenState extends State<MediaScreen> {
                                 const Divider(color: Colors.white12, height: 12),
                                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                                   const Text('مبلغ قابل پرداخت:', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.4, fontWeight: FontWeight.w900)),
-                                  Text(payable == 0 ? 'پرداخت کامل از کیف‌پول ✓' : '${faFormatInt(payable)} تومان', style: TextStyle(fontFamily: 'Shabnam', color: payable == 0 ? const Color(0xFF34D399) : const Color(0xFFFBBF24), fontSize: 12, fontWeight: FontWeight.w900)),
+                                  Text(
+                                    isFree
+                                        ? 'رایگان ✓'
+                                        : (needGateway
+                                            ? '${faFormatInt(payable)} تومان'
+                                            : 'پرداخت کامل از کیف‌پول ✓'),
+                                    style: TextStyle(fontFamily: 'Shabnam', color: (isFree || !needGateway) ? const Color(0xFF34D399) : const Color(0xFFFBBF24), fontSize: 12, fontWeight: FontWeight.w900),
+                                  ),
                                 ]),
                               ],
                             ),
@@ -469,8 +484,22 @@ class _MediaScreenState extends State<MediaScreen> {
                   ),
 
                   const SizedBox(height: 14),
-                  ElevatedButton.icon(
-                    onPressed: buying
+                  KaraGlowPayButton(
+                    loading: buying,
+                    icon: isFree ? Icons.card_giftcard_rounded : (needGateway ? Icons.payments_rounded : Icons.workspace_premium_rounded),
+                    colors: isFree
+                        ? const [Color(0xFF059669), Color(0xFF10B981)]
+                        : (needGateway
+                            ? [selMeta.color, Color.lerp(selMeta.color, const Color(0xFF1E1B4B), 0.35)!]
+                            : const [Color(0xFF059669), Color(0xFF0D9488)]),
+                    label: buying
+                        ? 'در حال فعال‌سازی...'
+                        : (isFree
+                            ? 'فعال‌سازی رایگان اشتراک'
+                            : (needGateway
+                                ? 'پرداخت ${faFormatInt(payable)} تومان با ${selMeta.label}'
+                                : 'فعال‌سازی آنی با کیف‌پول کارا')),
+                    onTap: buying
                         ? null
                         : () async {
                             if (needGateway) {
@@ -484,20 +513,6 @@ class _MediaScreenState extends State<MediaScreen> {
                             await _subscribe(planId: '${p['id']}');
                             if (ctx.mounted) Navigator.pop(ctx);
                           },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: needGateway ? selMeta.color : const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                      elevation: 0,
-                    ),
-                    icon: Icon(needGateway ? Icons.payments_rounded : Icons.workspace_premium_rounded, size: 19),
-                    label: Text(
-                      buying
-                          ? 'در حال فعال‌سازی...'
-                          : (needGateway ? 'پرداخت ${faFormatInt(payable)} تومان با ${selMeta.label}' : 'فعال‌سازی آنی با کیف‌پول کارا'),
-                      style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900),
-                    ),
                   ),
                 ],
               ),
@@ -703,22 +718,124 @@ class _MediaScreenState extends State<MediaScreen> {
               ),
               Divider(height: 1, color: c.cardBorder),
 
-              // Search bar
+              // Sleek Animated Smart Search Bar
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-                child: TextField(
-                  onChanged: (v) => setState(() => _query = v),
-                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, color: c.textPrimary),
-                  decoration: InputDecoration(
-                    hintText: 'جستجو در ویدیوها و کپشن‌ها...',
-                    hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 12, color: c.textSecondary),
-                    prefixIcon: const Icon(Icons.search_rounded, color: _igPink, size: 20),
-                    filled: true,
-                    fillColor: c.card,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: _query.trim().isNotEmpty
+                          ? _igPink.withValues(alpha: 0.65)
+                          : c.cardBorder,
+                      width: _query.trim().isNotEmpty ? 1.4 : 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (_query.trim().isNotEmpty ? _igPink : Colors.black)
+                            .withValues(alpha: _query.trim().isNotEmpty ? 0.16 : (c.isDark ? 0.22 : 0.04)),
+                        blurRadius: _query.trim().isNotEmpty ? 16 : 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: _igGrad,
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _igPink.withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(Icons.search_rounded, color: Colors.white, size: 19),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (v) => setState(() => _query = v),
+                          style: TextStyle(
+                            fontFamily: 'Shabnam',
+                            fontSize: 12.6,
+                            fontWeight: FontWeight.w700,
+                            color: c.textPrimary,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'جستجو در ویدیوها، آموزش‌ها و کپشن‌ها...',
+                            hintStyle: TextStyle(
+                              fontFamily: 'Shabnam',
+                              fontSize: 11.8,
+                              color: c.textSecondary,
+                            ),
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                            border: InputBorder.none,
+                          ),
+                        ),
+                      ),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                        child: _query.trim().isNotEmpty
+                            ? Row(
+                                key: const ValueKey('active'),
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: _igPink.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      '${faFormatInt(filtered.length)} نتیجه',
+                                      style: const TextStyle(
+                                        fontFamily: 'Shabnam',
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: _igPink,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  GestureDetector(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      _searchCtrl.clear();
+                                      setState(() => _query = '');
+                                    },
+                                    child: Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(
+                                        color: c.surface,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: c.cardBorder),
+                                      ),
+                                      child: Icon(Icons.close_rounded, size: 15, color: c.textSecondary),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : const SizedBox.shrink(key: ValueKey('empty')),
+                      ),
+                    ],
                   ),
                 ),
               ),
