@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1403,8 +1404,12 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
   bool _loadingMethods = true;
   int _walletBalance = 0;
   List<Map<String, dynamic>> _methods = [];
+  List<Map<String, dynamic>> _cards = [];
+  List<int>? _receiptBytes;
+  String _receiptName = 'receipt.jpg';
   String? _error;
   final _usernameCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
 
   void _randomUsername() {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -1421,6 +1426,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
   @override
   void dispose() {
     _usernameCtrl.dispose();
+    _noteCtrl.dispose();
     super.dispose();
   }
 
@@ -1434,7 +1440,10 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
     try {
       final res = await context.read<AppProvider>().api.get('/api/wallet');
       final raw = (res['methods'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ?? [];
-      final cards = (res['cards'] as List?) ?? const [];
+      final cards = ((res['cards'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
       if (cards.isNotEmpty && !raw.contains('card') && !raw.contains('card_to_card')) {
         raw.add('card');
       }
@@ -1465,6 +1474,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
         _walletBalance = bal;
         _useWallet = bal > 0;
         _methods = list;
+        _cards = cards;
         if (bal >= price && price > 0) {
           _method = 'wallet';
         } else if (list.isNotEmpty) {
@@ -1479,7 +1489,34 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
     }
   }
 
-  /// Buys the plan with the wallet balance (or redirects to charge remaining amount).
+  String _formatCardNumber(String raw) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    final buf = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && i % 4 == 0) buf.write('-');
+      buf.write(digits[i]);
+    }
+    return buf.toString();
+  }
+
+  Future<void> _pickReceipt() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82);
+      if (x == null || !mounted) return;
+      final bytes = await x.readAsBytes();
+      final name = x.name.contains('.') ? x.name : 'receipt.jpg';
+      setState(() {
+        _receiptBytes = bytes;
+        _receiptName = name;
+        _error = null;
+      });
+      HapticFeedback.lightImpact();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'انتخاب تصویر رسید ناموفق بود.');
+    }
+  }
+
+  /// Buys the plan with wallet balance OR submits inline card-to-card receipt without leaving the sheet.
   Future<void> _pay() async {
     if (_paying) return;
     final price = int.tryParse('${widget.plan['price'] ?? 0}') ?? 0;
@@ -1487,6 +1524,81 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
     final remaining = (price - walletDeduction).clamp(0, price);
 
     if (remaining > 0) {
+      if (_method == 'card') {
+        if (_receiptBytes == null) {
+          setState(() => _error = 'لطفاً ابتدا تصویر فیش واریزی کارت به کارت را انتخاب کنید.');
+          return;
+        }
+        setState(() { _paying = true; _error = null; });
+        try {
+          final app = context.read<AppProvider>();
+          final customUser = _usernameCtrl.text.trim();
+          final cardNum = _cards.isNotEmpty ? '${_cards.first['card_number'] ?? _cards.first['number'] ?? ''}' : '';
+          final note = 'خرید پلن ${widget.plan['name']}'
+              '${customUser.isNotEmpty ? ' | نام‌کاربری: $customUser' : ''}'
+              '${_noteCtrl.text.trim().isNotEmpty ? ' | پیگیری: ${_noteCtrl.text.trim()}' : ''}';
+          await app.api.submitCardReceipt(
+            amount: remaining,
+            receiptBytes: _receiptBytes,
+            receiptFilename: _receiptName,
+            note: note,
+            cardNumber: cardNum,
+          );
+          if (!mounted) return;
+          final c = KaraColors.of(context);
+          Navigator.of(context).pop();
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => Dialog(
+              backgroundColor: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4), width: 1.4),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(colors: [Color(0xFF10B981), Color(0xFF059669)]),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.check_rounded, color: Colors.white, size: 36),
+                    ).animate().scale(begin: const Offset(0.5, 0.5), end: const Offset(1, 1), curve: Curves.easeOutBack),
+                    const SizedBox(height: 14),
+                    Text('سفارش شما ثبت و رسید ارسال شد', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Shabnam', fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'رسید پرداخت مبلغ ${faFormatInt(remaining)} تومان برای مدیریت ارسال گردید. بلافاصله پس از تأیید ادمین، سرویس شما به لیست «سرویس‌های من» اضافه شده و اعلان آن برای شما ارسال خواهد شد.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, height: 1.65, color: c.textSecondary),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981), minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
+                      child: const Text('متوجه شدم', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          return;
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _paying = false;
+            _error = e is KaraApiException ? e.message : 'ارسال رسید با خطا مواجه شد.';
+          });
+          return;
+        }
+      }
       Navigator.of(context).pop();
       context.read<AppProvider>().goTab(2);
       return;
@@ -1627,18 +1739,23 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
     final walletDeduction = _useWallet ? (_walletBalance > price ? price : _walletBalance) : 0;
     final remaining = (price - walletDeduction).clamp(0, price);
 
-    return Container(
-      margin: const EdgeInsets.all(12),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: c.cardBorder),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+      child: Container(
+        margin: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: c.cardBorder),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 28, offset: const Offset(0, 10))],
+        ),
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1796,6 +1913,116 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                   ),
                 );
               }),
+            // INLINE LUXURY CARD-TO-CARD PANEL (no redirect to Wallet!)
+            AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              child: (_method == 'card' && _cards.isNotEmpty)
+                  ? Container(
+                      margin: const EdgeInsets.only(top: 6, bottom: 4),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.45), width: 1.2),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.credit_card_rounded, color: Color(0xFF34D399), size: 19),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${_cards.first['bank'] ?? 'کارت بانکی'} — ${_cards.first['holder'] ?? _cards.first['owner'] ?? ''}',
+                                  style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () {
+                                  Clipboard.setData(ClipboardData(text: '${_cards.first['card_number'] ?? _cards.first['number'] ?? ''}'));
+                                  karaToast(context, 'شماره کارت کپی شد.');
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.copy_rounded, size: 13, color: Colors.white),
+                                      SizedBox(width: 4),
+                                      Text('کپی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Center(
+                            child: Text(
+                              _formatCardNumber('${_cards.first['card_number'] ?? _cards.first['number'] ?? ''}'),
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(fontFamily: 'monospace', fontSize: 16.5, fontWeight: FontWeight.w900, color: Color(0xFFFACC15), letterSpacing: 1.4),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _noteCtrl,
+                            style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12, color: Colors.white),
+                            decoration: InputDecoration(
+                              hintText: 'شماره پیگیری یا ۴ رقم آخر کارت (اختیاری)',
+                              hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: Colors.white.withValues(alpha: 0.55)),
+                              filled: true,
+                              fillColor: Colors.white.withValues(alpha: 0.08),
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.18))),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.18))),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _pickReceipt,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+                              decoration: BoxDecoration(
+                                color: _receiptBytes != null
+                                    ? const Color(0xFF10B981).withValues(alpha: 0.22)
+                                    : Colors.white.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: _receiptBytes != null ? const Color(0xFF34D399) : Colors.white.withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    _receiptBytes != null ? Icons.check_circle_rounded : Icons.upload_file_rounded,
+                                    color: _receiptBytes != null ? const Color(0xFF34D399) : Colors.white,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    _receiptBytes != null ? 'فیش انتخاب شد ($_receiptName)' : 'انتخاب تصویر فیش واریزی',
+                                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, fontWeight: FontWeight.w800, color: _receiptBytes != null ? const Color(0xFF6EE7B7) : Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ],
           if (_error != null) ...[
             const SizedBox(height: 10),
@@ -1836,15 +2063,17 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                     : Text(
                         remaining == 0
                             ? 'پرداخت با کیف پول و فعال‌سازی'
-                            : (_useWallet && _walletBalance > 0
-                                ? 'شارژ باقی‌مانده (${faFormatInt(remaining)} ت)'
-                                : 'پرداخت و فعال‌سازی'),
+                            : (_method == 'card'
+                                ? 'ثبت سفارش و ارسال رسید (${faFormatInt(remaining)} ت)'
+                                : 'پرداخت باقی‌مانده (${faFormatInt(remaining)} ت)'),
                         style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                       ),
               ),
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }

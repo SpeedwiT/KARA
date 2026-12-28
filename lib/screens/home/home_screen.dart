@@ -8,6 +8,7 @@ import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../theme/kara/kara_logo.dart';
 import '../../utils/fa_digits.dart';
+import '../../widgets/kara_pay_logo.dart';
 import '../../widgets/kara_update_banner.dart';
 
 /// صفحه اصلی کارا — طراحی مدرن و روان الهام‌گرفته از سبک «آپ» (Asan Pardakht)
@@ -413,12 +414,6 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: () => _goTab(3),
       ),
       _ServiceTileData(
-        label: 'فروشگاه من',
-        icon: Icons.shopping_bag_rounded,
-        color: const Color(0xFFFF6B00),
-        onTap: () => _openRoute('/my-shop'),
-      ),
-      _ServiceTileData(
         label: 'رزرو اقامت',
         icon: Icons.hotel_rounded,
         color: const Color(0xFF8B5CF6),
@@ -684,44 +679,91 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 116),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF171A20) : Colors.white,
+                      gradient: isDark
+                          ? const LinearGradient(
+                              colors: [Color(0xFF171C26), Color(0xFF10131A)],
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                            )
+                          : const LinearGradient(
+                              colors: [Colors.white, Color(0xFFF8FAFC)],
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                            ),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
-                        color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                        color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2E8F0),
+                        width: 1.2,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
-                          blurRadius: 18,
+                          color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.08),
+                          blurRadius: 22,
                           offset: const Offset(0, 8),
                         ),
                       ],
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _DockAction(
-                          icon: Icons.credit_card_rounded,
-                          label: 'شارژ کیف‌پول',
-                          color: const Color(0xFFFF6B00),
-                          textColor: c.textPrimary,
-                          onTap: () => _goTab(2),
+                        Row(
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(color: Color(0xFFFF6B00), shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'بخش‌های ویژه کارا',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textSecondary),
+                            ),
+                            const Spacer(),
+                            Text(
+                              'دسترسی سریع',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, color: c.textSecondary.withValues(alpha: 0.7)),
+                            ),
+                          ],
                         ),
-                        _DockAction(
-                          icon: Icons.movie_filter_rounded,
-                          label: 'مولتی‌مدیا',
-                          color: const Color(0xFFE11D48),
-                          textColor: c.textPrimary,
-                          onTap: () => _openRoute('/media'),
-                        ),
-                        _DockAction(
-                          icon: context.watch<AppProvider>().vpnEnabled ? Icons.wifi_tethering_rounded : Icons.inventory_2_rounded,
-                          label: context.watch<AppProvider>().vpnEnabled ? 'قندشکن' : 'سرویس من',
-                          color: const Color(0xFF3B82F6),
-                          textColor: c.textPrimary,
-                          onTap: () => _goTab(1),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _showcaseTile(
+                                title: 'کارا پی',
+                                subtitle: 'فروشگاه',
+                                accent: const Color(0xFFFF6B00),
+                                customIcon: const KaraPayLogo(size: 40, showBorderGlow: true),
+                                isDark: isDark,
+                                badge: 'ویژه',
+                                onTap: () => _openRoute('/shop'),
+                              ).animate(delay: 40.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _showcaseTile(
+                                title: 'آگهی‌ها',
+                                subtitle: 'خرید و فروش',
+                                accent: const Color(0xFFF59E0B),
+                                icon: Icons.storefront_rounded,
+                                isDark: isDark,
+                                onTap: () => _goTab(3),
+                              ).animate(delay: 100.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _showcaseTile(
+                                title: 'اقامتگاه',
+                                subtitle: 'رزرو آنلاین',
+                                accent: const Color(0xFF8B5CF6),
+                                icon: Icons.villa_rounded,
+                                isDark: isDark,
+                                onTap: () => _openRoute('/stay'),
+                              ).animate(delay: 160.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -736,6 +778,95 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+  Widget _showcaseTile({
+    required String title,
+    required String subtitle,
+    required Color accent,
+    IconData? icon,
+    Widget? customIcon,
+    required bool isDark,
+    String? badge,
+    required VoidCallback onTap,
+  }) =>
+      Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  accent.withValues(alpha: isDark ? 0.18 : 0.10),
+                  isDark ? const Color(0xFF1E2430) : Colors.white,
+                ],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: accent.withValues(alpha: isDark ? 0.35 : 0.25), width: 1.1),
+              boxShadow: [
+                BoxShadow(color: accent.withValues(alpha: 0.12), blurRadius: 10, offset: const Offset(0, 4)),
+              ],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    customIcon ??
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [accent, accent.withValues(alpha: 0.72)],
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                            ),
+                            borderRadius: BorderRadius.circular(13),
+                            boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))],
+                          ),
+                          child: Icon(icon, color: Colors.white, size: 22),
+                        ),
+                    const SizedBox(height: 8),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.5, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+                if (badge != null)
+                  Positioned(
+                    top: -16,
+                    left: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFE11D48), Color(0xFFFF6B00)]),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(badge, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 8.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class _QuickPill extends StatelessWidget {

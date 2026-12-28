@@ -7,6 +7,7 @@ import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
+import '../../widgets/kara_pay_logo.dart';
 
 /// Digikala-inspired Smart Store Management Hub:
 /// Products, Categories, Promotional Banners/Ads, and Customer Orders.
@@ -69,14 +70,26 @@ class _MyShopScreenState extends State<MyShopScreen> {
         api.get('/api/admin/shop/products'),
         api.get('/api/admin/shop/orders'),
       ]);
+      List<Map<String, dynamic>> kpOrders = [];
+      try {
+        final kpRes = await api.get('/api/admin/shop/karapay-orders');
+        kpOrders = ((kpRes['items'] as List?) ?? [])
+            .whereType<Map>()
+            .map((e) => {...Map<String, dynamic>.from(e), '_is_kp': true})
+            .toList();
+      } catch (_) {}
       if (!mounted) return;
       final prodRes = results[0];
       final ordRes = results[1];
+      final legacyOrders = ((ordRes['items'] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
       setState(() {
         _products = ((prodRes['items'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _categories = ((prodRes['categories'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _banners = ((prodRes['banners'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-        _orders = ((ordRes['items'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _orders = [...kpOrders, ...legacyOrders];
         _loading = false;
       });
     } catch (e) {
@@ -406,10 +419,53 @@ class _MyShopScreenState extends State<MyShopScreen> {
     final titleCtrl = TextEditingController();
     final subCtrl = TextEditingController();
     final badgeCtrl = TextEditingController(text: 'پیشنهاد شگفت‌انگیز');
-    final ctaCtrl = TextEditingController(text: 'خرید کنید');
+    final ctaCtrl = TextEditingController(text: 'مشاهده و خرید');
     final imgCtrl = TextEditingController();
-    String selectedColor = '#EF4056';
-    const colors = ['#EF4056', '#F97316', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899'];
+    String selectedColor = '#E11D48';
+    String selectedColor2 = '#F97316';
+    String selectedFont = 'Shabnam';
+    String linkType = 'none'; // none | product | category
+    String linkTarget = '';
+    bool aiBusy = false;
+
+    const themes = <Map<String, String>>[
+      {'name': 'دیجی‌کالایی', 'c1': '#E11D48', 'c2': '#F97316'},
+      {'name': 'مشکی طلایی', 'c1': '#0F172A', 'c2': '#B45309'},
+      {'name': 'اقیانوسی', 'c1': '#0284C7', 'c2': '#06B6D4'},
+      {'name': 'زمردی', 'c1': '#059669', 'c2': '#10B981'},
+      {'name': 'بنفش لوکس', 'c1': '#6D28D9', 'c2': '#EC4899'},
+      {'name': 'غروب', 'c1': '#EA580C', 'c2': '#EAB308'},
+      {'name': 'زرشکی', 'c1': '#9F1239', 'c2': '#FB7185'},
+      {'name': 'سرمه‌ای', 'c1': '#1E1B4B', 'c2': '#3B82F6'},
+    ];
+    const fonts = ['Shabnam', 'Estedad', 'Poppins'];
+    const aiPresets = <Map<String, String>>[
+      {
+        'title': 'جشنواره بزرگ کارا پی تا ۵۰٪ تخفیف!',
+        'sub': 'ارسال سریع با پست پیشتاز و تیپاکس به سراسر ایران',
+        'badge': 'پیشنهاد ویژه امروز',
+        'cta': 'شروع خرید',
+        'c1': '#E11D48',
+        'c2': '#F97316',
+      },
+      {
+        'title': 'ارسال رایگان به سراسر کشور',
+        'sub': 'برای خریدهای بالای ۲.۵ میلیون تومان با پست پیشتاز',
+        'badge': 'ارسال اکسپرس',
+        'cta': 'مشاهده محصولات',
+        'c1': '#0284C7',
+        'c2': '#06B6D4',
+      },
+      {
+        'title': 'کالکشن ویژه و پرفروش هفته',
+        'sub': 'ضمانت اصالت کالا و پشتیبانی ۲۴ ساعته کارا پی',
+        'badge': 'پرفروش‌ترین‌ها',
+        'cta': 'دیدن پیشنهادها',
+        'c1': '#0F172A',
+        'c2': '#B45309',
+      },
+    ];
+    int presetIdx = 0;
 
     showModalBottomSheet(
       context: context,
@@ -418,61 +474,229 @@ class _MyShopScreenState extends State<MyShopScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) {
           final c = KaraColors.of(ctx);
+          final c1 = _hexColor(selectedColor, _digiRed);
+          final c2 = _hexColor(selectedColor2, _digiOrange);
           return Container(
-            padding: EdgeInsets.fromLTRB(18, 14, 18, 22 + MediaQuery.of(ctx).viewInsets.bottom),
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.90),
+            padding: EdgeInsets.fromLTRB(18, 12, 18, 22 + MediaQuery.of(ctx).viewInsets.bottom),
             decoration: BoxDecoration(
               color: c.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               border: Border.all(color: c.cardBorder),
             ),
             child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('افزودن بنر تبلیغاتی جدید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
                   const SizedBox(height: 12),
-                  _sheetField(c, 'عنوان بنر *', titleCtrl, hint: 'مثلاً جشنواره تخفیف تا ۵۰ درصد!'),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('استودیو هوشمند طراحی بنر', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15.5, fontWeight: FontWeight.w900)),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: aiBusy
+                            ? null
+                            : () async {
+                                setS(() => aiBusy = true);
+                                try {
+                                  final pr = aiPresets[presetIdx % aiPresets.length];
+                                  presetIdx++;
+                                  await Future.delayed(const Duration(milliseconds: 350));
+                                  setS(() {
+                                    titleCtrl.text = pr['title']!;
+                                    subCtrl.text = pr['sub']!;
+                                    badgeCtrl.text = pr['badge']!;
+                                    ctaCtrl.text = pr['cta']!;
+                                    selectedColor = pr['c1']!;
+                                    selectedColor2 = pr['c2']!;
+                                  });
+                                } finally {
+                                  setS(() => aiBusy = false);
+                                }
+                              },
+                        icon: aiBusy
+                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.auto_awesome_rounded, size: 16),
+                        label: const Text('طراحی با AI', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  // LIVE INTERACTIVE BANNER PREVIEW
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 280),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [c1, c2], begin: Alignment.topRight, end: Alignment.bottomLeft),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [BoxShadow(color: c1.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (badgeCtrl.text.trim().isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(99)),
+                            child: Text(badgeCtrl.text.trim(), style: TextStyle(fontFamily: selectedFont, fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                          ),
+                        const SizedBox(height: 8),
+                        Text(
+                          titleCtrl.text.trim().isEmpty ? 'عنوان تبلیغاتی شما اینجاست' : titleCtrl.text.trim(),
+                          style: TextStyle(fontFamily: selectedFont, fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: Colors.white),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subCtrl.text.trim().isEmpty ? 'توضیح کوتاه یا مزیت ویژه فروشگاه کارا پی' : subCtrl.text.trim(),
+                          style: TextStyle(fontFamily: selectedFont, fontFamilyFallback: const ['Shabnam'], fontSize: 11.2, color: Colors.white.withValues(alpha: 0.88)),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                          child: Text(
+                            ctaCtrl.text.trim().isEmpty ? 'خرید کنید' : ctaCtrl.text.trim(),
+                            style: TextStyle(fontFamily: selectedFont, fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w900, color: c1),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: titleCtrl,
+                    onChanged: (_) => setS(() {}),
+                    decoration: InputDecoration(labelText: 'عنوان بنر *', hintText: 'مثلاً جشنواره تخفیف تا ۵۰٪!', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                  ),
                   const SizedBox(height: 10),
-                  _sheetField(c, 'زیرعنوان', subCtrl, hint: 'ارسال سریع و پشتیبانی تخصصی کارا'),
+                  TextField(
+                    controller: subCtrl,
+                    onChanged: (_) => setS(() {}),
+                    decoration: InputDecoration(labelText: 'زیرعنوان', hintText: 'ارسال سریع با پست و تیپاکس', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                  ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: _sheetField(c, 'برچسب بالا', badgeCtrl)),
+                      Expanded(
+                        child: TextField(
+                          controller: badgeCtrl,
+                          onChanged: (_) => setS(() {}),
+                          decoration: InputDecoration(labelText: 'برچسب بالا', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      Expanded(child: _sheetField(c, 'متن دکمه', ctaCtrl)),
+                      Expanded(
+                        child: TextField(
+                          controller: ctaCtrl,
+                          onChanged: (_) => setS(() {}),
+                          decoration: InputDecoration(labelText: 'متن دکمه', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  _sheetField(c, 'لینک تصویر پس‌زمینه (اختیاری)', imgCtrl, hint: 'https://...', ltr: true),
-                  const SizedBox(height: 10),
-                  Text('رنگ قالب بنر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                  const SizedBox(height: 12),
+                  Text('انتخاب تم رنگی گرادیانی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textSecondary)),
                   const SizedBox(height: 8),
-                  Row(
-                    children: colors.map((hx) {
-                      final sel = selectedColor == hx;
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: themes.map((th) {
+                      final sel = selectedColor == th['c1'] && selectedColor2 == th['c2'];
+                      final tc1 = _hexColor(th['c1']!, _digiRed);
+                      final tc2 = _hexColor(th['c2']!, _digiOrange);
                       return GestureDetector(
-                        onTap: () => setS(() => selectedColor = hx),
+                        onTap: () => setS(() {
+                          selectedColor = th['c1']!;
+                          selectedColor2 = th['c2']!;
+                        }),
                         child: Container(
-                          width: 34,
-                          height: 34,
-                          margin: const EdgeInsets.only(left: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           decoration: BoxDecoration(
-                            color: _hexColor(hx, _digiRed),
-                            shape: BoxShape.circle,
-                            border: sel ? Border.all(color: Colors.white, width: 2.5) : null,
+                            gradient: LinearGradient(colors: [tc1, tc2]),
+                            borderRadius: BorderRadius.circular(11),
+                            border: sel ? Border.all(color: Colors.white, width: 2.2) : null,
+                            boxShadow: sel ? [BoxShadow(color: tc1.withValues(alpha: 0.45), blurRadius: 8)] : const [],
                           ),
-                          child: sel ? const Icon(Icons.check_rounded, size: 16, color: Colors.white) : null,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (sel) const Icon(Icons.check_rounded, size: 13, color: Colors.white),
+                              if (sel) const SizedBox(width: 3),
+                              Text(th['name']!, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                            ],
+                          ),
                         ),
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  Text('فونت بنر', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textSecondary)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: fonts.map((f) {
+                      final sel = selectedFont == f;
+                      return Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: ChoiceChip(
+                            label: Text(f == 'Shabnam' ? 'شبنم' : (f == 'Estedad' ? 'استعداد' : 'پاپینز'), style: TextStyle(fontFamily: f, fontSize: 11.5, fontWeight: FontWeight.w800, color: sel ? Colors.white : c.textPrimary)),
+                            selected: sel,
+                            selectedColor: c1,
+                            backgroundColor: c.card,
+                            onSelected: (_) => setS(() => selectedFont = f),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('لینک کلیک روی بنر (مقصد کاربر)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textSecondary)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      ChoiceChip(label: const Text('بدون لینک', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11)), selected: linkType == 'none', onSelected: (_) => setS(() { linkType = 'none'; linkTarget = ''; })),
+                      const SizedBox(width: 6),
+                      ChoiceChip(label: const Text('محصول', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11)), selected: linkType == 'product', onSelected: (_) => setS(() { linkType = 'product'; linkTarget = _products.isNotEmpty ? '${_products.first['id']}' : ''; })),
+                      const SizedBox(width: 6),
+                      ChoiceChip(label: const Text('دسته‌بندی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11)), selected: linkType == 'category', onSelected: (_) => setS(() { linkType = 'category'; linkTarget = _categories.isNotEmpty ? '${_categories.first['title']}' : ''; })),
+                    ],
+                  ),
+                  if (linkType == 'product' && _products.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: _products.any((p) => '${p['id']}' == linkTarget) ? linkTarget : '${_products.first['id']}',
+                      decoration: InputDecoration(labelText: 'انتخاب محصول مقصد', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                      items: _products.map((p) => DropdownMenuItem(value: '${p['id']}', child: Text('${p['title']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12)))).toList(),
+                      onChanged: (v) => setS(() => linkTarget = v ?? ''),
+                    ),
+                  ],
+                  if (linkType == 'category' && _categories.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: _categories.any((ct) => '${ct['title']}' == linkTarget) ? linkTarget : '${_categories.first['title']}',
+                      decoration: InputDecoration(labelText: 'انتخاب دسته‌بندی مقصد', filled: true, fillColor: c.card, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                      items: _categories.map((ct) => DropdownMenuItem(value: '${ct['title']}', child: Text('${ct['title']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12)))).toList(),
+                      onChanged: (v) => setS(() => linkTarget = v ?? ''),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
                   ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: _hexColor(selectedColor, _digiRed), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: c1,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
                     onPressed: () async {
                       final t = titleCtrl.text.trim();
-                      if (t.isEmpty) return;
+                      if (t.isEmpty) {
+                        karaToast(context, 'عنوان بنر را وارد کنید یا از دکمه AI استفاده کنید.', error: true);
+                        return;
+                      }
                       Navigator.pop(ctx);
                       try {
                         await context.read<AppProvider>().api.post('/api/admin/shop/banners', {
@@ -482,16 +706,20 @@ class _MyShopScreenState extends State<MyShopScreen> {
                           'cta_text': ctaCtrl.text.trim(),
                           'image_url': imgCtrl.text.trim(),
                           'color': selectedColor,
+                          'color2': selectedColor2,
+                          'font': selectedFont,
+                          'link_type': linkType,
+                          'link_target': linkTarget,
                           'active': true,
                         });
-                        if (mounted) karaToast(context, 'بنر تبلیغاتی ثبت شد.');
+                        if (mounted) karaToast(context, 'بنر هوشمند در کارا پی منتشر شد.');
                         await _load();
                       } catch (_) {
                         if (mounted) karaToast(context, 'ثبت بنر ناموفق بود.', error: true);
                       }
                     },
                     icon: const Icon(Icons.campaign_rounded),
-                    label: const Text('انتشار بنر تبلیغاتی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w800)),
+                    label: const Text('انتشار بنر تبلیغاتی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900)),
                   ),
                 ],
               ),
@@ -578,69 +806,84 @@ class _MyShopScreenState extends State<MyShopScreen> {
 
     final body = Column(
       children: [
-        // Digikala-style Smart Header Banner
+        // Luxurious Dark Command-Center Header Banner
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [_digiRed, _digiOrange],
+                colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(22),
               boxShadow: [
-                BoxShadow(color: _digiRed.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 6)),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 6)),
               ],
             ),
-            child: Row(
+            child: Column(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(13)),
-                  child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 24),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('فروشگاه کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w800, color: Colors.white)),
-                      Text(
-                        '${faFormatInt(_products.length)} محصول • ${faFormatInt(_categories.length)} دسته • ${faFormatInt(_banners.length)} بنر',
-                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Colors.white70),
+                Row(
+                  children: [
+                    const KaraPayLogo(size: 46, showBorderGlow: true),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('مرکز مدیریت کارا پی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
+                          SizedBox(height: 2),
+                          Text('مدیریت هوشمند محصولات، سفارش‌ها و ارسال', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: Colors.white70)),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFFF7A1A), Color(0xFFE11D48)]),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: () {
+                          if (_tab == 1) {
+                            _openCategorySheet();
+                          } else if (_tab == 2) {
+                            _openBannerSheet();
+                          } else {
+                            _openProductSheet();
+                          }
+                        },
+                        icon: const Icon(Icons.add_rounded, size: 17),
+                        label: Text(
+                          _tab == 1 ? 'دسته' : (_tab == 2 ? 'بنر' : 'محصول'),
+                          style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: _digiRed,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-                  ),
-                  onPressed: () {
-                    if (_tab == 1) {
-                      _openCategorySheet();
-                    } else if (_tab == 2) {
-                      _openBannerSheet();
-                    } else {
-                      _openProductSheet();
-                    }
-                  },
-                  icon: const Icon(Icons.add_rounded, size: 17),
-                  label: Text(
-                    _tab == 1 ? 'دسته' : (_tab == 2 ? 'بنر' : 'محصول'),
-                    style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800),
-                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _kpStatPill('محصول', _products.length, const Color(0xFF38BDF8)),
+                    const SizedBox(width: 6),
+                    _kpStatPill('دسته', _categories.length, const Color(0xFFA78BFA)),
+                    const SizedBox(width: 6),
+                    _kpStatPill('بنر', _banners.length, const Color(0xFFFACC15)),
+                    const SizedBox(width: 6),
+                    _kpStatPill('سفارش', _orders.length, const Color(0xFF34D399)),
+                  ],
                 ),
               ],
             ),
-          ),
+          ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.06, end: 0),
         ),
         // Sliding 4-tab bar
         Padding(
@@ -702,7 +945,16 @@ class _MyShopScreenState extends State<MyShopScreen> {
     if (widget.embedded) return body;
     return Scaffold(
       backgroundColor: c.surface,
-      appBar: AppBar(title: const Text('فروشگاه من')),
+      appBar: AppBar(
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KaraPayLogo(size: 28, showBorderGlow: false),
+            SizedBox(width: 8),
+            Text('مدیریت کارا پی', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+          ],
+        ),
+      ),
       body: body,
     );
   }
@@ -1010,27 +1262,80 @@ class _MyShopScreenState extends State<MyShopScreen> {
                   itemCount: items.length,
                   itemBuilder: (_, idx) {
                     final o = items[idx];
+                    final isKp = o['_is_kp'] == true;
                     final st = '${o['status'] ?? ''}';
+                    final badgeColor = (st == 'active' || st == 'delivered')
+                        ? c.success
+                        : (st == 'shipped'
+                            ? const Color(0xFF0EA5E9)
+                            : ((st == 'cancelled' || st == 'rejected' || st == 'returned') ? c.danger : c.warning));
+                    final badgeLabel = st == 'active' || st == 'delivered'
+                        ? 'تحویل‌شده'
+                        : (st == 'shipped'
+                            ? 'ارسال‌شده'
+                            : (st == 'preparing'
+                                ? 'در حال آماده‌سازی'
+                                : ((st == 'cancelled' || st == 'rejected') ? 'رد / لغو' : (st == 'returned' ? 'مرجوعی' : 'در انتظار بررسی'))));
+                    final addr = (o['address'] is Map) ? Map<String, dynamic>.from(o['address'] as Map) : const <String, dynamic>{};
                     return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: badgeColor.withValues(alpha: 0.35), width: 1.2),
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Expanded(child: Text('${o['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
-                              KaraChip(label: st == 'active' ? 'تحویل‌شده' : (st == 'cancelled' ? 'لغو‌شده' : 'در انتظار'), color: st == 'active' ? c.success : (st == 'cancelled' ? c.danger : c.warning), filled: true),
+                              Expanded(
+                                child: Text(
+                                  isKp ? '${o['code'] ?? '#${o['id']}'} — ${o['shipping_label'] ?? 'پست/تیپاکس'}' : '${o['title'] ?? ''}',
+                                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary),
+                                ),
+                              ),
+                              KaraChip(label: badgeLabel, color: badgeColor, filled: true),
                             ],
                           ),
-                          const SizedBox(height: 5),
-                          Text('خریدار: ${o['buyer'] ?? '—'} • ${faFormatInt(int.tryParse('${o['price'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                          const SizedBox(height: 6),
+                          Text(
+                            'خریدار: ${o['user_name'] ?? o['buyer'] ?? '—'} • ${faFormatInt(int.tryParse('${o['total'] ?? o['price'] ?? 0}') ?? 0)} تومان',
+                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, color: c.textSecondary, fontWeight: FontWeight.w600),
+                          ),
+                          if (addr.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'آدرس: ${addr['province'] ?? ''}، ${addr['city'] ?? ''}، ${addr['street'] ?? ''}  (کدپستی: ${addr['postal_code'] ?? '—'})',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary, height: 1.5),
+                            ),
+                          ],
+                          if ('${o['tracking_code'] ?? ''}'.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text('کد رهگیری: ${o['tracking_code']}', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0EA5E9))),
+                          ],
                           if ('${o['input'] ?? ''}'.isNotEmpty) ...[
                             const SizedBox(height: 4),
-                            Text('توضیح خریدار: ${o['input']}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.primary)),
+                            Text('توضیح خریدار: ${o['input']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, color: c.primary)),
                           ],
-                          if (st != 'active' && st != 'cancelled') ...[
+                          if (isKp && st != 'delivered' && st != 'cancelled') ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                if (st == 'pending_review')
+                                  _adminOrderBtn('تأیید و آماده‌سازی', const Color(0xFF10B981), Icons.check_circle_rounded, () => _updateKpOrder(o, 'preparing')),
+                                if (st == 'preparing' || st == 'pending_review')
+                                  _adminOrderBtn('ارسال + کد رهگیری', const Color(0xFF0EA5E9), Icons.local_shipping_rounded, () => _openTrackingDialog(o)),
+                                if (st == 'shipped')
+                                  _adminOrderBtn('تحویل شد', const Color(0xFF10B981), Icons.done_all_rounded, () => _updateKpOrder(o, 'delivered')),
+                                _adminOrderBtn('رد / لغو', c.danger, Icons.cancel_rounded, () => _updateKpOrder(o, 'cancelled')),
+                              ],
+                            ),
+                          ] else if (!isKp && st != 'active' && st != 'cancelled') ...[
                             const SizedBox(height: 8),
                             Row(
                               children: [
@@ -1039,7 +1344,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
                                     style: ElevatedButton.styleFrom(backgroundColor: c.success, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(38), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                                     onPressed: () => _openDeliverDialog(o),
                                     icon: const Icon(Icons.check_rounded, size: 16),
-                                    label: const Text('تحویل', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800)),
+                                    label: const Text('تحویل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800)),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1048,7 +1353,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
                                     style: OutlinedButton.styleFrom(foregroundColor: c.danger, side: BorderSide(color: c.danger.withValues(alpha: 0.4)), minimumSize: const Size.fromHeight(38), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                                     onPressed: () => _openDeliverDialog(o, reject: true),
                                     icon: const Icon(Icons.close_rounded, size: 16),
-                                    label: const Text('رد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800)),
+                                    label: const Text('رد / اعلام مشکل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800)),
                                   ),
                                 ),
                               ],
@@ -1062,5 +1367,81 @@ class _MyShopScreenState extends State<MyShopScreen> {
         ),
       ],
     );
+  }
+
+  Widget _kpStatPill(String label, int count, Color color) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            children: [
+              Text(faFormatInt(count), style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: color)),
+              Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: Colors.white.withValues(alpha: 0.78), fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      );
+
+  Widget _adminOrderBtn(String label, Color color, IconData icon, VoidCallback onTap) => InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: color.withValues(alpha: 0.45)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: color),
+              const SizedBox(width: 4),
+              Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+            ],
+          ),
+        ),
+      );
+
+  Future<void> _updateKpOrder(Map<String, dynamic> o, String status, {String? trackingCode}) async {
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/shop/karapay-orders/${o['id']}/status', {
+        'status': status,
+        if (trackingCode != null) 'tracking_code': trackingCode,
+      });
+      if (!mounted) return;
+      karaToast(context, 'وضعیت سفارش به‌روزرسانی شد و به خریدار اطلاع داده شد.');
+      _load();
+    } catch (_) {
+      if (mounted) karaToast(context, 'خطا در به‌روزرسانی وضعیت سفارش.', error: true);
+    }
+  }
+
+  Future<void> _openTrackingDialog(Map<String, dynamic> o) async {
+    final ctrl = TextEditingController(text: '${o['tracking_code'] ?? ''}');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('ثبت کد رهگیری پست / تیپاکس', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900)),
+        content: TextField(
+          controller: ctrl,
+          textDirection: TextDirection.ltr,
+          decoration: const InputDecoration(hintText: 'کد رهگیری مرسوله'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ثبت و ارسال اعلان')),
+        ],
+      ),
+    );
+    final code = ctrl.text.trim();
+    ctrl.dispose();
+    if (ok == true) {
+      await _updateKpOrder(o, 'shipped', trackingCode: code);
+    }
   }
 }

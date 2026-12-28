@@ -267,23 +267,42 @@ class _ShopScreenState extends State<ShopScreen> {
     return Scaffold(
       backgroundColor: c.bg,
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          SafeArea(
-            bottom: false,
-            child: _loading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF6B00)))
-                : (_error != null)
-                    ? Padding(padding: const EdgeInsets.all(16), child: KaraErrorBanner(message: _error!, onRetry: _load))
-                    : AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        child: _tab == 0
-                            ? _buildHome(c)
-                            : (_tab == 1
-                                ? _buildCategories(c)
-                                : (_tab == 2
-                                    ? _buildCart(c)
-                                    : (_tab == 3 ? _buildSupport(c) : _buildProfile(c)))),
-                      ),
+          Positioned.fill(
+            child: SafeArea(
+              bottom: false,
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF6B00)))
+                  : (_error != null)
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                KaraErrorBanner(message: _error!, onRetry: _load),
+                                const SizedBox(height: 12),
+                                TextButton.icon(
+                                  onPressed: () => Navigator.pop(context),
+                                  icon: const Icon(Icons.arrow_forward_rounded),
+                                  label: const Text('بازگشت به خانه کارا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w800)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          child: _tab == 0
+                              ? _buildHome(c)
+                              : (_tab == 1
+                                  ? _buildCategories(c)
+                                  : (_tab == 2
+                                      ? _buildCart(c)
+                                      : (_tab == 3 ? _buildSupport(c) : _buildProfile(c)))),
+                        ),
+            ),
           ),
           // Floating Digikala-style pill bottom dock + detached blue-purple Support FAB
           Positioned(
@@ -435,11 +454,22 @@ class _ShopScreenState extends State<ShopScreen> {
                 GestureDetector(
                   onTap: () => Navigator.pop(context),
                   child: Container(
-                    width: 40,
                     height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     margin: const EdgeInsets.only(left: 8),
-                    decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(11), border: Border.all(color: c.cardBorder)),
-                    child: Icon(Icons.apps_rounded, color: c.textPrimary, size: 20),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.arrow_forward_rounded, color: c.textPrimary, size: 17),
+                        const SizedBox(width: 4),
+                        Text('کارا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                      ],
+                    ),
                   ),
                 ),
                 _topPill('کارا پی', true, const Color(0xFFE11D48)),
@@ -630,9 +660,79 @@ class _ShopScreenState extends State<ShopScreen> {
             ),
           if (_banners.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Text('پیشنهادهای ویژه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: c.textPrimary)),
+            SizedBox(
+              height: 148,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                itemCount: _banners.length,
+                itemBuilder: (_, i) {
+                  final b = _banners[i];
+                  Color parseHex(String raw, Color fb) {
+                    final h = raw.replaceAll('#', '').trim();
+                    if (h.length == 6) {
+                      final v = int.tryParse('FF$h', radix: 16);
+                      if (v != null) return Color(v);
+                    }
+                    return fb;
+                  }
+                  final bc1 = parseHex('${b['color'] ?? ''}', const Color(0xFFE11D48));
+                  final bc2 = parseHex('${b['color2'] ?? ''}', bc1.withValues(alpha: 0.78));
+                  final bFont = '${b['font'] ?? 'Shabnam'}';
+                  final linkType = '${b['link_type'] ?? ''}';
+                  final linkTarget = '${b['link_target'] ?? ''}';
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      if (linkType == 'product' && linkTarget.isNotEmpty) {
+                        final match = _products.where((p) => '${p['id']}' == linkTarget).toList();
+                        if (match.isNotEmpty) {
+                          _openProduct(match.first);
+                          return;
+                        }
+                      } else if (linkType == 'category') {
+                        setState(() => _tab = 1);
+                        return;
+                      }
+                      setState(() => _tab = 0);
+                    },
+                    child: Container(
+                      width: MediaQuery.of(context).size.width * 0.84,
+                      margin: const EdgeInsets.only(left: 10),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [bc1, bc2], begin: Alignment.topRight, end: Alignment.bottomLeft),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [BoxShadow(color: bc1.withValues(alpha: 0.28), blurRadius: 14, offset: const Offset(0, 6))],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if ('${b['badge'] ?? ''}'.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(99)),
+                              child: Text('${b['badge']}', style: TextStyle(fontFamily: bFont, fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                            ),
+                          const SizedBox(height: 6),
+                          Text('${b['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: bFont, fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
+                          if ('${b['subtitle'] ?? ''}'.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text('${b['subtitle']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: bFont, fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: Colors.white.withValues(alpha: 0.88))),
+                          ],
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
+                            child: Text('${b['cta_text'] ?? 'مشاهده'}', style: TextStyle(fontFamily: bFont, fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w900, color: bc1)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ],
@@ -798,17 +898,34 @@ class _ShopScreenState extends State<ShopScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(99), border: Border.all(color: c.cardBorder)),
-            child: Row(
-              children: [
-                Icon(Icons.search_rounded, color: c.textSecondary, size: 20),
-                const SizedBox(width: 8),
-                Text('جستجو در دسته‌بندی‌های کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textSecondary)),
-              ],
-            ),
+          child: Row(
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => Navigator.pop(context),
+                child: Container(
+                  width: 42,
+                  height: 44,
+                  decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.cardBorder)),
+                  child: Icon(Icons.arrow_forward_rounded, color: c.textPrimary, size: 20),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(99), border: Border.all(color: c.cardBorder)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search_rounded, color: c.textSecondary, size: 20),
+                      const SizedBox(width: 8),
+                      Text('جستجو در دسته‌بندی‌های کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textSecondary)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -934,6 +1051,11 @@ class _ShopScreenState extends State<ShopScreen> {
         AppBar(
           backgroundColor: c.surface,
           automaticallyImplyLeading: false,
+          leading: IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: Icon(Icons.arrow_forward_rounded, color: c.textPrimary),
+            tooltip: 'بازگشت به کارا',
+          ),
           centerTitle: true,
           title: Text('سبد خرید (${faFormatInt(_cartCount)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
         ),
@@ -1081,7 +1203,18 @@ class _ShopScreenState extends State<ShopScreen> {
         children: [
           Row(
             children: [
-              const KaraPayLogo(size: 36, showBorderGlow: false),
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => Navigator.pop(context),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.cardBorder)),
+                  child: Icon(Icons.arrow_forward_rounded, color: c.textPrimary, size: 20),
+                ),
+              ),
+              const SizedBox(width: 10),
+              const KaraPayLogo(size: 34, showBorderGlow: false),
               const SizedBox(width: 10),
               Text('پشتیبانی کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 17, fontWeight: FontWeight.w900, color: c.textPrimary)),
             ],

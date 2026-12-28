@@ -11,6 +11,7 @@ import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
+import '../../widgets/kara_pay_logo.dart';
 import '../../widgets/kara_update_banner.dart';
 import '../shop/my_shop_screen.dart';
 import '../classifieds/classifieds_screen.dart';
@@ -431,7 +432,7 @@ class _AdminShellState extends State<_AdminShell> {
     _AdminTab('سلامت', Icons.monitor_heart_rounded),
     _AdminTab('پشتیبان‌گیری', Icons.backup_rounded),
     _AdminTab('امنیت', Icons.security_rounded),
-    _AdminTab('فروشگاه من', Icons.sell_rounded),
+    _AdminTab('کارا پی', Icons.sell_rounded),
     _AdminTab('پیامک و API', Icons.sms_rounded),
     _AdminTab('فرم‌ساز', Icons.dynamic_form_rounded),
     _AdminTab('مولتی‌مدیا', Icons.movie_creation_rounded),
@@ -735,26 +736,28 @@ class _AdminDashboardHome extends StatelessWidget {
                           ),
                         ),
                         child: Center(
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [color, color.withValues(alpha: 0.72)],
-                                begin: Alignment.topRight,
-                                end: Alignment.bottomLeft,
-                              ),
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: color.withValues(alpha: isDark ? 0.38 : 0.30),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
+                          child: tabs[i].label == 'کارا پی'
+                              ? const KaraPayLogo(size: 46, showBorderGlow: true)
+                              : Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [color, color.withValues(alpha: 0.72)],
+                                      begin: Alignment.topRight,
+                                      end: Alignment.bottomLeft,
+                                    ),
+                                    borderRadius: BorderRadius.circular(14),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: color.withValues(alpha: isDark ? 0.38 : 0.30),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(tabs[i].icon, color: Colors.white, size: 23),
                                 ),
-                              ],
-                            ),
-                            child: Icon(tabs[i].icon, color: Colors.white, size: 23),
-                          ),
                         ),
                       ),
                       if (unread > 0)
@@ -8396,7 +8399,6 @@ class _BookingsTabState extends State<_BookingsTab> {
 
     final subLabels = <({String label, IconData icon})>[
       (label: 'اقامتگاه‌ها (${faFormatInt(_stays.length)})', icon: Icons.villa_rounded),
-      (label: _editingId != null ? 'ویرایش' : 'ثبت اقامتگاه', icon: Icons.add_home_work_rounded),
       (label: 'رزروها (${faFormatInt(_bookings.length)})', icon: Icons.event_available_rounded),
     ];
 
@@ -8450,15 +8452,6 @@ class _BookingsTabState extends State<_BookingsTab> {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
-                              if (idx == 1 && _editingId == null) {
-                                Navigator.push<bool>(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const StayWizardScreen()),
-                                ).then((added) {
-                                  if (added == true) _load();
-                                });
-                                return;
-                              }
                               setState(() {
                                 _sub = idx;
                               });
@@ -8511,7 +8504,7 @@ class _BookingsTabState extends State<_BookingsTab> {
             ),
             child: _sub == 0
                 ? _buildStaysList(c)
-                : (_sub == 1 ? _buildStayForm(c) : _buildBookingsList(c)),
+                : _buildBookingsList(c),
           ),
         ),
       ],
@@ -8536,12 +8529,13 @@ class _BookingsTabState extends State<_BookingsTab> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: c.cardBorder),
-          boxShadow: [
-            BoxShadow(color: color.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4)),
-          ],
+          gradient: LinearGradient(
+            colors: [Colors.white.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0.03)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withValues(alpha: 0.35), width: 1.1),
         ),
         child: Row(
           children: [
@@ -8549,7 +8543,7 @@ class _BookingsTabState extends State<_BookingsTab> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
+                color: color.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, color: color, size: 20),
@@ -8563,13 +8557,13 @@ class _BookingsTabState extends State<_BookingsTab> {
                     value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                    style: const TextStyle(fontFamily: 'Shabnam', fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white),
                   ),
                   Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: Colors.white.withValues(alpha: 0.72), fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -8619,49 +8613,98 @@ class _BookingsTabState extends State<_BookingsTab> {
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          // 2x2 KPI Summary Cards
-          Row(
-            children: [
-              _kpiStayCard(c, label: 'اقامتگاه فعال', value: faFormatInt(activeCount), icon: Icons.villa_rounded, color: const Color(0xFF10B981)),
-              const SizedBox(width: 8),
-              _kpiStayCard(c, label: 'در انتظار تأیید', value: faFormatInt(pendingCount), icon: Icons.hourglass_top_rounded, color: const Color(0xFFF59E0B)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _kpiStayCard(c, label: 'رزروهای فعال', value: faFormatInt(bookingCount), icon: Icons.event_available_rounded, color: const Color(0xFF3B82F6)),
-              const SizedBox(width: 8),
-              _kpiStayCard(c, label: 'درآمد کل', value: revLabel, icon: Icons.account_balance_wallet_rounded, color: const Color(0xFFEC4899)),
-            ],
-          ),
+          // Luxurious Dark Command-Center KPI Hub
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 20, offset: const Offset(0, 8)),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFEC4899), Color(0xFFF97316)]),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(Icons.villa_rounded, color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('مرکز مدیریت اقامتگاه‌ها', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: Colors.white)),
+                          Text('آمار زنده اقامتگاه‌ها، رزروها و درآمد', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, color: Colors.white70)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _kpiStayCard(c, label: 'اقامتگاه فعال', value: faFormatInt(activeCount), icon: Icons.villa_rounded, color: const Color(0xFF10B981)),
+                    const SizedBox(width: 8),
+                    _kpiStayCard(c, label: 'در انتظار تأیید', value: faFormatInt(pendingCount), icon: Icons.hourglass_top_rounded, color: const Color(0xFFF59E0B)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _kpiStayCard(c, label: 'رزروهای فعال', value: faFormatInt(bookingCount), icon: Icons.event_available_rounded, color: const Color(0xFF38BDF8)),
+                    const SizedBox(width: 8),
+                    _kpiStayCard(c, label: 'درآمد کل', value: revLabel, icon: Icons.account_balance_wallet_rounded, color: const Color(0xFFF472B6)),
+                  ],
+                ),
+              ],
+            ),
+          ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.06, end: 0),
           const SizedBox(height: 12),
-          // CTA Buttons
+          // Single clean CTA Row (NO duplicate tab, NO «ویزارد ۱۷ مرحله»)
           Row(
             children: [
               Expanded(
                 flex: 3,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFEC4899),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFEC4899), Color(0xFFF97316)]),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [BoxShadow(color: const Color(0xFFEC4899).withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))],
                   ),
-                  onPressed: () async {
-                    final added = await Navigator.push<bool>(
-                      context,
-                      MaterialPageRoute(builder: (_) => const StayWizardScreen()),
-                    );
-                    if (added == true) _load();
-                  },
-                  icon: const Icon(Icons.add_home_work_rounded, size: 19),
-                  label: const Text(
-                    'ثبت اقامتگاه (ویزارد ۱۷ مرحله)',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800),
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(46),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: () async {
+                      final added = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(builder: (_) => const StayWizardScreen()),
+                      );
+                      if (added == true) _load();
+                    },
+                    icon: const Icon(Icons.add_home_work_rounded, size: 19),
+                    label: const Text(
+                      'ثبت اقامتگاه جدید',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, fontWeight: FontWeight.w900),
+                    ),
                   ),
                 ),
               ),
@@ -8671,7 +8714,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: c.primary,
-                    side: BorderSide(color: c.primary.withValues(alpha: 0.45)),
+                    side: BorderSide(color: c.primary.withValues(alpha: 0.45), width: 1.3),
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
@@ -8683,7 +8726,7 @@ class _BookingsTabState extends State<_BookingsTab> {
                   label: const Text(
                     'نمای کاربر',
                     maxLines: 1,
-                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
@@ -8751,7 +8794,7 @@ class _BookingsTabState extends State<_BookingsTab> {
               child: KaraEmpty(
                 icon: Icons.villa_outlined,
                 title: 'هنوز اقامتگاهی ثبت نشده است',
-                message: 'با دکمه «ثبت اقامتگاه (ویزارد ۱۷ مرحله)» اولین اقامتگاه را با عکس، نرخ فصلی و قوانین اضافه کنید.',
+                message: 'با دکمه «ثبت اقامتگاه جدید» اولین اقامتگاه را با عکس، نرخ فصلی و قوانین اضافه کنید.',
               ),
             )
           else
