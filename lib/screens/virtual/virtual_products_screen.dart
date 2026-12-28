@@ -338,7 +338,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                 child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 16.5),
                               ),
                               const SizedBox(width: 9),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
                                   'توضیحات و ویژگی‌های کلیدی',
                                   style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.6, fontWeight: FontWeight.w900),
