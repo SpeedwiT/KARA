@@ -391,9 +391,8 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
                             // Selected asset picker + amount input
                             Row(
                               children: [
-                                GestureDetector(
-                                  onTap: () => _openAssetPicker(assets),
-                                  child: Container(
+                                if (_tomanToAsset)
+                                  Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                                     decoration: BoxDecoration(
                                       color: c.surface,
@@ -403,22 +402,42 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        _CurrencyLogo(code: '${selected['code']}', group: '${selected['_group']}', name: '${selected['name']}', size: 28),
+                                        const _CurrencyLogo(code: 'IRR', group: 'forex', name: 'تومان', size: 28),
                                         const SizedBox(width: 6),
-                                        Text('${selected['code']}', style: TextStyle(fontFamily: 'Poppins', fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                                        Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: c.textSecondary),
+                                        Text('تومان', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, fontWeight: FontWeight.w900, color: c.textPrimary)),
                                       ],
                                     ),
+                                  )
+                                else
+                                  GestureDetector(
+                                    onTap: () => _openAssetPicker(assets),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: c.surface,
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(color: c.cardBorder),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _CurrencyLogo(code: '${selected['code']}', group: '${selected['_group']}', name: '${selected['name']}', size: 28),
+                                          const SizedBox(width: 6),
+                                          Text('${selected['code']}', style: TextStyle(fontFamily: 'Poppins', fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                                          Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: c.textSecondary),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: TextField(
                                     controller: _calcCtrl,
                                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                     textDirection: TextDirection.ltr,
+                                    inputFormatters: [_RateAmountFormatter()],
                                     onChanged: (_) => setState(() {}),
-                                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                                    style: TextStyle(fontFamily: 'Poppins', fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary),
                                     decoration: InputDecoration(
                                       hintText: _tomanToAsset ? 'مبلغ به تومان' : 'مقدار ${selected['code']}',
                                       hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, color: c.textSecondary),
@@ -432,24 +451,7 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            // Quick amount pills
-                            Wrap(
-                              spacing: 6,
-                              children: (_tomanToAsset ? const ['1000000', '5000000', '10000000', '50000000'] : const ['1', '10', '100', '1000'])
-                                  .map((amt) => ActionChip(
-                                        visualDensity: VisualDensity.compact,
-                                        backgroundColor: c.surface,
-                                        side: BorderSide(color: c.cardBorder),
-                                        label: Text(
-                                          _tomanToAsset ? '${faFormatInt(int.parse(amt) ~/ 1000000)} م.ت' : faFormatInt(int.parse(amt)),
-                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textPrimary),
-                                        ),
-                                        onPressed: () => setState(() => _calcCtrl.text = amt),
-                                      ))
-                                  .toList(),
-                            ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
                             // Converted live result box
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -459,6 +461,29 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
                               ),
                               child: Row(
                                 children: [
+                                  if (_tomanToAsset) ...[
+                                    GestureDetector(
+                                      onTap: () => _openAssetPicker(assets),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(11),
+                                          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            _CurrencyLogo(code: '${selected['code']}', group: '${selected['_group']}', name: '${selected['name']}', size: 22),
+                                            const SizedBox(width: 5),
+                                            Text('${selected['code']}', style: const TextStyle(fontFamily: 'Poppins', fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                                            const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                  ],
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -607,6 +632,49 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
 }
 
 /// Real authentic logos for Fiat currencies (country flags), Crypto (official CoinCap icons), and Gold/Silver!
+class _RateAmountFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final bufIn = StringBuffer();
+    for (var i = 0; i < newValue.text.length; i++) {
+      final ch = newValue.text[i];
+      final fi = fa.indexOf(ch);
+      final ai = ar.indexOf(ch);
+      if (fi >= 0) {
+        bufIn.write(fi);
+      } else if (ai >= 0) {
+        bufIn.write(ai);
+      } else if (ch == '.' || ch == '٫') {
+        bufIn.write('.');
+      } else if (RegExp(r'[0-9]').hasMatch(ch)) {
+        bufIn.write(ch);
+      }
+    }
+    final cleaned = bufIn.toString();
+    if (cleaned.isEmpty) {
+      return const TextEditingValue(text: '', selection: TextSelection.collapsed(offset: 0));
+    }
+    final parts = cleaned.split('.');
+    final intRaw = parts[0].replaceFirst(RegExp(r'^0+(?=\d)'), '');
+    final out = StringBuffer();
+    for (var i = 0; i < intRaw.length; i++) {
+      if (i > 0 && (intRaw.length - i) % 3 == 0) out.write(',');
+      out.write(intRaw[i]);
+    }
+    if (parts.length > 1) {
+      out.write('.');
+      out.write(parts.sublist(1).join('').substring(0, parts.sublist(1).join('').length.clamp(0, 6)));
+    }
+    final formatted = out.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
 class _CurrencyLogo extends StatelessWidget {
   final String code;
   final String group;
@@ -623,6 +691,8 @@ class _CurrencyLogo extends StatelessWidget {
   static const _fiatFlags = <String, String>{
     'USD': 'us',
     'EUR': 'eu',
+    'IRR': 'ir',
+    'IRT': 'ir',
     'GBP': 'gb',
     'TRY': 'tr',
     'AED': 'ae',
@@ -697,7 +767,11 @@ class _CurrencyLogo extends StatelessWidget {
     }
     // 4. Fiat flags
     else if (_fiatFlags.containsKey(upper)) {
-      url = 'https://flagcdn.com/w80/${_fiatFlags[upper]}.png';
+      final iso = _fiatFlags[upper]!;
+      url = upper == 'EUR'
+          ? 'https://img.icons8.com/color/96/flag-of-europe.png'
+          : 'https://flagcdn.com/w80/$iso.png';
+      fallbackUrl = 'https://flagcdn.com/w160/$iso.png';
     }
 
     if (url == null) {

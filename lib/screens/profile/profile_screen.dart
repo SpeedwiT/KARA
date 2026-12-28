@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 import '../server_setup_screen.dart';
 
@@ -18,6 +19,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static Map<String, dynamic> _cachedProfile = const {};
   static String? _cachedToken;
   Map<String, dynamic> _profile = const {};
+  int _balance = 0;
+  int _servicesCount = 0;
+  int _ticketsCount = 0;
 
   @override
   void initState() {
@@ -66,6 +70,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         await prefs.setString('kara_profile_name', '${prof['full_name'] ?? ''}'.trim());
         await prefs.setString('kara_profile_id', '${prof['kara_id'] ?? ''}'.trim());
       } catch (_) {}
+      try {
+        final w = await app.api.get('/api/wallet');
+        final d = await app.api.get('/api/account/dashboard');
+        if (!mounted) return;
+        setState(() {
+          _balance = int.tryParse('${w['balance'] ?? d['balance'] ?? 0}') ?? 0;
+          _servicesCount = int.tryParse('${d['active_services'] ?? d['services_count'] ?? 0}') ?? 0;
+          _ticketsCount = int.tryParse('${d['open_tickets'] ?? d['tickets_count'] ?? 0}') ?? 0;
+        });
+      } catch (_) {}
     } catch (_) {}
   }
 
@@ -88,7 +102,115 @@ class _ProfileScreenState extends State<ProfileScreen> {
             fullName: fullName.isEmpty ? null : fullName,
             karaId: karaId.isEmpty ? null : karaId,
           ).animate().fadeIn().scale(begin: const Offset(0.95, 0.95)),
-          const SizedBox(height: 20),
+          if (app.isLoggedIn && !app.isGuest) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => app.goTab(2),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: c.success.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(Icons.account_balance_wallet_rounded, color: c.success, size: 17),
+                          ),
+                          const SizedBox(height: 6),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${faFormatInt(_balance)} ت',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, fontWeight: FontWeight.w900, color: c.textPrimary),
+                            ),
+                          ),
+                          Text('کیف‌پول', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(context).pushNamed('/my-services'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF3B82F6).withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.layers_rounded, color: Color(0xFF3B82F6), size: 17),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            faFormatInt(_servicesCount),
+                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, fontWeight: FontWeight.w900, color: c.textPrimary),
+                          ),
+                          Text('سرویس فعال', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(context).pushNamed('/tickets'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.confirmation_number_rounded, color: Color(0xFFF59E0B), size: 17),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            faFormatInt(_ticketsCount),
+                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, fontWeight: FontWeight.w900, color: c.textPrimary),
+                          ),
+                          Text('تیکت باز', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ).animate().fadeIn(delay: 60.ms, duration: 240.ms).slideY(begin: 0.06, end: 0),
+          ],
+          const SizedBox(height: 16),
           _Section(c: c, title: 'تنظیمات', children: [
             _SwitchTile(
               c: c,
@@ -99,29 +221,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ]),
           const SizedBox(height: 16),
-          _Section(c: c, title: 'فروشگاه من', children: [
-            _ActionTile(
-              c: c,
-              icon: Icons.sell_rounded,
-              label: 'محصولات و سفارش‌ها',
-              subtitle: 'محصول خودتان را ثبت کنید و بفروشید',
-              onTap: () => Navigator.of(context).pushNamed('/my-shop'),
-            ),
-            _Divider(c: c),
-            _ActionTile(
-              c: c,
-              icon: Icons.storefront_rounded,
-              label: 'فروشگاه کارا',
-              onTap: () => Navigator.of(context).pushNamed('/shop'),
-            ),
-          ]),
-          const SizedBox(height: 16),
           _Section(c: c, title: 'حساب کاربری', children: [
             if (app.isLoggedIn && !app.isGuest) ...[
               _ActionTile(
                 c: c,
                 icon: Icons.edit_note_rounded,
                 label: 'ویرایش حساب کاربری',
+                subtitle: 'نام، شماره موبایل و ایمیل',
                 onTap: () async {
                   final saved = await showModalBottomSheet<bool>(
                     context: context,
@@ -133,10 +239,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 },
               ),
               _Divider(c: c),
+              _ActionTile(
+                c: c,
+                icon: Icons.layers_rounded,
+                label: 'سفارش‌ها و سرویس‌های من',
+                subtitle: 'مشاهده قندشکن، محصولات و خریدهای فعال',
+                onTap: () => Navigator.of(context).pushNamed('/my-services'),
+              ),
+              _Divider(c: c),
+              _ActionTile(
+                c: c,
+                icon: Icons.credit_card_rounded,
+                label: 'کیف‌پول و کارت بانکی من',
+                subtitle: 'مدیریت موجودی، رسیدها و شماره کارت',
+                onTap: () => app.goTab(2),
+              ),
+              _Divider(c: c),
             ],
-            _ActionTile(c: c, icon: Icons.notifications_active_rounded, label: 'اعلان‌ها', onTap: () => Navigator.of(context).pushNamed('/notifications')),
+            _ActionTile(
+              c: c,
+              icon: Icons.notifications_active_rounded,
+              label: 'اعلان‌ها',
+              subtitle: 'پیام‌ها و اطلاع‌رسانی وضعیت سفارش‌ها',
+              onTap: () => Navigator.of(context).pushNamed('/notifications'),
+            ),
             _Divider(c: c),
-            _ActionTile(c: c, icon: Icons.confirmation_number_rounded, label: 'تیکت‌های پشتیبانی', onTap: () => Navigator.of(context).pushNamed('/tickets')),
+            _ActionTile(
+              c: c,
+              icon: Icons.confirmation_number_rounded,
+              label: 'تیکت‌های پشتیبانی',
+              subtitle: 'گفتگو و پیگیری مستقیم با تیم کارا',
+              onTap: () => Navigator.of(context).pushNamed('/tickets'),
+            ),
           ]),
           const SizedBox(height: 16),
           if (app.isLoggedIn)

@@ -779,7 +779,13 @@ class _TicketThreadState extends State<_TicketThread> {
                                             ),
                                             if (!fromAdmin) ...[
                                               const SizedBox(width: 4),
-                                              Icon(Icons.done_all_rounded, size: 13, color: Colors.white.withValues(alpha: 0.85)),
+                                              Icon(
+                                                m['seen'] == true ? Icons.done_all_rounded : Icons.done_rounded,
+                                                size: 13.5,
+                                                color: m['seen'] == true
+                                                    ? const Color(0xFFBAE6FD)
+                                                    : Colors.white.withValues(alpha: 0.72),
+                                              ),
                                             ],
                                           ],
                                         ),

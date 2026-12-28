@@ -66,6 +66,9 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
     final deliveryCtrl = TextEditingController(text: '${existing?['delivery_time'] ?? 'تحویل آنی'}');
     final custLabelCtrl = TextEditingController(text: '${existing?['customer_field_label'] ?? ''}');
     final imgCtrl = TextEditingController(text: '${existing?['image_url'] ?? ''}');
+    final fileUrlCtrl = TextEditingController(text: '${existing?['delivery_file_url'] ?? ''}');
+    final fileNameCtrl = TextEditingController(text: '${existing?['delivery_file_name'] ?? ''}');
+    final fileSizeCtrl = TextEditingController(text: '${existing?['delivery_file_size'] ?? ''}');
     final featsCtrl = TextEditingController(
       text: existing?['features'] is List ? (existing!['features'] as List).join('\n') : '',
     );
@@ -73,6 +76,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
     bool custRequired = existing?['customer_field_required'] == true;
     bool active = existing?['active'] != false;
     bool uploading = false;
+    bool uploadingFile = false;
     bool saving = false;
     bool aiGenerating = false;
     Uint8List? previewBytes;
@@ -1002,6 +1006,88 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                   _inp(featsCtrl, 'ویژگی‌ها (هر ویژگی در یک خط)', maxLines: 4),
                 ]),
 
+                // Section 5: Instant Automatic Digital File Delivery
+                sectionCard('تحویل خودکار فایل (اختیاری)', Icons.cloud_download_rounded, const Color(0xFF06B6D4), [
+                  Text(
+                    'اگر لینک یا فایل محصول (APK، ZIP، PDF و...) را اینجا ثبت کنید، بلافاصله پس از خرید به‌صورت آنی تحویل کاربر می‌شود.',
+                    style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.62), fontSize: 10.1, height: 1.45),
+                  ),
+                  const SizedBox(height: 9),
+                  GestureDetector(
+                    onTap: uploadingFile
+                        ? null
+                        : () async {
+                            final x = await ImagePicker().pickMedia();
+                            if (x == null) return;
+                            setS(() => uploadingFile = true);
+                            try {
+                              final bytes = await x.readAsBytes();
+                              final res = await context.read<AppProvider>().api.uploadBytes(
+                                    '/api/admin/virtual/upload-file',
+                                    'file',
+                                    bytes,
+                                    filename: x.name.isNotEmpty ? x.name : 'product.bin',
+                                  );
+                              final u = '${res['url'] ?? ''}'.trim();
+                              if (u.isNotEmpty) {
+                                setS(() {
+                                  fileUrlCtrl.text = u;
+                                  if (fileNameCtrl.text.trim().isEmpty) fileNameCtrl.text = '${res['filename'] ?? x.name}';
+                                  fileSizeCtrl.text = '${res['size'] ?? ''}';
+                                });
+                                if (mounted) karaToast(context, 'فایل تحویلی با موفقیت آپلود شد ✓');
+                              }
+                            } catch (_) {
+                              if (mounted) karaToast(context, 'آپلود فایل ناموفق بود', error: true);
+                            } finally {
+                              setS(() => uploadingFile = false);
+                            }
+                          },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0B1120),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: fileUrlCtrl.text.trim().isNotEmpty
+                              ? const Color(0xFF10B981).withValues(alpha: 0.7)
+                              : const Color(0xFF06B6D4).withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (uploadingFile)
+                            const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          else
+                            Icon(
+                              fileUrlCtrl.text.trim().isNotEmpty ? Icons.check_circle_rounded : Icons.upload_file_rounded,
+                              color: fileUrlCtrl.text.trim().isNotEmpty ? const Color(0xFF34D399) : const Color(0xFF22D3EE),
+                              size: 19,
+                            ),
+                          const SizedBox(width: 7),
+                          Text(
+                            uploadingFile
+                                ? 'در حال آپلود فایل...'
+                                : (fileUrlCtrl.text.trim().isNotEmpty ? 'فایل آماده تحویل آنی ✓' : 'آپلود فایل از دستگاه (رسانه/فایل)'),
+                            style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.6, fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  _inp(fileUrlCtrl, 'لینک مستقیم فایل (هر پسوندی: .apk .zip .pdf .exe)'),
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      Expanded(flex: 3, child: _inp(fileNameCtrl, 'نام فایل (مثلاً App-Pro.apk)')),
+                      const SizedBox(width: 8),
+                      Expanded(flex: 2, child: _inp(fileSizeCtrl, 'حجم (مثلاً 24 MB)')),
+                    ],
+                  ),
+                ]),
+
                 GestureDetector(
                   onTap: () => setS(() => active = !active),
                   child: AnimatedContainer(
@@ -1089,6 +1175,9 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                               'customer_field_label': custLabelCtrl.text.trim(),
                               'customer_field_required': custRequired,
                               'image_url': imgCtrl.text.trim(),
+                              'delivery_file_url': fileUrlCtrl.text.trim(),
+                              'delivery_file_name': fileNameCtrl.text.trim(),
+                              'delivery_file_size': fileSizeCtrl.text.trim(),
                               'features': featsCtrl.text.trim(),
                               'active': active,
                             });

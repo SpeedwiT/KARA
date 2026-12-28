@@ -5806,10 +5806,141 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontFamily: 'Shabnam', fontSize: 14, fontWeight: FontWeight.w900, color: c.textPrimary),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'کاربر: ${stripEmojis('${t['user_name'] ?? ''}')} • ${faDigits('${t['created_jalali'] ?? ''}')}',
-                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: c.cardBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: c.primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(Icons.person_rounded, size: 16, color: c.primary),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              stripEmojis('${t['user_name'] ?? ''}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, fontWeight: FontWeight.w900, color: c.textPrimary),
+                            ),
+                          ),
+                          if ('${t['user_kara_id'] ?? ''}'.isNotEmpty)
+                            GestureDetector(
+                              onTap: () {
+                                Clipboard.setData(ClipboardData(text: '${t['user_kara_id']}'));
+                                karaToast(context, 'شناسه کارا کپی شد');
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: c.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: Border.all(color: c.primary.withValues(alpha: 0.3)),
+                                ),
+                                child: Text(
+                                  '${t['user_kara_id']}',
+                                  textDirection: TextDirection.ltr,
+                                  style: TextStyle(fontFamily: 'Poppins', fontSize: 9.8, fontWeight: FontWeight.w800, color: c.primary),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 5,
+                        children: [
+                          if ('${t['user_phone'] ?? ''}'.trim().isNotEmpty)
+                            GestureDetector(
+                              onTap: () {
+                                Clipboard.setData(ClipboardData(text: '${t['user_phone']}'));
+                                karaToast(context, 'شماره تلفن کپی شد');
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.phone_rounded, size: 12, color: Color(0xFF10B981)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${t['user_phone']}',
+                                      textDirection: TextDirection.ltr,
+                                      style: const TextStyle(fontFamily: 'Poppins', fontSize: 9.8, fontWeight: FontWeight.w700, color: Color(0xFF059669)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if ('${t['user_email'] ?? ''}'.trim().isNotEmpty)
+                            GestureDetector(
+                              onTap: () {
+                                Clipboard.setData(ClipboardData(text: '${t['user_email']}'));
+                                karaToast(context, 'ایمیل کپی شد');
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.email_rounded, size: 12, color: Color(0xFF0EA5E9)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${t['user_email']}',
+                                      textDirection: TextDirection.ltr,
+                                      style: const TextStyle(fontFamily: 'Poppins', fontSize: 9.8, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if ('${t['created_jalali'] ?? ''}'.trim().isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: c.card,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: c.cardBorder),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.schedule_rounded, size: 12, color: c.textSecondary),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    faDigits('${t['created_jalali']}'),
+                                    textDirection: TextDirection.ltr,
+                                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, fontWeight: FontWeight.w700, color: c.textSecondary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -5960,7 +6091,13 @@ class _TicketDetailSheetState extends State<_TicketDetailSheet> {
                                         ),
                                         if (isAdmin) ...[
                                           const SizedBox(width: 4),
-                                          Icon(Icons.done_all_rounded, size: 13, color: Colors.white.withValues(alpha: 0.92)),
+                                          Icon(
+                                            m['seen'] == true ? Icons.done_all_rounded : Icons.done_rounded,
+                                            size: 13.5,
+                                            color: m['seen'] == true
+                                                ? const Color(0xFFBAE6FD)
+                                                : Colors.white.withValues(alpha: 0.72),
+                                          ),
                                         ],
                                       ],
                                     ),

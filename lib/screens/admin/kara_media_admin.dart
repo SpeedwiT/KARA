@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -247,6 +248,10 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
     bool uploadingThumb = false;
     bool saving = false;
     String pickedVideoName = '';
+    String pickedVideoSize = '';
+    double uploadProgress = 0.0;
+    String uploadError = '';
+    Timer? progTimer;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -255,13 +260,19 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) {
           final c = KaraColors.of(ctx);
+          final isDark = c.isDark;
+          final sheetBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
+          final cardBg = isDark ? const Color(0xFF131C31) : Colors.white;
+          final ink = isDark ? Colors.white : const Color(0xFF0F172A);
+          final subInk = isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF64748B);
+          final lineCol = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
           return Container(
             constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.92),
             padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B1120),
+              color: sheetBg,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              border: const Border(top: BorderSide(color: Colors.white12)),
+              border: Border(top: BorderSide(color: lineCol)),
             ),
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
@@ -269,7 +280,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)))),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -289,13 +300,13 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                           children: [
                             Text(
                               existing == null ? 'پست ویدیویی جدید' : 'ویرایش ویدیو',
-                              style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                              style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 15, fontWeight: FontWeight.w900),
                             ),
-                            Text('آپلود مستقیم از گالری با کپشن و دسته‌بندی', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.6), fontSize: 10)),
+                            Text('آپلود مستقیم ویدیو بدون محدودیت حجم با کپشن و دسته‌بندی', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10)),
                           ],
                         ),
                       ),
-                      IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded, color: Colors.white60)),
+                      IconButton(onPressed: () { progTimer?.cancel(); Navigator.pop(ctx); }, icon: Icon(Icons.close_rounded, color: subInk)),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -311,58 +322,108 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                                   final picker = ImagePicker();
                                   final x = await picker.pickVideo(source: ImageSource.gallery);
                                   if (x == null) return;
-                                  setS(() => uploadingVideo = true);
+                                  setS(() {
+                                    uploadingVideo = true;
+                                    uploadProgress = 0.04;
+                                    uploadError = '';
+                                    pickedVideoName = x.name.isNotEmpty ? x.name : 'video.mp4';
+                                  });
                                   try {
                                     final bytes = await x.readAsBytes();
-                                    final fname = x.name.isNotEmpty ? x.name : 'video.mp4';
-                                    final res = await context.read<AppProvider>().api.uploadBytes('/api/forms/upload', 'file', bytes, filename: fname);
+                                    final mb = bytes.length / (1024 * 1024);
+                                    pickedVideoSize = mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(bytes.length ~/ 1024)} KB';
+                                    progTimer?.cancel();
+                                    progTimer = Timer.periodic(const Duration(milliseconds: 180), (_) {
+                                      if (!ctx.mounted) return;
+                                      setS(() {
+                                        if (uploadProgress < 0.90) {
+                                          uploadProgress = (uploadProgress + (0.92 - uploadProgress) * 0.14).clamp(0.05, 0.91);
+                                        }
+                                      });
+                                    });
+                                    final res = await context.read<AppProvider>().api.uploadBytes(
+                                          '/api/admin/virtual/upload-file',
+                                          'file',
+                                          bytes,
+                                          filename: pickedVideoName,
+                                        );
+                                    progTimer?.cancel();
                                     final rawUrl = '${res['url'] ?? ''}'.trim();
                                     if (rawUrl.isNotEmpty) {
                                       setS(() {
                                         urlCtrl.text = rawUrl;
-                                        pickedVideoName = fname;
+                                        uploadProgress = 1.0;
+                                        uploadError = '';
                                       });
-                                      if (mounted) karaToast(context, 'ویدیو با موفقیت آپلود شد.');
+                                      if (mounted) karaToast(context, 'ویدیو ($pickedVideoSize) با موفقیت ۱۰۰٪ آپلود شد ✓');
+                                    } else {
+                                      throw Exception('آدرس ویدیو از سرور دریافت نشد.');
                                     }
                                   } catch (e) {
-                                    if (mounted) karaToast(context, 'آپلود ویدیو ناموفق بود (حداکثر ۱۵ مگابایت).', error: true);
+                                    progTimer?.cancel();
+                                    final msg = e.toString().replaceFirst('Exception: ', '').trim();
+                                    setS(() {
+                                      uploadProgress = 0.0;
+                                      uploadError = msg.isNotEmpty ? msg : 'خطا در آپلود ویدیو. اتصال اینترنت یا حجم فایل را بررسی کنید.';
+                                    });
+                                    if (mounted) karaToast(context, 'آپلود ناموفق: $uploadError', error: true);
                                   } finally {
-                                    setS(() => uploadingVideo = false);
+                                    progTimer?.cancel();
+                                    if (ctx.mounted) setS(() => uploadingVideo = false);
                                   }
                                 },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+                            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
                             decoration: BoxDecoration(
                               gradient: urlCtrl.text.trim().isNotEmpty
-                                  ? LinearGradient(colors: [const Color(0xFF065F46), const Color(0xFF10B981).withValues(alpha: 0.6)])
+                                  ? const LinearGradient(colors: [Color(0xFF065F46), Color(0xFF10B981)])
                                   : null,
-                              color: urlCtrl.text.trim().isEmpty ? const Color(0xFF131C31) : null,
+                              color: urlCtrl.text.trim().isEmpty ? cardBg : null,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: urlCtrl.text.trim().isNotEmpty ? const Color(0xFF34D399) : _igPink.withValues(alpha: 0.55),
+                                color: urlCtrl.text.trim().isNotEmpty
+                                    ? const Color(0xFF10B981)
+                                    : (uploadError.isNotEmpty ? const Color(0xFFEF4444) : _igPink.withValues(alpha: 0.55)),
                                 width: 1.3,
                               ),
                             ),
                             child: Column(
                               children: [
                                 if (uploadingVideo)
-                                  const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  Text(
+                                    '${faFormatInt((uploadProgress * 100).round())}٪',
+                                    style: TextStyle(fontFamily: 'Shabnam', color: _igPink, fontSize: 18, fontWeight: FontWeight.w900),
+                                  )
                                 else
                                   Icon(
                                     urlCtrl.text.trim().isNotEmpty ? Icons.check_circle_rounded : Icons.video_library_rounded,
-                                    color: urlCtrl.text.trim().isNotEmpty ? const Color(0xFF6EE7B7) : _igPink,
-                                    size: 28,
+                                    color: urlCtrl.text.trim().isNotEmpty ? Colors.white : _igPink,
+                                    size: 27,
                                   ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 5),
                                 Text(
                                   uploadingVideo
-                                      ? 'در حال آپلود...'
-                                      : (urlCtrl.text.trim().isNotEmpty ? 'ویدیو آماده است ✓' : 'انتخاب ویدیو از گالری'),
+                                      ? 'در حال ارسال...'
+                                      : (urlCtrl.text.trim().isNotEmpty ? 'ویدیو آپلود شد ✓' : 'انتخاب ویدیو از گالری'),
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                  style: TextStyle(
+                                    fontFamily: 'Shabnam',
+                                    color: urlCtrl.text.trim().isNotEmpty ? Colors.white : ink,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                                 if (pickedVideoName.isNotEmpty)
-                                  Text(pickedVideoName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', color: Colors.white.withValues(alpha: 0.7), fontSize: 9)),
+                                  Text(
+                                    pickedVideoSize.isNotEmpty ? '$pickedVideoName • $pickedVideoSize' : pickedVideoName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      color: urlCtrl.text.trim().isNotEmpty ? Colors.white70 : subInk,
+                                      fontSize: 8.8,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -390,36 +451,36 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                                   } catch (_) {
                                     if (mounted) karaToast(context, 'آپلود کاور ناموفق بود.', error: true);
                                   } finally {
-                                    setS(() => uploadingThumb = false);
+                                    if (ctx.mounted) setS(() => uploadingThumb = false);
                                   }
                                 },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+                            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF131C31),
+                              color: cardBg,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: thumbCtrl.text.trim().isNotEmpty ? const Color(0xFF38BDF8) : Colors.white24,
+                                color: thumbCtrl.text.trim().isNotEmpty ? const Color(0xFF0EA5E9) : lineCol,
                                 width: 1.2,
                               ),
                             ),
                             child: Column(
                               children: [
                                 if (uploadingThumb)
-                                  const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: _igPink))
                                 else
                                   Icon(
                                     thumbCtrl.text.trim().isNotEmpty ? Icons.image_rounded : Icons.add_photo_alternate_rounded,
-                                    color: thumbCtrl.text.trim().isNotEmpty ? const Color(0xFF38BDF8) : Colors.white70,
-                                    size: 28,
+                                    color: thumbCtrl.text.trim().isNotEmpty ? const Color(0xFF0EA5E9) : subInk,
+                                    size: 27,
                                   ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 5),
                                 Text(
                                   uploadingThumb
                                       ? 'در حال آپلود...'
                                       : (thumbCtrl.text.trim().isNotEmpty ? 'کاور انتخاب شد ✓' : 'کاور ویدیو (اختیاری)'),
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                  style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11, fontWeight: FontWeight.w800),
                                 ),
                               ],
                             ),
@@ -428,46 +489,281 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                       ),
                     ],
                   ),
+                  if (uploadingVideo || uploadProgress > 0) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: uploadProgress >= 1.0 ? const Color(0xFF10B981) : _igPink.withValues(alpha: 0.4)),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                uploadProgress >= 1.0 ? Icons.cloud_done_rounded : Icons.cloud_upload_rounded,
+                                color: uploadProgress >= 1.0 ? const Color(0xFF10B981) : _igPink,
+                                size: 17,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  uploadProgress >= 1.0
+                                      ? 'آپلود ویدیو با موفقیت کامل شد ✓'
+                                      : 'در حال آپلود ویدیو ${pickedVideoSize.isNotEmpty ? "($pickedVideoSize)" : ""}',
+                                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: ink),
+                                ),
+                              ),
+                              Text(
+                                '${faFormatInt((uploadProgress * 100).round())}٪',
+                                style: TextStyle(
+                                  fontFamily: 'Shabnam',
+                                  fontSize: 11.4,
+                                  fontWeight: FontWeight.w900,
+                                  color: uploadProgress >= 1.0 ? const Color(0xFF10B981) : _igPink,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 7),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: uploadProgress.clamp(0.02, 1.0),
+                              minHeight: 7,
+                              backgroundColor: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                              valueColor: AlwaysStoppedAnimation<Color>(uploadProgress >= 1.0 ? const Color(0xFF10B981) : _igPink),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (uploadError.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.55)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 19),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              uploadError,
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
 
-                  _darkInput(titleCtrl, 'عنوان ویدیو *', Icons.title_rounded),
+                  _darkInput(titleCtrl, 'عنوان ویدیو *', Icons.title_rounded, light: !isDark),
                   const SizedBox(height: 10),
-                  _darkInput(captionCtrl, 'کپشن و هشتگ‌ها (مثل اینستاگرام)', Icons.notes_rounded, maxLines: 3),
+                  _darkInput(captionCtrl, 'کپشن و هشتگ‌ها (مثل اینستاگرام)', Icons.notes_rounded, maxLines: 3, light: !isDark),
                   const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
-                        flex: 2,
-                        child: DropdownButtonFormField<String>(
-                          value: catId,
-                          dropdownColor: const Color(0xFF1E293B),
-                          style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-                          decoration: InputDecoration(
-                            labelText: 'دسته‌بندی *',
-                            labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
-                            filled: true,
-                            fillColor: const Color(0xFF131C31),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
-                          ),
-                          items: _cats
-                              .map((cat) => DropdownMenuItem<String>(
-                                    value: '${cat['id']}',
-                                    child: Text('${cat['title']}', style: const TextStyle(fontFamily: 'Shabnam')),
-                                  ))
-                              .toList(),
-                          onChanged: (v) {
-                            if (v != null) setS(() => catId = v);
-                          },
-                        ),
+                        flex: 3,
+                        child: Builder(builder: (_) {
+                          final selCat = _cats.firstWhere(
+                            (e) => '${e['id']}' == catId,
+                            orElse: () => _cats.first,
+                          );
+                          return GestureDetector(
+                            onTap: () async {
+                              final picked = await showModalBottomSheet<String>(
+                                context: ctx,
+                                backgroundColor: Colors.transparent,
+                                isScrollControlled: true,
+                                builder: (pCtx) => Container(
+                                  constraints: BoxConstraints(maxHeight: MediaQuery.of(pCtx).size.height * 0.65),
+                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
+                                  decoration: BoxDecoration(
+                                    color: sheetBg,
+                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                                    border: Border(top: BorderSide(color: lineCol)),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Center(
+                                        child: Container(
+                                          width: 42,
+                                          height: 4,
+                                          decoration: BoxDecoration(
+                                            color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+                                            borderRadius: BorderRadius.circular(99),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.video_collection_rounded, color: _igPink, size: 20),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'انتخاب دسته‌بندی ویدیو',
+                                            style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 14.2, fontWeight: FontWeight.w900),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Flexible(
+                                        child: ListView.builder(
+                                          shrinkWrap: true,
+                                          itemCount: _cats.length,
+                                          itemBuilder: (_, i) {
+                                            final cat = _cats[i];
+                                            final id = '${cat['id']}';
+                                            final isSel = id == catId;
+                                            return GestureDetector(
+                                              onTap: () => Navigator.pop(pCtx, id),
+                                              child: AnimatedContainer(
+                                                duration: const Duration(milliseconds: 200),
+                                                margin: const EdgeInsets.only(bottom: 8),
+                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                                decoration: BoxDecoration(
+                                                  color: isSel ? _igPink.withValues(alpha: isDark ? 0.2 : 0.1) : cardBg,
+                                                  borderRadius: BorderRadius.circular(14),
+                                                  border: Border.all(
+                                                    color: isSel ? _igPink : lineCol,
+                                                    width: isSel ? 1.4 : 1,
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    Container(
+                                                      width: 34,
+                                                      height: 34,
+                                                      decoration: BoxDecoration(
+                                                        gradient: const LinearGradient(colors: _igGrad),
+                                                        borderRadius: BorderRadius.circular(10),
+                                                      ),
+                                                      child: const Icon(Icons.folder_rounded, color: Colors.white, size: 17),
+                                                    ),
+                                                    const SizedBox(width: 10),
+                                                    Expanded(
+                                                      child: Text(
+                                                        '${cat['title'] ?? ''}',
+                                                        style: TextStyle(
+                                                          fontFamily: 'Shabnam',
+                                                          color: ink,
+                                                          fontSize: 12.6,
+                                                          fontWeight: isSel ? FontWeight.w900 : FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    AnimatedContainer(
+                                                      duration: const Duration(milliseconds: 180),
+                                                      width: 22,
+                                                      height: 22,
+                                                      decoration: BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color: isSel ? _igPink : Colors.transparent,
+                                                        border: Border.all(color: isSel ? _igPink : subInk),
+                                                      ),
+                                                      child: isSel
+                                                          ? const Icon(Icons.check_rounded, size: 13.5, color: Colors.white)
+                                                          : null,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                              if (picked != null) setS(() => catId = picked);
+                            },
+                            child: Container(
+                              height: 48,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(color: _igPink.withValues(alpha: 0.45), width: 1.2),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(colors: _igGrad),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Icon(Icons.video_collection_rounded, color: Colors.white, size: 15),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('دسته‌بندی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 8.8, color: subInk)),
+                                        Text(
+                                          '${selCat['title'] ?? ''}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: ink),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(Icons.keyboard_arrow_down_rounded, color: subInk, size: 19),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
                       ),
                       const SizedBox(width: 8),
-                      Expanded(child: _darkInput(durationCtrl, 'مدت (مثلاً 01:30)', Icons.timer_outlined)),
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: durationCtrl,
+                          keyboardType: TextInputType.datetime,
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            color: ink,
+                            fontSize: 12.6,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'مدت زمان',
+                            hintText: '01:30',
+                            labelStyle: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 11),
+                            hintStyle: TextStyle(fontFamily: 'Poppins', color: subInk.withValues(alpha: 0.6), fontSize: 11),
+                            prefixIcon: Icon(Icons.timer_outlined, color: subInk, size: 18),
+                            filled: true,
+                            fillColor: cardBg,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: lineCol)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: lineCol)),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  _darkInput(urlCtrl, 'یا لینک مستقیم ویدیو (URL)', Icons.link_rounded),
+                  _darkInput(urlCtrl, 'یا لینک مستقیم ویدیو (URL)', Icons.link_rounded, light: !isDark),
                   const SizedBox(height: 10),
                   // Free / VIP Switch Card
                   GestureDetector(
@@ -475,18 +771,18 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF131C31),
+                        color: cardBg,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: isFree ? const Color(0xFF10B981) : const Color(0xFFF59E0B)),
                       ),
                       child: Row(
                         children: [
-                          Icon(isFree ? Icons.lock_open_rounded : Icons.workspace_premium_rounded, color: isFree ? const Color(0xFF34D399) : const Color(0xFFFBBF24), size: 20),
+                          Icon(isFree ? Icons.lock_open_rounded : Icons.workspace_premium_rounded, color: isFree ? const Color(0xFF10B981) : const Color(0xFFF59E0B), size: 20),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               isFree ? 'محتوای رایگان برای همه کاربران' : 'محتوای ویژه (نیازمند اشتراک ماهانه)',
-                              style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                              style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12, fontWeight: FontWeight.w800),
                             ),
                           ),
                           Switch(value: isFree, activeColor: const Color(0xFF10B981), onChanged: (v) => setS(() => isFree = v)),
@@ -556,8 +852,13 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
     IconData icon, {
     int maxLines = 1,
     bool isPrice = false,
+    bool light = false,
     ValueChanged<String>? onChanged,
   }) {
+    final fg = light ? const Color(0xFF0F172A) : Colors.white;
+    final hintFg = light ? const Color(0xFF64748B) : Colors.white60;
+    final bg = light ? Colors.white : const Color(0xFF131C31);
+    final br = light ? const Color(0xFFE2E8F0) : Colors.white12;
     return TextField(
       controller: ctrl,
       maxLines: maxLines,
@@ -568,19 +869,19 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
       inputFormatters: isPrice ? [_MediaPriceFormatter()] : null,
       style: TextStyle(
         fontFamily: isPrice ? 'Poppins' : 'Shabnam',
-        color: Colors.white,
+        color: fg,
         fontSize: isPrice ? 13 : 12.2,
         fontWeight: isPrice ? FontWeight.w800 : FontWeight.normal,
       ),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
-        prefixIcon: Icon(icon, color: Colors.white54, size: 18),
+        labelStyle: TextStyle(fontFamily: 'Shabnam', color: hintFg, fontSize: 11),
+        prefixIcon: Icon(icon, color: hintFg, size: 18),
         filled: true,
-        fillColor: const Color(0xFF131C31),
+        fillColor: bg,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: br)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: br)),
       ),
     );
   }

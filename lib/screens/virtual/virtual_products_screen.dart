@@ -354,7 +354,12 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                   ),
                                   child: Text(
                                     '${faFormatInt(feats.length)} ویژگی',
-                                    style: TextStyle(fontFamily: 'Shabnam', color: Color(0xFF34D399), fontSize: 9.6, fontWeight: FontWeight.w900),
+                                    style: TextStyle(
+                                      fontFamily: 'Shabnam',
+                                      color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                                      fontSize: 9.6,
+                                      fontWeight: FontWeight.w900,
+                                    ),
                                   ),
                                 ),
                             ],
@@ -399,26 +404,35 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                   margin: const EdgeInsets.only(bottom: 7),
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: innerBg,
+                                    color: isDark ? const Color(0xFF0B1120).withValues(alpha: 0.72) : Colors.white,
                                     borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: lineCol),
+                                    border: Border.all(
+                                      color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                                    ),
+                                    boxShadow: isDark
+                                        ? const []
+                                        : [
+                                            BoxShadow(
+                                              color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
                                   ),
                                   child: Row(
                                     children: [
                                       Container(
-                                        width: 22,
-                                        height: 22,
+                                        width: 24,
+                                        height: 24,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF10B981).withValues(alpha: 0.18),
+                                          color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.2 : 0.14),
                                           shape: BoxShape.circle,
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: const Color(0xFF10B981).withValues(alpha: 0.25),
-                                              blurRadius: 6,
-                                            ),
-                                          ],
                                         ),
-                                        child: const Icon(Icons.check_rounded, color: Color(0xFF34D399), size: 14),
+                                        child: Icon(
+                                          Icons.check_rounded,
+                                          color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                                          size: 14.5,
+                                        ),
                                       ),
                                       const SizedBox(width: 9),
                                       Expanded(
@@ -426,7 +440,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                           feats[fi],
                                           style: TextStyle(
                                             fontFamily: 'Shabnam',
-                                            color: Colors.white,
+                                            color: ink,
                                             fontSize: 11.4,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -571,35 +585,38 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                             child: Row(
                               children: [
                                 Expanded(
-                                  child: TextField(
-                                    controller: accCtrl,
+                                  child: Directionality(
                                     textDirection: isLtr ? TextDirection.ltr : TextDirection.rtl,
-                                    textAlign: isLtr ? TextAlign.left : TextAlign.right,
-                                    cursorColor: accent,
-                                    onChanged: (_) => setS(() {}),
-                                    style: TextStyle(
-                                      fontFamily: isLtr ? 'Poppins' : 'Shabnam',
-                                      color: Colors.white,
-                                      fontSize: 12.6,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    decoration: InputDecoration(
-                                      hintText: smartHint,
-                                      hintStyle: TextStyle(
+                                    child: TextField(
+                                      controller: accCtrl,
+                                      textDirection: isLtr ? TextDirection.ltr : TextDirection.rtl,
+                                      textAlign: isLtr ? TextAlign.left : TextAlign.right,
+                                      cursorColor: accent,
+                                      onChanged: (_) => setS(() {}),
+                                      style: TextStyle(
                                         fontFamily: isLtr ? 'Poppins' : 'Shabnam',
-                                        color: isDark ? Colors.white.withValues(alpha: 0.36) : const Color(0xFF94A3B8),
-                                        fontSize: 11.6,
+                                        color: ink,
+                                        fontSize: 12.6,
+                                        fontWeight: FontWeight.w700,
                                       ),
-                                      filled: true,
-                                      fillColor: Colors.transparent,
-                                      isDense: true,
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      disabledBorder: InputBorder.none,
-                                      errorBorder: InputBorder.none,
-                                      focusedErrorBorder: InputBorder.none,
+                                      decoration: InputDecoration(
+                                        hintText: smartHint,
+                                        hintStyle: TextStyle(
+                                          fontFamily: isLtr ? 'Poppins' : 'Shabnam',
+                                          color: isDark ? Colors.white.withValues(alpha: 0.36) : const Color(0xFF94A3B8),
+                                          fontSize: 11.6,
+                                        ),
+                                        filled: true,
+                                        fillColor: Colors.transparent,
+                                        isDense: true,
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        disabledBorder: InputBorder.none,
+                                        errorBorder: InputBorder.none,
+                                        focusedErrorBorder: InputBorder.none,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -727,7 +744,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text('کسر از کیف‌پول:', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10.5)),
-                                    Text(deduct > 0 ? '- ${faFormatInt(deduct)} تومان' : '۰ تومان', style: TextStyle(fontFamily: 'Shabnam', color: deduct > 0 ? const Color(0xFF34D399) : Colors.white54, fontSize: 11, fontWeight: FontWeight.w800)),
+                                    Text(deduct > 0 ? '- ${faFormatInt(deduct)} تومان' : '۰ تومان', style: TextStyle(fontFamily: 'Shabnam', color: deduct > 0 ? (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)) : subInk, fontSize: 11, fontWeight: FontWeight.w800)),
                                   ],
                                 ),
                                 Divider(color: lineCol, height: 12),
@@ -1031,11 +1048,21 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                   const SizedBox(height: 14),
                   KaraGlowPayButton(
                     loading: buying,
-                    icon: isFree ? Icons.card_giftcard_rounded : (needGateway ? Icons.payments_rounded : Icons.account_balance_wallet_rounded),
+                    icon: isFree
+                        ? Icons.card_giftcard_rounded
+                        : (needGateway
+                            ? (selGateway == 'card' && receiptUrl.isEmpty
+                                ? Icons.upload_file_rounded
+                                : Icons.payments_rounded)
+                            : Icons.account_balance_wallet_rounded),
                     colors: isFree
                         ? const [Color(0xFF059669), Color(0xFF10B981)]
                         : (needGateway
-                            ? [selMeta.color, Color.lerp(selMeta.color, const Color(0xFF1E1B4B), 0.35)!]
+                            ? (selGateway == 'card' && receiptUrl.isEmpty
+                                ? const [Color(0xFF64748B), Color(0xFF475569)]
+                                : (selGateway == 'card'
+                                    ? const [Color(0xFF059669), Color(0xFF0284C7)]
+                                    : [selMeta.color, Color.lerp(selMeta.color, const Color(0xFF1E1B4B), 0.35)!]))
                             : const [Color(0xFF059669), Color(0xFF0D9488)]),
                     label: buying
                         ? 'در حال ثبت سفارش...'
@@ -1043,7 +1070,9 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                             ? 'ثبت و دریافت رایگان محصول'
                             : (needGateway
                                 ? (selGateway == 'card'
-                                    ? 'ثبت رسید و پرداخت ${faFormatInt(payable)} تومان'
+                                    ? (receiptUrl.isEmpty
+                                        ? 'ابتدا تصویر رسید را آپلود کنید'
+                                        : 'پرداخت ${faFormatInt(payable)} تومان')
                                     : 'پرداخت ${faFormatInt(payable)} تومان با ${selMeta.label}')
                                 : 'پرداخت آنی با کیف‌پول کارا')),
                     onTap: buying
@@ -1633,25 +1662,78 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Wrap(
-                                        spacing: 5,
-                                        runSpacing: 4,
+                                        spacing: 6,
+                                        runSpacing: 5,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
                                         children: [
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 2.5),
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                                             decoration: BoxDecoration(
-                                              color: meta.grad.first.withValues(alpha: 0.12),
-                                              borderRadius: BorderRadius.circular(7),
+                                              color: meta.grad.first.withValues(alpha: c.isDark ? 0.18 : 0.10),
+                                              borderRadius: BorderRadius.circular(99),
+                                              border: Border.all(
+                                                color: meta.grad.first.withValues(alpha: 0.34),
+                                                width: 0.9,
+                                              ),
                                             ),
-                                            child: Text(meta.label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.2, fontWeight: FontWeight.w900, color: meta.grad.first)),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(meta.icon, size: 11.5, color: meta.grad.first),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  meta.label,
+                                                  style: TextStyle(
+                                                    fontFamily: 'Shabnam',
+                                                    fontSize: 9.2,
+                                                    fontWeight: FontWeight.w900,
+                                                    color: meta.grad.first,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                           if (badge.isNotEmpty)
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 2.5),
-                                              decoration: BoxDecoration(
-                                                gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEA580C)]),
-                                                borderRadius: BorderRadius.circular(7),
-                                              ),
-                                              child: Text(badge, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white)),
+                                            AnimatedBuilder(
+                                              animation: _heroAnim,
+                                              builder: (_, __) {
+                                                final pulse = 0.5 + 0.5 * ((_heroAnim.value * 2 - 1).abs());
+                                                return Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 3.5),
+                                                  decoration: BoxDecoration(
+                                                    gradient: const LinearGradient(
+                                                      colors: [Color(0xFFF59E0B), Color(0xFFEF4444)],
+                                                      begin: Alignment.topRight,
+                                                      end: Alignment.bottomLeft,
+                                                    ),
+                                                    borderRadius: BorderRadius.circular(99),
+                                                    border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 0.8),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: const Color(0xFFEF4444).withValues(alpha: 0.22 + pulse * 0.24),
+                                                        blurRadius: 6 + pulse * 6,
+                                                        offset: const Offset(0, 2),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      const Icon(Icons.local_fire_department_rounded, size: 11.5, color: Colors.white),
+                                                      const SizedBox(width: 3),
+                                                      Text(
+                                                        badge,
+                                                        style: const TextStyle(
+                                                          fontFamily: 'Shabnam',
+                                                          fontSize: 9.1,
+                                                          fontWeight: FontWeight.w900,
+                                                          color: Colors.white,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                              },
                                             ),
                                         ],
                                       ),
@@ -1872,6 +1954,14 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
 
   @override
   Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
+    final sheetBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
+    final cardBg = isDark ? const Color(0xFF131C31) : Colors.white;
+    final innerBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9);
+    final ink = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subInk = isDark ? Colors.white.withValues(alpha: 0.6) : const Color(0xFF64748B);
+    final lineCol = isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0);
     final filters = [
       ('all', 'همه'),
       ('pending', 'در انتظار'),
@@ -1884,16 +1974,16 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-      decoration: const BoxDecoration(
-        color: Color(0xFF0B1120),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-        border: Border(top: BorderSide(color: Colors.white12)),
+      decoration: BoxDecoration(
+        color: sheetBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        border: Border(top: BorderSide(color: lineCol)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+          Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)))),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -1911,7 +2001,7 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('پیگیری زنده سفارش‌ها', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+                    Text('پیگیری زنده سفارش‌ها', style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 15, fontWeight: FontWeight.w900)),
                     Row(
                       children: [
                         Container(
@@ -1924,7 +2014,7 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                           ),
                         ),
                         const SizedBox(width: 5),
-                        Text('همگام‌سازی خودکار با پنل مدیریت', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.6), fontSize: 9.8)),
+                        Text('همگام‌سازی خودکار با پنل مدیریت', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.8)),
                       ],
                     ),
                   ],
@@ -1935,10 +2025,10 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                 child: Container(
                   width: 36,
                   height: 36,
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(11)),
+                  decoration: BoxDecoration(color: innerBg, borderRadius: BorderRadius.circular(11), border: Border.all(color: lineCol)),
                   child: _refreshing
-                      ? const Padding(padding: EdgeInsets.all(9), child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.refresh_rounded, color: Colors.white, size: 19),
+                      ? Padding(padding: const EdgeInsets.all(9), child: CircularProgressIndicator(strokeWidth: 2, color: c.primary))
+                      : Icon(Icons.refresh_rounded, color: ink, size: 19),
                 ),
               ),
             ],
@@ -1962,14 +2052,14 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                     margin: const EdgeInsets.only(left: 7, bottom: 10),
                     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
                     decoration: BoxDecoration(
-                      color: sel ? col : const Color(0xFF131C31),
+                      color: sel ? col : cardBg,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: sel ? col : Colors.white12),
+                      border: Border.all(color: sel ? col : lineCol),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(f.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: sel ? Colors.white : Colors.white70)),
+                        Text(f.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: sel ? Colors.white : subInk)),
                         const SizedBox(width: 5),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1),
@@ -1984,13 +2074,13 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
             ),
           ),
           if (shown.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 38),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 38),
               child: Column(
                 children: [
-                  Icon(Icons.inventory_2_outlined, color: Colors.white24, size: 46),
-                  SizedBox(height: 8),
-                  Text('سفارشی در این بخش یافت نشد', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 12.8, fontWeight: FontWeight.w800)),
+                  Icon(Icons.inventory_2_outlined, color: subInk, size: 46),
+                  const SizedBox(height: 8),
+                  Text('سفارشی در این بخش یافت نشد', style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.8, fontWeight: FontWeight.w800)),
                 ],
               ),
             )
@@ -2013,7 +2103,7 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                     duration: const Duration(milliseconds: 280),
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF131C31),
+                      color: cardBg,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: sm.color.withValues(alpha: 0.5), width: 1.25),
                       boxShadow: [BoxShadow(color: sm.color.withValues(alpha: 0.14), blurRadius: 14, offset: const Offset(0, 5))],
@@ -2038,9 +2128,9 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(code, style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 11.4, fontWeight: FontWeight.w800)),
+                                    Text(code, style: TextStyle(fontFamily: 'Poppins', color: ink, fontSize: 11.4, fontWeight: FontWeight.w800)),
                                     const SizedBox(width: 4),
-                                    const Icon(Icons.copy_rounded, color: Colors.white54, size: 12.5),
+                                    Icon(Icons.copy_rounded, color: subInk, size: 12.5),
                                   ],
                                 ),
                               ),
@@ -2073,12 +2163,12 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                                   Expanded(
                                     child: Text(
                                       '${o['product_title'] ?? ''}',
-                                      style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
+                                      style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 14, fontWeight: FontWeight.w900),
                                     ),
                                   ),
                                   Text(
                                     '${faFormatInt(int.tryParse('${o['price'] ?? 0}') ?? 0)} ت',
-                                    style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF34D399), fontSize: 12.6, fontWeight: FontWeight.w900),
+                                    style: TextStyle(fontFamily: 'Shabnam', color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669), fontSize: 12.6, fontWeight: FontWeight.w900),
                                   ),
                                 ],
                               ),
@@ -2105,16 +2195,16 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                                             height: 28,
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              color: sm.step >= s.$1 ? sm.color : Colors.white.withValues(alpha: 0.08),
+                                              color: sm.step >= s.$1 ? sm.color : innerBg,
                                               border: Border.all(
-                                                color: sm.step >= s.$1 ? Colors.white.withValues(alpha: 0.8) : Colors.white24,
+                                                color: sm.step >= s.$1 ? Colors.white : lineCol,
                                                 width: 1.4,
                                               ),
                                               boxShadow: sm.step == s.$1
                                                   ? [BoxShadow(color: sm.color.withValues(alpha: 0.65), blurRadius: 10)]
                                                   : const [],
                                             ),
-                                            child: Icon(s.$3, color: sm.step >= s.$1 ? Colors.white : Colors.white38, size: 14.5),
+                                            child: Icon(s.$3, color: sm.step >= s.$1 ? Colors.white : subInk, size: 14.5),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
@@ -2123,7 +2213,7 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                                               fontFamily: 'Shabnam',
                                               fontSize: 9.2,
                                               fontWeight: sm.step >= s.$1 ? FontWeight.w900 : FontWeight.w600,
-                                              color: sm.step >= s.$1 ? Colors.white : Colors.white38,
+                                              color: sm.step >= s.$1 ? ink : subInk,
                                             ),
                                           ),
                                         ],
@@ -2134,7 +2224,7 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                                             height: 3.5,
                                             margin: const EdgeInsets.only(bottom: 18, left: 4, right: 4),
                                             decoration: BoxDecoration(
-                                              color: sm.step > s.$1 ? sm.color : Colors.white12,
+                                              color: sm.step > s.$1 ? sm.color : lineCol,
                                               borderRadius: BorderRadius.circular(99),
                                             ),
                                           ),
@@ -2148,7 +2238,7 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF0B1120),
+                                    color: innerBg,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
                                   ),
@@ -2161,12 +2251,124 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                                           acc,
                                           textDirection: isLtrAcc ? TextDirection.ltr : TextDirection.rtl,
                                           textAlign: isLtrAcc ? TextAlign.left : TextAlign.right,
-                                          style: const TextStyle(fontFamily: 'Poppins', color: Color(0xFF7DD3FC), fontSize: 11.4, fontWeight: FontWeight.w700),
+                                          style: TextStyle(fontFamily: 'Poppins', color: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7), fontSize: 11.4, fontWeight: FontWeight.w700),
                                         ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      GestureDetector(
+                                        onTap: () {
+                                          Clipboard.setData(ClipboardData(text: acc));
+                                          karaToast(context, 'اطلاعات سفارش کپی شد');
+                                        },
+                                        child: Icon(Icons.copy_rounded, size: 14.5, color: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7)),
                                       ),
                                     ],
                                   ),
                                 ),
+                              ],
+                              if ('${o['delivery_file_url'] ?? ''}'.trim().isNotEmpty) ...[
+                                Builder(builder: (_) {
+                                  final rawF = '${o['delivery_file_url']}'.trim();
+                                  final base = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+                                  final fullUrl = (rawF.startsWith('http://') || rawF.startsWith('https://'))
+                                      ? rawF
+                                      : (rawF.startsWith('/') ? '$base$rawF' : '$base/$rawF');
+                                  final fName = '${o['delivery_file_name'] ?? ''}'.trim().isNotEmpty
+                                      ? '${o['delivery_file_name']}'
+                                      : rawF.split('/').last;
+                                  final fSize = '${o['delivery_file_size'] ?? ''}'.trim();
+                                  final dotIdx = fName.lastIndexOf('.');
+                                  final ext = (dotIdx >= 0 && dotIdx < fName.length - 1)
+                                      ? fName.substring(dotIdx + 1).toUpperCase().substring(0, (fName.length - dotIdx - 1).clamp(1, 5))
+                                      : 'FILE';
+                                  return Container(
+                                    margin: const EdgeInsets.only(top: 10),
+                                    padding: const EdgeInsets.all(11),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [Color(0xFF0E7490), Color(0xFF0F172A)],
+                                        begin: Alignment.topRight,
+                                        end: Alignment.bottomLeft,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: const Color(0xFF22D3EE).withValues(alpha: 0.55)),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF06B6D4).withValues(alpha: 0.25),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 38,
+                                              height: 38,
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withValues(alpha: 0.16),
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: Center(
+                                                child: Text(
+                                                  ext,
+                                                  style: const TextStyle(fontFamily: 'Poppins', color: Color(0xFF67E8F9), fontSize: 9.2, fontWeight: FontWeight.w900),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 9),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    fName,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    textDirection: TextDirection.ltr,
+                                                    textAlign: TextAlign.left,
+                                                    style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 11.4, fontWeight: FontWeight.w800),
+                                                  ),
+                                                  Text(
+                                                    fSize.isNotEmpty ? 'آماده دانلود آنی • $fSize' : 'آماده دانلود آنی',
+                                                    style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.78), fontSize: 9.6),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 9),
+                                        GestureDetector(
+                                          onTap: () async {
+                                            final uri = Uri.tryParse(fullUrl);
+                                            if (uri != null) {
+                                              await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                            }
+                                          },
+                                          child: Container(
+                                            height: 38,
+                                            decoration: BoxDecoration(
+                                              gradient: const LinearGradient(colors: [Color(0xFF06B6D4), Color(0xFF10B981)]),
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: const Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(Icons.download_rounded, color: Colors.white, size: 17),
+                                                SizedBox(width: 6),
+                                                Text('دانلود فوری فایل', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.6, fontWeight: FontWeight.w900)),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
                               ],
                               if (note.isNotEmpty) ...[
                                 const SizedBox(height: 9),
@@ -2188,7 +2390,7 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                                           children: [
                                             Text('پیام پشتیبانی کارا', style: TextStyle(fontFamily: 'Shabnam', color: sm.color, fontSize: 9.8, fontWeight: FontWeight.w900)),
                                             const SizedBox(height: 2),
-                                            Text(note, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.2, height: 1.45)),
+                                            Text(note, style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11.2, height: 1.45)),
                                           ],
                                         ),
                                       ),
