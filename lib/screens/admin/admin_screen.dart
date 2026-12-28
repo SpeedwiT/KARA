@@ -23,6 +23,7 @@ import '../stay/stay_wizard_screen.dart';
 import 'kara_sms_panel.dart';
 import 'kara_forms_admin.dart';
 import 'kara_media_admin.dart';
+import 'kara_virtual_admin.dart';
 
 /// پنل مدیریت کارا — the app's full-ownership admin panel.
 ///
@@ -419,7 +420,7 @@ class _AdminShellState extends State<_AdminShell> {
   }
 
   static const _drawerIndices = <int>[0, 17, 7, 12, 13, 8, 9, 10];
-  static const _homeIndices = <int>[1, 2, 16, 15, 3, 4, 6, 11, 14, 18];
+  static const _homeIndices = <int>[1, 2, 16, 15, 3, 4, 6, 11, 14, 18, 19];
 
   static const _tabList = <_AdminTab>[
     _AdminTab('داشبورد مدیریت', Icons.dashboard_rounded),
@@ -441,6 +442,7 @@ class _AdminShellState extends State<_AdminShell> {
     _AdminTab('سفارش‌ها', Icons.inventory_2_rounded),
     _AdminTab('رهگیری کد پیگیری', Icons.track_changes_rounded),
     _AdminTab('بنرهای صفحه اصلی', Icons.view_carousel_rounded),
+    _AdminTab('محصولات مجازی', Icons.auto_awesome_rounded),
   ];
 
   static const _tileColors = <Color>[
@@ -463,6 +465,7 @@ class _AdminShellState extends State<_AdminShell> {
     Color(0xFF0EA5E9),
     Color(0xFF8B5CF6),
     Color(0xFFF43F5E),
+    Color(0xFF7C3AED),
   ];
 
   Widget _currentBody() {
@@ -503,6 +506,8 @@ class _AdminShellState extends State<_AdminShell> {
         return const _TrackingTab();
       case 18:
         return const _HomeBannersAdminTab();
+      case 19:
+        return const KaraVirtualAdminPanel();
       default:
         return _AdminDashboardHome(
           tabs: _tabList,

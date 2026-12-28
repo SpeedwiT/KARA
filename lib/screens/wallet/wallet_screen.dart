@@ -3624,15 +3624,26 @@ class _MyCardSheetState extends State<_MyCardSheet> {
   final _shebaCtrl = TextEditingController();
   bool _loading = true;
   bool _saving = false;
+  bool _bankManuallyEdited = false;
+  bool _hasSavedCard = false;
+  bool _editing = true;
 
   static const _binBanks = <String, ({String name, List<Color> grad})>{
+    // 8-digit specific BINs (checked first)
+    '62198619': (name: 'بلوبانک', grad: [Color(0xFF1D4ED8), Color(0xFF38BDF8)]),
+    '62198618': (name: 'بلوبانک', grad: [Color(0xFF1D4ED8), Color(0xFF38BDF8)]),
+    // 6-digit Iranian bank BINs
     '603799': (name: 'بانک ملی', grad: [Color(0xFF0C4A6E), Color(0xFF0284C7)]),
     '589210': (name: 'بانک سپه', grad: [Color(0xFF7C2D12), Color(0xFFEA580C)]),
     '610433': (name: 'بانک ملت', grad: [Color(0xFF7F1D1D), Color(0xFFDC2626)]),
+    '991975': (name: 'بانک ملت', grad: [Color(0xFF7F1D1D), Color(0xFFDC2626)]),
     '603769': (name: 'بانک صادرات', grad: [Color(0xFF1E3A8A), Color(0xFF2563EB)]),
-    '621986': (name: 'بانک سامان / بلو', grad: [Color(0xFF0E7490), Color(0xFF06B6D4)]),
+    '621986': (name: 'بانک سامان', grad: [Color(0xFF0E7490), Color(0xFF06B6D4)]),
     '502229': (name: 'بانک پاسارگاد', grad: [Color(0xFF0F172A), Color(0xFFD97706)]),
+    '639347': (name: 'بانک پاسارگاد', grad: [Color(0xFF0F172A), Color(0xFFD97706)]),
     '622106': (name: 'بانک پارسیان', grad: [Color(0xFF78350F), Color(0xFFB45309)]),
+    '639194': (name: 'بانک پارسیان', grad: [Color(0xFF78350F), Color(0xFFB45309)]),
+    '627884': (name: 'بانک پارسیان', grad: [Color(0xFF78350F), Color(0xFFB45309)]),
     '603770': (name: 'بانک کشاورزی', grad: [Color(0xFF14532D), Color(0xFF16A34A)]),
     '628023': (name: 'بانک مسکن', grad: [Color(0xFF9A3412), Color(0xFFF97316)]),
     '589463': (name: 'بانک رفاه', grad: [Color(0xFF312E81), Color(0xFF4F46E5)]),
@@ -3644,11 +3655,28 @@ class _MyCardSheetState extends State<_MyCardSheet> {
     '606373': (name: 'قرض‌الحسنه مهر ایران', grad: [Color(0xFF064E3B), Color(0xFF10B981)]),
     '639346': (name: 'بانک سینا', grad: [Color(0xFF172554), Color(0xFF1D4ED8)]),
     '502806': (name: 'بانک شهر', grad: [Color(0xFF831843), Color(0xFFDB2777)]),
+    '504706': (name: 'بانک شهر', grad: [Color(0xFF831843), Color(0xFFDB2777)]),
     '505416': (name: 'بانک گردشگری', grad: [Color(0xFF134E4A), Color(0xFF0D9488)]),
     '627760': (name: 'پست بانک', grad: [Color(0xFF065F46), Color(0xFF059669)]),
     '627488': (name: 'بانک کارآفرین', grad: [Color(0xFF14532D), Color(0xFF15803D)]),
+    '502910': (name: 'بانک کارآفرین', grad: [Color(0xFF14532D), Color(0xFF15803D)]),
     '502908': (name: 'توسعه تعاون', grad: [Color(0xFF1E3A8A), Color(0xFF0EA5E9)]),
     '505785': (name: 'بانک ایران‌زمین', grad: [Color(0xFF581C87), Color(0xFF9333EA)]),
+    '502938': (name: 'بانک دی', grad: [Color(0xFF164E63), Color(0xFF06B6D4)]),
+    '585947': (name: 'بانک خاورمیانه', grad: [Color(0xFF78350F), Color(0xFFD97706)]),
+    '505809': (name: 'بانک خاورمیانه', grad: [Color(0xFF78350F), Color(0xFFD97706)]),
+    '639607': (name: 'بانک سرمایه', grad: [Color(0xFF334155), Color(0xFF64748B)]),
+    '627648': (name: 'توسعه صادرات', grad: [Color(0xFF0F766E), Color(0xFF14B8A6)]),
+    '627961': (name: 'صنعت و معدن', grad: [Color(0xFF1E293B), Color(0xFF475569)]),
+    '627381': (name: 'بانک انصار (سپه)', grad: [Color(0xFF7C2D12), Color(0xFFEA580C)]),
+    '639599': (name: 'بانک قوامین (سپه)', grad: [Color(0xFF7C2D12), Color(0xFFEA580C)]),
+    '636949': (name: 'بانک حکمت (سپه)', grad: [Color(0xFF7C2D12), Color(0xFFEA580C)]),
+    '639370': (name: 'مهر اقتصاد (سپه)', grad: [Color(0xFF7C2D12), Color(0xFFEA580C)]),
+    '505801': (name: 'بانک کوثر (سپه)', grad: [Color(0xFF7C2D12), Color(0xFFEA580C)]),
+    '606256': (name: 'موسسه ملل', grad: [Color(0xFF1E3A8A), Color(0xFF3B82F6)]),
+    '628157': (name: 'موسسه توسعه', grad: [Color(0xFF312E81), Color(0xFF6366F1)]),
+    '507677': (name: 'موسسه نور', grad: [Color(0xFF4C1D95), Color(0xFF8B5CF6)]),
+    '636795': (name: 'بانک مرکزی', grad: [Color(0xFF0F172A), Color(0xFF334155)]),
   };
 
   @override
@@ -3670,6 +3698,10 @@ class _MyCardSheetState extends State<_MyCardSheet> {
   String get _digits => _numCtrl.text.replaceAll(RegExp(r'\D'), '');
 
   ({String name, List<Color> grad})? get _detectedBank {
+    if (_digits.length >= 8) {
+      final b8 = _binBanks[_digits.substring(0, 8)];
+      if (b8 != null) return b8;
+    }
     if (_digits.length >= 6) {
       return _binBanks[_digits.substring(0, 6)];
     }
@@ -3702,6 +3734,10 @@ class _MyCardSheetState extends State<_MyCardSheet> {
         _holderCtrl.text = '${card['holder_name'] ?? _holderCtrl.text}';
         _bankCtrl.text = '${card['bank_name'] ?? ''}';
         _shebaCtrl.text = '${card['sheba'] ?? ''}';
+        if (rawNum.replaceAll(RegExp(r'\D'), '').length == 16) {
+          _hasSavedCard = true;
+          _editing = false;
+        }
       }
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
@@ -3732,7 +3768,11 @@ class _MyCardSheetState extends State<_MyCardSheet> {
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       karaToast(context, 'مشخصات کارت بانکی شما با موفقیت ثبت شد.');
-      Navigator.pop(context);
+      setState(() {
+        _hasSavedCard = true;
+        _editing = false;
+        _bankCtrl.text = bank;
+      });
     } catch (e) {
       if (mounted) karaToast(context, 'خطا در ذخیره: $e', error: true);
     } finally {
@@ -3858,6 +3898,98 @@ class _MyCardSheetState extends State<_MyCardSheet> {
                   padding: EdgeInsets.symmetric(vertical: 28),
                   child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                 )
+              else if (!_editing && _hasSavedCard) ...[
+                // Sleek View-Only Mode (card details + framed Edit button)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: c.cardBorder),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.verified_rounded, size: 17, color: const Color(0xFF10B981)),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              'کارت بانکی تأیید و ثبت‌شده',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: _digits));
+                              karaToast(context, 'شماره کارت کپی شد.');
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: c.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.copy_rounded, size: 12.5, color: c.primary),
+                                  const SizedBox(width: 4),
+                                  Text('کپی شماره', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w800, color: c.primary)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_shebaCtrl.text.trim().isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.7)),
+                        const SizedBox(height: 9),
+                        Row(
+                          children: [
+                            Text('شماره شبا:', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _shebaCtrl.text.trim(),
+                                textDirection: TextDirection.ltr,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: 'Poppins', fontSize: 11.2, fontWeight: FontWeight.w700, color: c.textPrimary),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => setState(() => _editing = true),
+                  child: Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: c.primary.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.primary.withValues(alpha: 0.42), width: 1.3),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.edit_rounded, size: 18, color: c.primary),
+                        const SizedBox(width: 8),
+                        Text(
+                          'ویرایش اطلاعات کارت',
+                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.primary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ]
               else ...[
                 // Card number input
                 _cardField(
@@ -3871,8 +4003,11 @@ class _MyCardSheetState extends State<_MyCardSheet> {
                   formatters: [_BankCardDashFormatter()],
                   onChanged: (_) {
                     final det = _detectedBank;
-                    if (det != null && _bankCtrl.text.trim().isEmpty) {
+                    if (det != null) {
                       _bankCtrl.text = det.name;
+                      _bankManuallyEdited = false;
+                    } else if (!_bankManuallyEdited && _digits.length < 6) {
+                      _bankCtrl.clear();
                     }
                     setState(() {});
                   },
@@ -3896,7 +4031,10 @@ class _MyCardSheetState extends State<_MyCardSheet> {
                         label: 'نام بانک',
                         hint: 'تشخیص خودکار',
                         icon: Icons.account_balance_rounded,
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (_) {
+                          _bankManuallyEdited = _bankCtrl.text.trim().isNotEmpty;
+                          setState(() {});
+                        },
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -3914,22 +4052,44 @@ class _MyCardSheetState extends State<_MyCardSheet> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: _saving ? null : _save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: c.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  icon: _saving
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.verified_rounded, size: 19),
-                  label: Text(
-                    _saving ? 'در حال ذخیره...' : 'ثبت و ذخیره مشخصات کارت',
-                    style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900),
-                  ),
+                Row(
+                  children: [
+                    if (_hasSavedCard) ...[
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _saving ? null : () => setState(() => _editing = false),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: c.textSecondary,
+                            side: BorderSide(color: c.cardBorder),
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: const Text('انصراف', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        onPressed: _saving ? null : _save,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: c.primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        icon: _saving
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.verified_rounded, size: 19),
+                        label: Text(
+                          _saving ? 'در حال ذخیره...' : (_hasSavedCard ? 'ذخیره تغییرات' : 'ثبت و ذخیره مشخصات کارت'),
+                          style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ],

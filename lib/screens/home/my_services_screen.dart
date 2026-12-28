@@ -43,9 +43,14 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
       (() async {
         try {
           final res = await api.get('/api/vpn/subscription');
-          final raw = (res['services'] as List?) ?? const [];
+          final raw = (res['items'] as List?) ?? (res['services'] as List?) ?? const [];
           for (final e in raw) {
-            if (e is Map) vpnList.add(Map<String, dynamic>.from(e));
+            if (e is Map) {
+              final m = Map<String, dynamic>.from(e);
+              if ('${m['status'] ?? ''}'.toLowerCase() != 'cancelled') {
+                vpnList.add(m);
+              }
+            }
           }
         } catch (_) {}
       })(),
@@ -255,35 +260,102 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Smart Animated Filter Bar
+              // Smart Animated Category Grid Dock (zero clipping, crisp & luxury)
               Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: c.card,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: c.cardBorder),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05), blurRadius: 14, offset: const Offset(0, 4)),
+                  ],
                 ),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: tabs.map((t) {
-                      final isSel = _filter == t.id;
+                child: Column(
+                  children: [
+                    // Full-width "همه" top pill
+                    Builder(builder: (context) {
+                      final allTab = tabs.first;
+                      final isSel = _filter == allTab.id;
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
-                          if (_filter == t.id) return;
+                          if (_filter == allTab.id) return;
                           HapticFeedback.selectionClick();
-                          setState(() => _filter = t.id);
+                          setState(() => _filter = allTab.id);
                         },
-                        child: AnimatedScale(
-                          scale: isSel ? 1.0 : 0.96,
-                          duration: const Duration(milliseconds: 200),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            gradient: isSel
+                                ? LinearGradient(colors: [allTab.color, const Color(0xFFF43F5E)])
+                                : null,
+                            color: isSel ? null : c.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isSel ? allTab.color.withValues(alpha: 0.6) : c.cardBorder,
+                            ),
+                            boxShadow: isSel
+                                ? [BoxShadow(color: allTab.color.withValues(alpha: 0.30), blurRadius: 10, offset: const Offset(0, 3))]
+                                : const [],
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(allTab.icon, size: 18, color: isSel ? Colors.white : allTab.color),
+                              const SizedBox(width: 8),
+                              Text(
+                                'نمایش همه سرویس‌ها و سفارش‌ها',
+                                style: TextStyle(
+                                  fontFamily: 'Shabnam',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: isSel ? Colors.white : c.textPrimary,
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isSel ? Colors.white.withValues(alpha: 0.24) : allTab.color.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  faFormatInt(allTab.count),
+                                  style: TextStyle(
+                                    fontFamily: 'Shabnam',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: isSel ? Colors.white : allTab.color,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 8),
+                    // 2x2 Category cards (never clipped!)
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      childAspectRatio: 2.75,
+                      children: tabs.skip(1).map((t) {
+                        final isSel = _filter == t.id;
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            if (_filter == t.id) return;
+                            HapticFeedback.selectionClick();
+                            setState(() => _filter = t.id);
+                          },
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 240),
-                            curve: Curves.easeOutCubic,
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            duration: const Duration(milliseconds: 220),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
                               gradient: isSel
                                   ? LinearGradient(colors: [t.color, t.color.withValues(alpha: 0.78)])
@@ -291,38 +363,49 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                               color: isSel ? null : c.surface,
                               borderRadius: BorderRadius.circular(13),
                               border: Border.all(
-                                color: isSel ? t.color.withValues(alpha: 0.6) : c.cardBorder,
+                                color: isSel ? t.color.withValues(alpha: 0.65) : c.cardBorder,
+                                width: isSel ? 1.3 : 1,
                               ),
                               boxShadow: isSel
-                                  ? [BoxShadow(color: t.color.withValues(alpha: 0.32), blurRadius: 10, offset: const Offset(0, 3))]
+                                  ? [BoxShadow(color: t.color.withValues(alpha: 0.30), blurRadius: 10, offset: const Offset(0, 3))]
                                   : const [],
                             ),
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(t.icon, size: 15, color: isSel ? Colors.white : t.color),
-                                const SizedBox(width: 6),
-                                Text(
-                                  t.label,
-                                  style: TextStyle(
-                                    fontFamily: 'Shabnam',
-                                    fontSize: 11.2,
-                                    fontWeight: FontWeight.w800,
-                                    color: isSel ? Colors.white : c.textPrimary,
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: isSel ? Colors.white.withValues(alpha: 0.22) : t.color.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: Icon(t.icon, size: 16, color: isSel ? Colors.white : t.color),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    t.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Shabnam',
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: isSel ? Colors.white : c.textPrimary,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: isSel ? Colors.white.withValues(alpha: 0.24) : t.color.withValues(alpha: 0.12),
+                                    color: isSel ? Colors.white.withValues(alpha: 0.26) : t.color.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(99),
                                   ),
                                   child: Text(
                                     faFormatInt(t.count),
                                     style: TextStyle(
                                       fontFamily: 'Shabnam',
-                                      fontSize: 10,
+                                      fontSize: 10.5,
                                       fontWeight: FontWeight.w900,
                                       color: isSel ? Colors.white : t.color,
                                     ),
@@ -331,10 +414,10 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                               ],
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 16),
@@ -405,7 +488,11 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     final stLabel = isActive ? 'فعال' : (st == 'pending' ? 'در انتظار' : 'منقضی / غیرفعال');
     final title = '${s['title'] ?? s['plan_name'] ?? 'سرویس قندشکن'}';
     final username = '${s['username'] ?? s['code'] ?? ''}'.trim();
-    final proto = '${s['protocol'] ?? 'VPN'}'.toUpperCase();
+    final rawProtos = s['protocols'];
+    final proto = rawProtos is List && rawProtos.isNotEmpty
+        ? rawProtos.map((e) => '$e'.toUpperCase()).join(' • ')
+        : '${s['protocol'] ?? 'VPN'}'.toUpperCase();
+    final remDays = num.tryParse('${s['remaining_days'] ?? ''}')?.toInt();
     final usedGb = (num.tryParse('${s['used_gb'] ?? 0}') ?? 0).toDouble();
     final limitGb = (num.tryParse('${s['data_limit_gb'] ?? 0}') ?? 0).toDouble();
     final ratio = limitGb > 0 ? (usedGb / limitGb).clamp(0.0, 1.0) : 0.0;
@@ -423,6 +510,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         if (username.isNotEmpty) _kv(c, 'نام کاربری', username, ltr: true, onCopy: () => _copy(username, 'نام کاربری')),
         _kv(c, 'پروتکل', proto, ltr: true),
         if (limitGb > 0) _kv(c, 'مصرف ترافیک', '${faDigits(usedGb.toStringAsFixed(1))} از ${faDigits(limitGb.toStringAsFixed(0))} GB'),
+        if (remDays != null && remDays >= 0) _kv(c, 'اعتبار باقی‌مانده', '${faFormatInt(remDays)} روز', valueColor: remDays <= 3 ? const Color(0xFFEF4444) : const Color(0xFF10B981)),
         if (expires.isNotEmpty) _kv(c, 'تاریخ انقضا', faDigits(expires)),
       ],
       footer: Column(

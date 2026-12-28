@@ -11,6 +11,7 @@ import '../../utils/fa_digits.dart';
 import '../../widgets/kara_pay_logo.dart';
 import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_update_banner.dart';
+import '../virtual/virtual_products_screen.dart';
 import 'my_services_screen.dart';
 
 /// صفحه اصلی کارا — طراحی مدرن و روان الهام‌گرفته از سبک «آپ» (Asan Pardakht)
@@ -557,6 +558,15 @@ class _HomeScreenState extends State<HomeScreen> {
         color: const Color(0xFFFBBF24),
         customLogo: KaraModuleLogo.rates(size: 46, showBorderGlow: true),
         onTap: () => _openRoute('/rates'),
+      ),
+      _ServiceTileData(
+        label: 'محصولات مجازی',
+        icon: Icons.auto_awesome_rounded,
+        color: const Color(0xFF7C3AED),
+        badge: 'جدید',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const VirtualProductsScreen()),
+        ),
       ),
     ];
 

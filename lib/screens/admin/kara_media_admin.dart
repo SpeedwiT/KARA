@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
-import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 
-/// پنل مدیریت حرفه‌ای و انیمیشنی بخش مولتی‌مدیا (آرشیو فیلم، کلیپ و اشتراک ماهانه)
+/// Instagram Creator Studio–style Multimedia Admin Panel:
+/// - Upload videos directly from Gallery (Web & Android) + Cover thumbnail
+/// - Full caption, duration, Free/VIP toggle, and category assignment
+/// - Sleek Category manager with live counts & Instagram-style video grid
 class KaraMediaAdminPanel extends StatefulWidget {
   const KaraMediaAdminPanel({super.key});
 
@@ -17,18 +20,19 @@ class KaraMediaAdminPanel extends StatefulWidget {
 }
 
 class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
-  static const _mediaPink = Color(0xFFEC4899);
-  static const _mediaPurple = Color(0xFF8B5CF6);
+  static const _igGrad = [Color(0xFF833AB4), Color(0xFFFD1D1D), Color(0xFFFCB045)];
+  static const _igPink = Color(0xFFE1306C);
 
-  int _tab = 0; // 0: videos/clips, 1: categories, 2: subscription settings
   bool _loading = true;
-  bool _savingSettings = false;
-  bool _globalFree = false;
+  int _tab = 0; // 0: Videos, 1: Categories, 2: Subscription Settings
   String _selectedCatFilter = 'all';
 
-  final _globalPriceCtrl = TextEditingController();
   List<Map<String, dynamic>> _cats = [];
   List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _plans = [];
+  bool _globalFree = false;
+  int _monthlyPrice = 0;
+  String _subDesc = '';
 
   @override
   void initState() {
@@ -36,59 +40,63 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _globalPriceCtrl.dispose();
-    super.dispose();
-  }
-
-  int _parseDigits(String raw) {
-    final norm = raw
-        .replaceAll('۰', '0').replaceAll('۱', '1').replaceAll('۲', '2').replaceAll('۳', '3').replaceAll('۴', '4')
-        .replaceAll('۵', '5').replaceAll('۶', '6').replaceAll('۷', '7').replaceAll('۸', '8').replaceAll('۹', '9')
-        .replaceAll(RegExp(r'[^0-9]'), '');
-    return int.tryParse(norm) ?? 0;
+  String _resolveUrl(String raw) {
+    final u = raw.trim();
+    if (u.isEmpty) return '';
+    if (u.startsWith('http://') || u.startsWith('https://')) return u;
+    final base = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    return u.startsWith('/') ? '$base$u' : '$base/$u';
   }
 
   Future<void> _load() async {
+    setState(() => _loading = true);
     try {
       final res = await context.read<AppProvider>().api.get('/api/admin/media');
       if (!mounted) return;
-      final mp = int.tryParse('${res['monthly_price'] ?? 0}') ?? 0;
+      final settings = res['settings'] is Map ? Map<String, dynamic>.from(res['settings']) : <String, dynamic>{};
+      final rawCats = (res['categories'] as List?) ?? const [];
+      final rawItems = (res['items'] as List?) ?? const [];
+      final rawPlans = (res['plans'] as List?) ?? const [];
       setState(() {
+        _cats = rawCats.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _items = rawItems.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _plans = rawPlans.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _globalFree = res['global_free'] == true;
-        _globalPriceCtrl.text = mp > 0 ? faFormatInt(mp) : '0';
-        _cats = ((res['categories'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-        _items = ((res['items'] as List?) ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-        _loading = false;
+        _monthlyPrice = int.tryParse('${res['monthly_price'] ?? settings['monthly_price'] ?? 0}') ?? 0;
+        _subDesc = '${settings['description'] ?? ''}';
       });
-    } catch (_) {
+    } catch (e) {
+      if (mounted) karaToast(context, 'خطا در دریافت اطلاعات مولتی‌مدیا', error: true);
+    } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _saveSettings() async {
-    setState(() => _savingSettings = true);
-    try {
-      await context.read<AppProvider>().api.post('/api/admin/media/settings', {
-        'global_free': _globalFree,
-        'monthly_price': _parseDigits(_globalPriceCtrl.text),
-      });
-      if (!mounted) return;
-      karaToast(context, 'تنظیمات اشتراک مولتی‌مدیا ذخیره شد.');
-    } catch (e) {
-      if (!mounted) return;
-      karaToast(context, e is KaraApiException ? e.message : 'ذخیره تنظیمات ناموفق بود.', error: true);
-    } finally {
-      if (mounted) setState(() => _savingSettings = false);
-    }
+  String _catTitle(String id) {
+    final hit = _cats.where((c) => '${c['id']}' == id);
+    return hit.isNotEmpty ? '${hit.first['title'] ?? 'بدون دسته'}' : 'بدون دسته';
   }
 
-  Future<void> _deleteCategory(String id) async {
+  Future<void> _deleteCategory(String id, String title) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف دسته‌بندی', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+        content: Text('آیا از حذف دسته «$title» مطمئن هستید؟', style: const TextStyle(fontFamily: 'Shabnam')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف', style: TextStyle(fontFamily: 'Shabnam'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف', style: TextStyle(fontFamily: 'Shabnam')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
     try {
       await context.read<AppProvider>().api.delete('/api/admin/media/category/$id');
-      if (!mounted) return;
-      karaToast(context, 'دسته‌بندی حذف شد.');
+      if (mounted) karaToast(context, 'دسته‌بندی حذف شد.');
       if (_selectedCatFilter == id) _selectedCatFilter = 'all';
       await _load();
     } catch (_) {
@@ -96,61 +104,38 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
     }
   }
 
-  Future<void> _deleteItem(String id) async {
+  Future<void> _deleteItem(String id, String title) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف ویدیو', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+        content: Text('آیا از حذف «$title» مطمئن هستید؟', style: const TextStyle(fontFamily: 'Shabnam')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف', style: TextStyle(fontFamily: 'Shabnam'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف', style: TextStyle(fontFamily: 'Shabnam')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
     try {
       await context.read<AppProvider>().api.delete('/api/admin/media/item/$id');
-      if (!mounted) return;
-      karaToast(context, 'ویدیو / کلیپ حذف شد.');
+      if (mounted) karaToast(context, 'ویدیو حذف شد.');
       await _load();
     } catch (_) {
       if (mounted) karaToast(context, 'حذف ویدیو ناموفق بود.', error: true);
     }
   }
 
-  String _catTitle(String cid) {
-    for (final cat in _cats) {
-      if ('${cat['id']}' == cid) return '${cat['title'] ?? ''}';
-    }
-    return 'بدون دسته‌بندی';
-  }
-
-  Widget _field(KaraColors c, String label, TextEditingController ctrl, {String? hint, int maxLines = 1, TextInputType? keyboard, bool ltr = false}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
-        const SizedBox(height: 5),
-        TextField(
-          controller: ctrl,
-          maxLines: maxLines,
-          keyboardType: keyboard,
-          textDirection: ltr ? TextDirection.ltr : null,
-          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-            filled: true,
-            fillColor: c.card,
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _mediaPink, width: 1.4)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _openCategorySheet([Map<String, dynamic>? existing]) {
+  Future<void> _openCategorySheet([Map<String, dynamic>? existing]) async {
     final titleCtrl = TextEditingController(text: '${existing?['title'] ?? ''}');
-    final descCtrl = TextEditingController(text: '${existing?['desc'] ?? ''}');
-    final coverCtrl = TextEditingController(text: '${existing?['cover_url'] ?? ''}');
-    final monthlyCtrl = TextEditingController(text: (int.tryParse('${existing?['monthly_price'] ?? 0}') ?? 0) > 0 ? '${existing?['monthly_price']}' : '0');
-    bool isFree = existing?['is_free'] == true;
+    final descCtrl = TextEditingController(text: '${existing?['desc'] ?? existing?['description'] ?? ''}');
     bool saving = false;
 
-    showModalBottomSheet(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -158,76 +143,82 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
         builder: (ctx, setS) {
           final c = KaraColors.of(ctx);
           return Container(
-            padding: EdgeInsets.fromLTRB(18, 12, 18, 22 + MediaQuery.of(ctx).viewInsets.bottom),
+            padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(ctx).viewInsets.bottom + 22),
             decoration: BoxDecoration(
-              color: c.surface,
+              color: c.card,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-              border: Border.all(color: c.cardBorder),
             ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
-                  const SizedBox(height: 14),
-                  Text(
-                    existing == null ? 'افزودن دسته‌بندی مولتی‌مدیا' : 'ویرایش دسته‌بندی',
-                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
+                const SizedBox(height: 14),
+                Text(
+                  existing == null ? 'ایجاد دسته‌بندی جدید' : 'ویرایش دسته‌بندی',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: titleCtrl,
+                  style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary),
+                  decoration: InputDecoration(
+                    labelText: 'نام دسته‌بندی *',
+                    hintText: 'مثلاً: آموزش‌ها، ریلزها، پشت‌صحنه...',
+                    prefixIcon: const Icon(Icons.category_rounded, color: _igPink),
+                    filled: true,
+                    fillColor: c.surface,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  const SizedBox(height: 12),
-                  _field(c, 'عنوان دسته‌بندی *', titleCtrl, hint: 'مثلاً آموزش‌های ویژه، کلیپ‌های اختصاصی'),
-                  const SizedBox(height: 10),
-                  _field(c, 'توضیحات', descCtrl, hint: 'معرفی کوتاه این آرشیو...', maxLines: 2),
-                  const SizedBox(height: 10),
-                  _field(c, 'لینک تصویر کاور (اختیاری)', coverCtrl, hint: 'https://...', ltr: true),
-                  const SizedBox(height: 10),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('دسترسی رایگان برای همه کاربران', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textPrimary)),
-                    value: isFree,
-                    activeColor: c.success,
-                    onChanged: (v) => setS(() => isFree = v),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: descCtrl,
+                  style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary),
+                  decoration: InputDecoration(
+                    labelText: 'توضیح کوتاه (اختیاری)',
+                    prefixIcon: Icon(Icons.short_text_rounded, color: c.textSecondary),
+                    filled: true,
+                    fillColor: c.surface,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  if (!isFree) ...[
-                    _field(c, 'قیمت اشتراک ماهانه این دسته (تومان)', monthlyCtrl, keyboard: TextInputType.number, ltr: true),
-                    const SizedBox(height: 10),
-                  ],
-                  const SizedBox(height: 8),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(backgroundColor: _mediaPink, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                    onPressed: saving
-                        ? null
-                        : () async {
-                            final t = titleCtrl.text.trim();
-                            if (t.isEmpty) {
-                              karaToast(ctx, 'عنوان دسته‌بندی الزامی است.', error: true);
-                              return;
-                            }
-                            setS(() => saving = true);
-                            try {
-                              await context.read<AppProvider>().api.post('/api/admin/media/category', {
-                                if (existing != null) 'id': existing['id'],
-                                'title': t,
-                                'desc': descCtrl.text.trim(),
-                                'cover_url': coverCtrl.text.trim(),
-                                'is_free': isFree,
-                                'monthly_price': isFree ? 0 : _parseDigits(monthlyCtrl.text),
-                              });
-                              if (!ctx.mounted) return;
-                              Navigator.pop(ctx);
-                              karaToast(context, 'دسته‌بندی ذخیره شد.');
-                              await _load();
-                            } catch (_) {
-                              setS(() => saving = false);
-                              if (ctx.mounted) karaToast(ctx, 'ذخیره دسته‌بندی ناموفق بود.', error: true);
-                            }
-                          },
-                    icon: const Icon(Icons.save_rounded, size: 19),
-                    label: Text(saving ? 'در حال ذخیره...' : 'ذخیره دسته‌بندی', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final t = titleCtrl.text.trim();
+                          if (t.isEmpty) {
+                            karaToast(context, 'نام دسته‌بندی الزامی است.', error: true);
+                            return;
+                          }
+                          setS(() => saving = true);
+                          try {
+                            await context.read<AppProvider>().api.post('/api/admin/media/category', {
+                              if (existing?['id'] != null) 'id': '${existing!['id']}',
+                              'title': t,
+                              'desc': descCtrl.text.trim(),
+                            });
+                            if (!mounted) return;
+                            Navigator.pop(ctx);
+                            karaToast(context, 'دسته‌بندی ذخیره شد.');
+                            await _load();
+                          } catch (_) {
+                            setS(() => saving = false);
+                            if (mounted) karaToast(context, 'ذخیره دسته‌بندی ناموفق بود.', error: true);
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _igPink,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                ],
-              ),
+                  child: Text(saving ? 'در حال ذخیره...' : 'ثبت دسته‌بندی', style: const TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+                ),
+              ],
             ),
           );
         },
@@ -235,22 +226,28 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
     );
   }
 
-  void _openItemSheet([Map<String, dynamic>? existing]) {
+  Future<void> _openVideoSheet([Map<String, dynamic>? existing]) async {
     if (_cats.isEmpty) {
-      karaToast(context, 'ابتدا یک دسته‌بندی برای ویدیوها بسازید.', error: true);
+      karaToast(context, 'ابتدا حداقل یک دسته‌بندی بسازید.', error: true);
       setState(() => _tab = 1);
       return;
     }
+
     final titleCtrl = TextEditingController(text: '${existing?['title'] ?? ''}');
-    final descCtrl = TextEditingController(text: '${existing?['desc'] ?? ''}');
+    final captionCtrl = TextEditingController(text: '${existing?['desc'] ?? ''}');
     final urlCtrl = TextEditingController(text: '${existing?['url'] ?? ''}');
     final thumbCtrl = TextEditingController(text: '${existing?['thumb_url'] ?? ''}');
-    final durCtrl = TextEditingController(text: '${existing?['duration'] ?? ''}');
-    String catId = '${existing?['category_id'] ?? _cats.first['id']}';
+    final durationCtrl = TextEditingController(text: '${existing?['duration'] ?? ''}');
+    String catId = _cats.any((c) => '${c['id']}' == '${existing?['category_id'] ?? ''}')
+        ? '${existing!['category_id']}'
+        : '${_cats.first['id']}';
     bool isFree = existing?['is_free'] == true;
+    bool uploadingVideo = false;
+    bool uploadingThumb = false;
     bool saving = false;
+    String pickedVideoName = '';
 
-    showModalBottomSheet(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -258,12 +255,12 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
         builder: (ctx, setS) {
           final c = KaraColors.of(ctx);
           return Container(
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.90),
-            padding: EdgeInsets.fromLTRB(18, 12, 18, 22 + MediaQuery.of(ctx).viewInsets.bottom),
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.92),
+            padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
             decoration: BoxDecoration(
-              color: c.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-              border: Border.all(color: c.cardBorder),
+              color: const Color(0xFF0B1120),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: const Border(top: BorderSide(color: Colors.white12)),
             ),
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
@@ -271,109 +268,277 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
-                  const SizedBox(height: 14),
+                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Container(
-                        width: 40,
-                        height: 40,
+                        width: 38,
+                        height: 38,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [_mediaPink, _mediaPurple]),
+                          gradient: const LinearGradient(colors: _igGrad),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(Icons.video_call_rounded, color: Colors.white, size: 22),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          existing == null ? 'افزودن ویدیو / کلیپ جدید' : 'ویرایش ویدیو / کلیپ',
-                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              existing == null ? 'پست ویدیویی جدید' : 'ویرایش ویدیو',
+                              style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                            ),
+                            Text('آپلود مستقیم از گالری با کپشن و دسته‌بندی', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.6), fontSize: 10)),
+                          ],
                         ),
                       ),
-                      IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close_rounded, color: c.textSecondary)),
+                      IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded, color: Colors.white60)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Gallery Video & Cover Uploaders
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: uploadingVideo
+                              ? null
+                              : () async {
+                                  final picker = ImagePicker();
+                                  final x = await picker.pickVideo(source: ImageSource.gallery);
+                                  if (x == null) return;
+                                  setS(() => uploadingVideo = true);
+                                  try {
+                                    final bytes = await x.readAsBytes();
+                                    final fname = x.name.isNotEmpty ? x.name : 'video.mp4';
+                                    final res = await context.read<AppProvider>().api.uploadBytes('/api/forms/upload', 'file', bytes, filename: fname);
+                                    final rawUrl = '${res['url'] ?? ''}'.trim();
+                                    if (rawUrl.isNotEmpty) {
+                                      setS(() {
+                                        urlCtrl.text = rawUrl;
+                                        pickedVideoName = fname;
+                                      });
+                                      if (mounted) karaToast(context, 'ویدیو با موفقیت آپلود شد.');
+                                    }
+                                  } catch (e) {
+                                    if (mounted) karaToast(context, 'آپلود ویدیو ناموفق بود (حداکثر ۱۵ مگابایت).', error: true);
+                                  } finally {
+                                    setS(() => uploadingVideo = false);
+                                  }
+                                },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+                            decoration: BoxDecoration(
+                              gradient: urlCtrl.text.trim().isNotEmpty
+                                  ? LinearGradient(colors: [const Color(0xFF065F46), const Color(0xFF10B981).withValues(alpha: 0.6)])
+                                  : null,
+                              color: urlCtrl.text.trim().isEmpty ? const Color(0xFF131C31) : null,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: urlCtrl.text.trim().isNotEmpty ? const Color(0xFF34D399) : _igPink.withValues(alpha: 0.55),
+                                width: 1.3,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                if (uploadingVideo)
+                                  const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                else
+                                  Icon(
+                                    urlCtrl.text.trim().isNotEmpty ? Icons.check_circle_rounded : Icons.video_library_rounded,
+                                    color: urlCtrl.text.trim().isNotEmpty ? const Color(0xFF6EE7B7) : _igPink,
+                                    size: 28,
+                                  ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  uploadingVideo
+                                      ? 'در حال آپلود...'
+                                      : (urlCtrl.text.trim().isNotEmpty ? 'ویدیو آماده است ✓' : 'انتخاب ویدیو از گالری'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                ),
+                                if (pickedVideoName.isNotEmpty)
+                                  Text(pickedVideoName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', color: Colors.white.withValues(alpha: 0.7), fontSize: 9)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: uploadingThumb
+                              ? null
+                              : () async {
+                                  final picker = ImagePicker();
+                                  final x = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1080, imageQuality: 82);
+                                  if (x == null) return;
+                                  setS(() => uploadingThumb = true);
+                                  try {
+                                    final bytes = await x.readAsBytes();
+                                    final fname = x.name.isNotEmpty ? x.name : 'cover.jpg';
+                                    final res = await context.read<AppProvider>().api.uploadBytes('/api/forms/upload', 'file', bytes, filename: fname);
+                                    final rawUrl = '${res['url'] ?? ''}'.trim();
+                                    if (rawUrl.isNotEmpty) {
+                                      setS(() => thumbCtrl.text = rawUrl);
+                                      if (mounted) karaToast(context, 'کاور ویدیو آپلود شد.');
+                                    }
+                                  } catch (_) {
+                                    if (mounted) karaToast(context, 'آپلود کاور ناموفق بود.', error: true);
+                                  } finally {
+                                    setS(() => uploadingThumb = false);
+                                  }
+                                },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF131C31),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: thumbCtrl.text.trim().isNotEmpty ? const Color(0xFF38BDF8) : Colors.white24,
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                if (uploadingThumb)
+                                  const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                else
+                                  Icon(
+                                    thumbCtrl.text.trim().isNotEmpty ? Icons.image_rounded : Icons.add_photo_alternate_rounded,
+                                    color: thumbCtrl.text.trim().isNotEmpty ? const Color(0xFF38BDF8) : Colors.white70,
+                                    size: 28,
+                                  ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  uploadingThumb
+                                      ? 'در حال آپلود...'
+                                      : (thumbCtrl.text.trim().isNotEmpty ? 'کاور انتخاب شد ✓' : 'کاور ویدیو (اختیاری)'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _field(c, 'عنوان ویدیو / کلیپ *', titleCtrl, hint: 'مثلاً قسمت اول آموزش جامع'),
+
+                  _darkInput(titleCtrl, 'عنوان ویدیو *', Icons.title_rounded),
                   const SizedBox(height: 10),
-                  Text('انتخاب دسته‌بندی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: _cats.map((cat) {
-                      final id = '${cat['id']}';
-                      final sel = catId == id;
-                      return ChoiceChip(
-                        label: Text('${cat['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: sel ? Colors.white : c.textPrimary)),
-                        selected: sel,
-                        selectedColor: _mediaPink,
-                        backgroundColor: c.card,
-                        onSelected: (_) => setS(() => catId = id),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 10),
-                  _field(c, 'لینک پخش / فایل ویدیو *', urlCtrl, hint: 'https://.../video.mp4 یا لینک استریم HLS', ltr: true),
+                  _darkInput(captionCtrl, 'کپشن و هشتگ‌ها (مثل اینستاگرام)', Icons.notes_rounded, maxLines: 3),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(flex: 2, child: _field(c, 'لینک تصویر بندانگشتی (کاور)', thumbCtrl, hint: 'https://...', ltr: true)),
+                      Expanded(
+                        flex: 2,
+                        child: DropdownButtonFormField<String>(
+                          value: catId,
+                          dropdownColor: const Color(0xFF1E293B),
+                          style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                          decoration: InputDecoration(
+                            labelText: 'دسته‌بندی *',
+                            labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
+                            filled: true,
+                            fillColor: const Color(0xFF131C31),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
+                          ),
+                          items: _cats
+                              .map((cat) => DropdownMenuItem<String>(
+                                    value: '${cat['id']}',
+                                    child: Text('${cat['title']}', style: const TextStyle(fontFamily: 'Shabnam')),
+                                  ))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setS(() => catId = v);
+                          },
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      Expanded(child: _field(c, 'مدت زمان', durCtrl, hint: '12:45', ltr: true)),
+                      Expanded(child: _darkInput(durationCtrl, 'مدت (مثلاً 01:30)', Icons.timer_outlined)),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  _field(c, 'توضیحات کامل ویدیو', descCtrl, hint: 'جزئیات، سرفصل‌ها و توضیحات نمایش‌داده‌شده به کاربر...', maxLines: 3),
-                  const SizedBox(height: 8),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text('نمایش رایگان (پیش‌نمایش برای همه)', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textPrimary)),
-                    value: isFree,
-                    activeColor: c.success,
-                    onChanged: (v) => setS(() => isFree = v),
-                  ),
+                  _darkInput(urlCtrl, 'یا لینک مستقیم ویدیو (URL)', Icons.link_rounded),
                   const SizedBox(height: 10),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _mediaPink,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  // Free / VIP Switch Card
+                  GestureDetector(
+                    onTap: () => setS(() => isFree = !isFree),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF131C31),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: isFree ? const Color(0xFF10B981) : const Color(0xFFF59E0B)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(isFree ? Icons.lock_open_rounded : Icons.workspace_premium_rounded, color: isFree ? const Color(0xFF34D399) : const Color(0xFFFBBF24), size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              isFree ? 'محتوای رایگان برای همه کاربران' : 'محتوای ویژه (نیازمند اشتراک ماهانه)',
+                              style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          Switch(value: isFree, activeColor: const Color(0xFF10B981), onChanged: (v) => setS(() => isFree = v)),
+                        ],
+                      ),
                     ),
-                    onPressed: saving
+                  ),
+                  const SizedBox(height: 16),
+                  GestureDetector(
+                    onTap: saving
                         ? null
                         : () async {
                             final t = titleCtrl.text.trim();
                             final u = urlCtrl.text.trim();
                             if (t.isEmpty || u.isEmpty) {
-                              karaToast(ctx, 'عنوان و لینک ویدیو الزامی هستند.', error: true);
+                              karaToast(context, 'عنوان و آپلود/لینک ویدیو الزامی است.', error: true);
                               return;
                             }
                             setS(() => saving = true);
                             try {
                               await context.read<AppProvider>().api.post('/api/admin/media/item', {
-                                if (existing != null) 'id': existing['id'],
+                                if (existing?['id'] != null) 'id': '${existing!['id']}',
                                 'category_id': catId,
                                 'title': t,
-                                'desc': descCtrl.text.trim(),
+                                'desc': captionCtrl.text.trim(),
                                 'url': u,
                                 'thumb_url': thumbCtrl.text.trim(),
-                                'duration': durCtrl.text.trim(),
+                                'duration': durationCtrl.text.trim(),
                                 'is_free': isFree,
                               });
-                              if (!ctx.mounted) return;
+                              if (!mounted) return;
+                              HapticFeedback.mediumImpact();
                               Navigator.pop(ctx);
-                              karaToast(context, 'ویدیو / کلیپ با موفقیت منتشر شد.');
+                              karaToast(context, existing == null ? 'ویدیو منتشر شد.' : 'ویدیو ویرایش شد.');
                               await _load();
-                            } catch (e) {
+                            } catch (_) {
                               setS(() => saving = false);
-                              if (ctx.mounted) karaToast(ctx, e is KaraApiException ? e.message : 'ثبت ویدیو ناموفق بود.', error: true);
+                              if (mounted) karaToast(context, 'ذخیره ویدیو ناموفق بود.', error: true);
                             }
                           },
-                    icon: const Icon(Icons.publish_rounded, size: 20),
-                    label: Text(saving ? 'در حال انتشار...' : 'انتشار ویدیو / کلیپ', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    child: Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: _igGrad),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Center(
+                        child: Text(
+                          saving ? 'در حال انتشار...' : (existing == null ? 'انتشار در مولتی‌مدیا' : 'ذخیره تغییرات'),
+                          style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.8, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -384,300 +549,268 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    if (_loading) return Center(child: CircularProgressIndicator(color: _mediaPink));
-
-    final tabs = <({String label, IconData icon})>[
-      (label: 'ویدیوها (${faFormatInt(_items.length)})', icon: Icons.play_circle_rounded),
-      (label: 'دسته‌ها (${faFormatInt(_cats.length)})', icon: Icons.folder_rounded),
-      (label: 'اشتراک', icon: Icons.workspace_premium_rounded),
-    ];
-
-    return Column(
-      children: [
-        // Cinematic Header Banner
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [_mediaPink, _mediaPurple],
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [BoxShadow(color: _mediaPink.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 6))],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(13)),
-                  child: const Icon(Icons.movie_creation_rounded, color: Colors.white, size: 24),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('مدیریت مولتی‌مدیا و آرشیو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
-                      Text(
-                        _globalFree ? 'وضعیت: کل آرشیو رایگان' : 'اشتراک ماهانه: ${_globalPriceCtrl.text} تومان',
-                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Colors.white70),
-                      ),
-                    ],
-                  ),
-                ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: _mediaPink,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-                  ),
-                  onPressed: () => _tab == 1 ? _openCategorySheet() : _openItemSheet(),
-                  icon: const Icon(Icons.add_rounded, size: 17),
-                  label: Text(
-                    _tab == 1 ? 'دسته' : 'ویدیو',
-                    style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        // Sliding 3-tab bar
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(15), border: Border.all(color: c.cardBorder)),
-            child: Row(
-              children: List.generate(tabs.length, (idx) {
-                final sel = _tab == idx;
-                return Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(11),
-                    onTap: () => setState(() => _tab = idx),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        gradient: sel ? const LinearGradient(colors: [_mediaPink, _mediaPurple]) : null,
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(tabs[idx].icon, size: 14, color: sel ? Colors.white : c.textSecondary),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              tabs[idx].label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: sel ? FontWeight.w800 : FontWeight.w600, color: sel ? Colors.white : c.textSecondary),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-        ),
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: _tab == 0
-                ? _buildItemsTab(c)
-                : (_tab == 1 ? _buildCatsTab(c) : _buildSettingsTab(c)),
-          ),
-        ),
-      ],
+  Widget _darkInput(TextEditingController ctrl, String label, IconData icon, {int maxLines = 1}) {
+    return TextField(
+      controller: ctrl,
+      maxLines: maxLines,
+      style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
+        prefixIcon: Icon(icon, color: Colors.white54, size: 18),
+        filled: true,
+        fillColor: const Color(0xFF131C31),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
+      ),
     );
   }
 
-  Widget _buildItemsTab(KaraColors c) {
-    final visible = _selectedCatFilter == 'all'
-        ? _items
-        : _items.where((it) => '${it['category_id']}' == _selectedCatFilter).toList();
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final freeCount = _items.where((e) => e['is_free'] == true).length;
+    final vipCount = _items.length - freeCount;
+
     return RefreshIndicator(
-      key: const ValueKey('media_items'),
       onRefresh: _load,
-      color: _mediaPink,
+      color: _igPink,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 2, 14, 24),
-        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 40),
         children: [
-          if (_cats.isNotEmpty) ...[
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  ChoiceChip(
-                    label: Text('همه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: _selectedCatFilter == 'all' ? Colors.white : c.textSecondary)),
-                    selected: _selectedCatFilter == 'all',
-                    selectedColor: _mediaPink,
-                    backgroundColor: c.card,
-                    onSelected: (_) => setState(() => _selectedCatFilter = 'all'),
-                  ),
-                  const SizedBox(width: 6),
-                  ..._cats.map((cat) {
-                    final id = '${cat['id']}';
-                    final sel = _selectedCatFilter == id;
-                    return Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: ChoiceChip(
-                        label: Text('${cat['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: sel ? Colors.white : c.textSecondary)),
-                        selected: sel,
-                        selectedColor: _mediaPink,
-                        backgroundColor: c.card,
-                        onSelected: (_) => setState(() => _selectedCatFilter = id),
-                      ),
-                    );
-                  }),
-                ],
-              ),
+          // Instagram Creator Studio Hero Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: _igGrad, begin: Alignment.topRight, end: Alignment.bottomLeft),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [BoxShadow(color: _igPink.withValues(alpha: 0.34), blurRadius: 20, offset: const Offset(0, 8))],
             ),
-            const SizedBox(height: 10),
-          ],
-          if (visible.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 32),
-              child: KaraEmpty(
-                icon: Icons.video_library_outlined,
-                title: 'ویدیو یا کلیپی ثبت نشده است',
-                message: 'ابتدا یک دسته‌بندی بسازید و سپس با دکمه «+ ویدیو» کلیپ‌های خود را با توضیحات کامل اضافه کنید.',
-              ),
-            )
-          else
-            ...visible.asMap().entries.map((entry) {
-              final it = entry.value;
-              final thumb = '${it['thumb_url'] ?? ''}'.trim();
-              final isFree = it['is_free'] == true;
-              final dur = '${it['duration'] ?? ''}'.trim();
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: c.cardBorder),
-                ),
-                child: Row(
+            child: Column(
+              children: [
+                Row(
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Stack(
-                        children: [
-                          Container(
-                            width: 82,
-                            height: 64,
-                            color: c.surface,
-                            child: thumb.isNotEmpty
-                                ? Image.network(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.play_circle_filled_rounded, color: _mediaPink, size: 30))
-                                : const Icon(Icons.play_circle_filled_rounded, color: _mediaPink, size: 30),
-                          ),
-                          if (dur.isNotEmpty)
-                            Positioned(
-                              bottom: 3,
-                              right: 3,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(5)),
-                                child: Text(dur, style: const TextStyle(fontFamily: 'Poppins', fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white)),
-                              ),
-                            ),
-                        ],
-                      ),
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(15)),
+                      child: const Icon(Icons.movie_filter_rounded, color: Colors.white, size: 25),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 11),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${it['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                          const SizedBox(height: 3),
-                          Text(_catTitle('${it['category_id']}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: (isFree ? c.success : _mediaPurple).withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(isFree ? 'رایگان' : 'اشتراکی (VIP)', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.5, fontWeight: FontWeight.w800, color: isFree ? c.success : _mediaPurple)),
-                          ),
+                          const Text('استودیو مولتی‌مدیا', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900)),
+                          Text('اشتراک ماهانه: ${faFormatInt(_monthlyPrice)} تومان', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.88), fontSize: 10.8)),
                         ],
                       ),
                     ),
-                    Column(
-                      children: [
-                        IconButton(icon: Icon(Icons.edit_rounded, size: 18, color: c.primary), onPressed: () => _openItemSheet(it)),
-                        IconButton(icon: Icon(Icons.delete_outline_rounded, size: 18, color: c.danger), onPressed: () => _deleteItem('${it['id']}')),
-                      ],
+                    ElevatedButton.icon(
+                      onPressed: _tab == 1 ? () => _openCategorySheet() : () => _openVideoSheet(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF833AB4),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: Icon(_tab == 1 ? Icons.create_new_folder_rounded : Icons.add_rounded, size: 17),
+                      label: Text(_tab == 1 ? 'دسته' : 'ویدیو', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w900)),
                     ),
                   ],
                 ),
-              ).animate().fadeIn(delay: (entry.key.clamp(0, 6) * 35).ms, duration: 220.ms);
-            }),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _kpi('ویدیوها', faFormatInt(_items.length)),
+                    const SizedBox(width: 7),
+                    _kpi('دسته‌ها', faFormatInt(_cats.length)),
+                    const SizedBox(width: 7),
+                    _kpi('رایگان', faFormatInt(freeCount)),
+                    const SizedBox(width: 7),
+                    _kpi('ویژه', faFormatInt(vipCount)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Sleek Tab Switcher
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
+            child: Row(
+              children: [
+                _tabBtn(c, 0, 'ویدیوها', Icons.grid_on_rounded),
+                _tabBtn(c, 1, 'دسته‌بندی‌ها', Icons.folder_rounded),
+                _tabBtn(c, 2, 'اشتراک', Icons.workspace_premium_rounded),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          if (_loading)
+            const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: _igPink)))
+          else if (_tab == 0)
+            _buildVideosTab(c)
+          else if (_tab == 1)
+            _buildCategoriesTab(c)
+          else
+            _buildSettingsTab(c),
         ],
       ),
     );
   }
 
-  Widget _buildCatsTab(KaraColors c) {
-    return ListView(
-      key: const ValueKey('media_cats'),
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+  Widget _kpi(String label, String val) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(12)),
+          child: Column(
+            children: [
+              Text(val, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+              Text(label, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 9.8)),
+            ],
+          ),
+        ),
+      );
+
+  Widget _tabBtn(KaraColors c, int idx, String label, IconData icon) {
+    final sel = _tab == idx;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _tab = idx),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            gradient: sel ? const LinearGradient(colors: _igGrad) : null,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: sel ? Colors.white : c.textSecondary),
+              const SizedBox(width: 5),
+              Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w800, color: sel ? Colors.white : c.textSecondary)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVideosTab(KaraColors c) {
+    final filtered = _selectedCatFilter == 'all'
+        ? _items
+        : _items.where((it) => '${it['category_id']}' == _selectedCatFilter).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_cats.isEmpty)
-          const KaraEmpty(icon: Icons.folder_open_rounded, title: 'دسته‌بندی مولتی‌مدیا ثبت نشده', message: 'با دکمه «+ دسته» اولین دسته‌بندی ویدیو و کلیپ را ایجاد کنید.')
+        // Story-like Category Filter Strip
+        SizedBox(
+          height: 38,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _catChip(c, 'همه (${faFormatInt(_items.length)})', _selectedCatFilter == 'all', () => setState(() => _selectedCatFilter = 'all')),
+              ..._cats.map((cat) {
+                final id = '${cat['id']}';
+                final cnt = _items.where((it) => '${it['category_id']}' == id).length;
+                return _catChip(c, '${cat['title']} (${faFormatInt(cnt)})', _selectedCatFilter == id, () => setState(() => _selectedCatFilter = id));
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (filtered.isEmpty)
+          KaraEmpty(
+            icon: Icons.video_library_outlined,
+            title: 'ویدیویی ثبت نشده است',
+            message: 'با دکمه «+ ویدیو» مستقیماً از گالری خود ویدیو با کپشن و دسته‌بندی آپلود کنید.',
+          )
         else
-          ..._cats.map((cat) {
-            final isFree = cat['is_free'] == true;
-            final mp = int.tryParse('${cat['monthly_price'] ?? 0}') ?? 0;
-            final count = _items.where((it) => '${it['category_id']}' == '${cat['id']}').length;
+          ...filtered.map((it) {
+            final thumb = _resolveUrl('${it['thumb_url'] ?? ''}');
+            final free = it['is_free'] == true;
             return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
               child: Row(
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [_mediaPink, _mediaPurple]),
-                      borderRadius: BorderRadius.circular(12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(13),
+                    child: Container(
+                      width: 82,
+                      height: 82,
+                      color: const Color(0xFF0F172A),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (thumb.isNotEmpty)
+                            Image.network(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.play_circle_fill_rounded, color: Colors.white54, size: 34))
+                          else
+                            const Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 36),
+                          if ('${it['duration'] ?? ''}'.isNotEmpty)
+                            Positioned(
+                              bottom: 4,
+                              left: 4,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(5)),
+                                child: Text('${it['duration']}', style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 9)),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                    child: const Icon(Icons.folder_special_rounded, color: Colors.white, size: 22),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${cat['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${faFormatInt(count)} ویدیو • ${isFree ? 'رایگان' : '${faFormatInt(mp)} تومان/ماه'}',
-                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(color: _igPink.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(6)),
+                              child: Text(_catTitle('${it['category_id']}'), style: const TextStyle(fontFamily: 'Shabnam', color: _igPink, fontSize: 9.2, fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(width: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(color: (free ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(6)),
+                              child: Text(free ? 'رایگان' : 'VIP', style: TextStyle(fontFamily: 'Shabnam', color: free ? const Color(0xFF10B981) : const Color(0xFFD97706), fontSize: 9, fontWeight: FontWeight.w800)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text('${it['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                        if ('${it['desc'] ?? ''}'.isNotEmpty)
+                          Text('${it['desc']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary)),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            InkWell(
+                              onTap: () => _openVideoSheet(it),
+                              child: const Row(children: [Icon(Icons.edit_rounded, size: 15, color: Color(0xFF0EA5E9)), SizedBox(width: 3), Text('ویرایش', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF0EA5E9)))]),
+                            ),
+                            const SizedBox(width: 14),
+                            InkWell(
+                              onTap: () => _deleteItem('${it['id']}', '${it['title'] ?? ''}'),
+                              child: const Row(children: [Icon(Icons.delete_outline_rounded, size: 15, color: Color(0xFFEF4444)), SizedBox(width: 3), Text('حذف', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFEF4444)))]),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  IconButton(icon: Icon(Icons.edit_rounded, size: 18, color: c.primary), onPressed: () => _openCategorySheet(cat)),
-                  IconButton(icon: Icon(Icons.delete_outline_rounded, size: 18, color: c.danger), onPressed: () => _deleteCategory('${cat['id']}')),
                 ],
               ),
             );
@@ -686,68 +819,435 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
     );
   }
 
-  Widget _buildSettingsTab(KaraColors c) {
-    return ListView(
-      key: const ValueKey('media_settings'),
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
+  Widget _catChip(KaraColors c, String label, bool sel, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(left: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            gradient: sel ? const LinearGradient(colors: _igGrad) : null,
+            color: sel ? null : c.card,
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: sel ? Colors.transparent : c.cardBorder),
+          ),
+          child: Center(
+            child: Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: sel ? Colors.white : c.textPrimary)),
+          ),
+        ),
+      );
+
+  Widget _buildCategoriesTab(KaraColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+        OutlinedButton.icon(
+          onPressed: () => _openCategorySheet(),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _igPink,
+            side: BorderSide(color: _igPink.withValues(alpha: 0.45)),
+            minimumSize: const Size.fromHeight(44),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: const Icon(Icons.create_new_folder_rounded),
+          label: const Text('افزودن دسته‌بندی جدید', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+        ),
+        const SizedBox(height: 12),
+        if (_cats.isEmpty)
+          const KaraEmpty(icon: Icons.folder_open_rounded, title: 'دسته‌بندی وجود ندارد', message: 'برای مرتب‌سازی ویدیوها یک دسته‌بندی بسازید.')
+        else
+          ..._cats.map((cat) {
+            final id = '${cat['id']}';
+            final count = _items.where((it) => '${it['category_id']}' == id).length;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
+              child: Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(color: _mediaPurple.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(11)),
-                    child: const Icon(Icons.workspace_premium_rounded, color: _mediaPurple, size: 20),
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(gradient: const LinearGradient(colors: _igGrad), borderRadius: BorderRadius.circular(13)),
+                    child: const Icon(Icons.video_collection_rounded, color: Colors.white, size: 21),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('اشتراک ماهانه کل آرشیو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                        Text('دسترسی آنی پس از پرداخت کیف پول کاربر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                        Text('${cat['title']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                        Text('${faFormatInt(count)} ویدیو', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary)),
                       ],
                     ),
                   ),
+                  IconButton(icon: const Icon(Icons.edit_rounded, color: Color(0xFF0EA5E9), size: 20), onPressed: () => _openCategorySheet(cat)),
+                  IconButton(icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 20), onPressed: () => _deleteCategory(id, '${cat['title']}')),
                 ],
               ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.cardBorder)),
-                child: SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('رایگان بودن کل بخش مولتی‌مدیا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                  subtitle: Text('در صورت فعال بودن، همه کاربران بدون پرداخت دسترسی دارند', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
-                  value: _globalFree,
-                  activeColor: c.success,
-                  onChanged: (v) => setState(() => _globalFree = v),
+            );
+          }),
+      ],
+    );
+  }
+
+  Color _hex(String raw, Color fallback) {
+    final s = raw.replaceAll('#', '').trim();
+    if (s.length == 6) {
+      final v = int.tryParse('FF$s', radix: 16);
+      if (v != null) return Color(v);
+    }
+    return fallback;
+  }
+
+  Future<void> _openPlanSheet([Map<String, dynamic>? existing]) async {
+    final titleCtrl = TextEditingController(text: '${existing?['title'] ?? ''}');
+    final daysCtrl = TextEditingController(text: '${existing?['duration_days'] ?? 30}');
+    final priceCtrl = TextEditingController(text: '${existing?['price'] ?? ''}');
+    final badgeCtrl = TextEditingController(text: '${existing?['badge'] ?? ''}');
+    final featsCtrl = TextEditingController(
+      text: (existing?['features'] is List) ? (existing!['features'] as List).join('\n') : '',
+    );
+    String c1 = '${existing?['color'] ?? '#833AB4'}';
+    String c2 = '${existing?['color2'] ?? '#E1306C'}';
+    bool saving = false;
+    const grads = [
+      ('اینستاگرامی', '#833AB4', '#E1306C'),
+      ('طلایی VIP', '#0F172A', '#D97706'),
+      ('اقیانوسی', '#1E3A8A', '#0EA5E9'),
+      ('زمردی', '#065F46', '#10B981'),
+      ('یاقوتی', '#7F1D1D', '#EF4444'),
+      ('بنفش نئون', '#4C1D95', '#A855F7'),
+    ];
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final col1 = _hex(c1, const Color(0xFF833AB4));
+          final col2 = _hex(c2, _igPink);
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+            padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            decoration: const BoxDecoration(
+              color: Color(0xFF0B1120),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+                  const SizedBox(height: 12),
+                  Text(
+                    existing == null ? 'ساخت پلن اشتراک جدید' : 'ویرایش پلن اشتراک',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 12),
+                  // Live card preview
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [col1, col2], begin: Alignment.topRight, end: Alignment.bottomLeft),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (badgeCtrl.text.trim().isNotEmpty)
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 4),
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+                                  child: Text(badgeCtrl.text.trim(), style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                                ),
+                              Text(titleCtrl.text.trim().isEmpty ? 'عنوان پلن اشتراک' : titleCtrl.text.trim(), style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+                              Text('${faFormatInt(int.tryParse(daysCtrl.text.trim()) ?? 30)} روز دسترسی کامل', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.85), fontSize: 10.5)),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '${faFormatInt(int.tryParse(priceCtrl.text.trim()) ?? 0)} ت',
+                          style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _darkInput(titleCtrl, 'عنوان پلن * (مثلاً: اشتراک ۳ ماهه VIP)', Icons.workspace_premium_rounded),
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      Expanded(child: _darkInput(daysCtrl, 'مدت (روز)', Icons.calendar_today_rounded)),
+                      const SizedBox(width: 9),
+                      Expanded(child: _darkInput(priceCtrl, 'قیمت (تومان)', Icons.payments_rounded)),
+                    ],
+                  ),
+                  const SizedBox(height: 9),
+                  _darkInput(badgeCtrl, 'برچسب ویژه (مثلاً: پرفروش‌ترین)', Icons.local_offer_rounded),
+                  const SizedBox(height: 9),
+                  _darkInput(featsCtrl, 'ویژگی‌ها (هر ویژگی در یک خط)', Icons.check_circle_outline_rounded, maxLines: 3),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: grads.map((g) {
+                      final sel = c1 == g.$2 && c2 == g.$3;
+                      return GestureDetector(
+                        onTap: () => setS(() {
+                          c1 = g.$2;
+                          c2 = g.$3;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(colors: [_hex(g.$2, Colors.purple), _hex(g.$3, Colors.pink)]),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: sel ? Colors.white : Colors.transparent, width: 2),
+                          ),
+                          child: Text(g.$1, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: saving
+                        ? null
+                        : () async {
+                            final t = titleCtrl.text.trim();
+                            if (t.isEmpty) {
+                              karaToast(context, 'عنوان پلن الزامی است.', error: true);
+                              return;
+                            }
+                            setS(() => saving = true);
+                            try {
+                              await context.read<AppProvider>().api.post('/api/admin/media/plan', {
+                                if (existing?['id'] != null) 'id': '${existing!['id']}',
+                                'title': t,
+                                'duration_days': int.tryParse(daysCtrl.text.trim()) ?? 30,
+                                'price': int.tryParse(priceCtrl.text.trim()) ?? 0,
+                                'badge': badgeCtrl.text.trim(),
+                                'color': c1,
+                                'color2': c2,
+                                'features': featsCtrl.text.trim(),
+                                'active': true,
+                              });
+                              if (!mounted) return;
+                              Navigator.pop(ctx);
+                              karaToast(context, 'پلن اشتراک ذخیره شد.');
+                              await _load();
+                            } catch (_) {
+                              setS(() => saving = false);
+                              if (mounted) karaToast(context, 'خطا در ذخیره پلن.', error: true);
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _igPink,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: Text(saving ? 'در حال ذخیره...' : 'ثبت پلن اشتراک', style: const TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSettingsTab(KaraColors c) {
+    final priceCtrl = TextEditingController(text: '$_monthlyPrice');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Master Free Switch Card
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 240),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: _globalFree
+                ? const LinearGradient(colors: [Color(0xFF065F46), Color(0xFF10B981)])
+                : null,
+            color: _globalFree ? null : c.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _globalFree ? const Color(0xFF34D399) : c.cardBorder),
+          ),
+          child: Row(
+            children: [
+              Icon(_globalFree ? Icons.lock_open_rounded : Icons.workspace_premium_rounded, color: _globalFree ? Colors.white : _igPink, size: 26),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'رایگان بودن کل بخش مولتی‌مدیا',
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.8, fontWeight: FontWeight.w900, color: _globalFree ? Colors.white : c.textPrimary),
+                    ),
+                    Text(
+                      _globalFree ? 'فعال — همه کاربران بدون پرداخت دسترسی دارند' : 'غیرفعال — دسترسی از طریق پلن‌های اشتراک',
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, color: _globalFree ? Colors.white70 : c.textSecondary),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              _field(c, 'قیمت اشتراک ماهانه کل آرشیو (تومان)', _globalPriceCtrl, keyboard: TextInputType.number, ltr: true),
-              const SizedBox(height: 14),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _mediaPink,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: _savingSettings ? null : _saveSettings,
-                icon: _savingSettings ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_rounded, size: 19),
-                label: Text(_savingSettings ? 'در حال ذخیره...' : 'ذخیره تنظیمات اشتراک', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800)),
+              Switch(
+                value: _globalFree,
+                activeColor: Colors.white,
+                activeTrackColor: const Color(0xFF047857),
+                onChanged: (v) async {
+                  setState(() => _globalFree = v);
+                  try {
+                    await context.read<AppProvider>().api.post('/api/admin/media/settings', {'global_free': v});
+                    if (mounted) karaToast(context, v ? 'کل بخش مولتی‌مدیا رایگان شد.' : 'حالت اشتراکی فعال شد.');
+                  } catch (_) {}
+                },
               ),
             ],
           ),
         ),
+        const SizedBox(height: 12),
+
+        // Multi-plan add button
+        GestureDetector(
+          onTap: () => _openPlanSheet(),
+          child: Container(
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: _igGrad),
+              borderRadius: BorderRadius.circular(15),
+              boxShadow: [BoxShadow(color: _igPink.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4))],
+            ),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.add_circle_rounded, color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Text('افزودن پلن اشتراک جدید', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.2, fontWeight: FontWeight.w900)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        if (_plans.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('قیمت پیش‌فرض اشتراک ماهانه (تومان)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: priceCtrl,
+                  keyboardType: TextInputType.number,
+                  style: TextStyle(fontFamily: 'Poppins', color: c.textPrimary),
+                  decoration: InputDecoration(filled: true, fillColor: c.surface, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: () async {
+                    try {
+                      await context.read<AppProvider>().api.post('/api/admin/media/settings', {
+                        'monthly_price': int.tryParse(priceCtrl.text.trim()) ?? 0,
+                      });
+                      if (mounted) karaToast(context, 'قیمت ذخیره شد.');
+                      await _load();
+                    } catch (_) {}
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: _igPink, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                  child: const Text('ذخیره قیمت', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          )
+        else
+          ..._plans.map((p) {
+            final col1 = _hex('${p['color'] ?? '#833AB4'}', const Color(0xFF833AB4));
+            final col2 = _hex('${p['color2'] ?? '#E1306C'}', _igPink);
+            final feats = (p['features'] is List) ? (p['features'] as List).map((e) => '$e').toList() : <String>[];
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [col1, col2], begin: Alignment.topRight, end: Alignment.bottomLeft),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [BoxShadow(color: col2.withValues(alpha: 0.28), blurRadius: 14, offset: const Offset(0, 5))],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if ('${p['badge'] ?? ''}'.trim().isNotEmpty)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+                                child: Text('${p['badge']}', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                              ),
+                            Text('${p['title']}', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900)),
+                            Text('${faFormatInt(int.tryParse('${p['duration_days'] ?? 30}') ?? 30)} روز دسترسی کامل', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.85), fontSize: 10.5)),
+                          ],
+                        ),
+                      ),
+                      Text('${faFormatInt(int.tryParse('${p['price'] ?? 0}') ?? 0)} ت', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+                    ],
+                  ),
+                  if (feats.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    ...feats.map((f) => Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 13.5),
+                              const SizedBox(width: 5),
+                              Expanded(child: Text(f, style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.92), fontSize: 10.8))),
+                            ],
+                          ),
+                        )),
+                  ],
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _openPlanSheet(p),
+                        style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black26, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+                        icon: const Icon(Icons.edit_rounded, size: 14),
+                        label: const Text('ویرایش', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, fontWeight: FontWeight.w800)),
+                      ),
+                      const SizedBox(width: 6),
+                      TextButton.icon(
+                        onPressed: () async {
+                          await context.read<AppProvider>().api.delete('/api/admin/media/plan/${p['id']}');
+                          await _load();
+                        },
+                        style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.red.withValues(alpha: 0.45), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 14),
+                        label: const Text('حذف', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
       ],
     );
   }
