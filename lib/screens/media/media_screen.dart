@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
@@ -30,6 +31,7 @@ class _MediaScreenState extends State<MediaScreen> {
   bool _hasSub = false;
   bool _globalFree = false;
   int _globalExpiresAt = 0;
+  String? _activeVideoId;
   int _walletBalance = 0;
   List<String> _methods = [];
   List<Map<String, dynamic>> _cards = [];
@@ -114,14 +116,16 @@ class _MediaScreenState extends State<MediaScreen> {
     final free = it['is_free'] == true;
     if (!free && !_hasSub) {
       karaToast(context, 'برای مشاهده این ویدیو اشتراک مولتی‌مدیا لازم است.', error: true);
+      if (_plans.isNotEmpty) _openPlansSheet();
       return;
     }
     final url = _resolveUrl('${it['url'] ?? ''}');
-    if (url.isEmpty) return;
-    final uri = Uri.tryParse(url);
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (url.isEmpty) {
+      karaToast(context, 'آدرس ویدیو یافت نشد.', error: true);
+      return;
     }
+    final id = '${it['id'] ?? url}';
+    setState(() => _activeVideoId = (_activeVideoId == id) ? null : id);
   }
 
   Color _hex(String raw, Color fallback) {
@@ -1609,48 +1613,57 @@ class _MediaScreenState extends State<MediaScreen> {
             ),
           ),
 
-          // Video Preview Area
-          GestureDetector(
-            onTap: () => _openVideo(it),
-            child: Container(
-              height: 215,
-              color: const Color(0xFF0F172A),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (thumb.isNotEmpty)
-                    Image.network(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                  Container(color: Colors.black.withValues(alpha: 0.25)),
-                  Center(
-                    child: Container(
-                      width: 62,
-                      height: 62,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(colors: _igGrad),
-                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 16)],
-                      ),
-                      child: Icon(
-                        (!free && !_hasSub) ? Icons.lock_rounded : Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: 34,
-                      ),
-                    ),
-                  ),
-                  if (duration.isNotEmpty)
-                    Positioned(
-                      bottom: 10,
-                      left: 10,
+          // Inline In-App Video Player Area
+          if (_activeVideoId == id && (free || _hasSub))
+            _InlineMediaVideoPlayer(
+              key: ValueKey('inline_video_$id'),
+              url: _resolveUrl('${it['url'] ?? ''}'),
+              title: '${it['title'] ?? ''}',
+              thumbUrl: thumb,
+              onClose: () => setState(() => _activeVideoId = null),
+            )
+          else
+            GestureDetector(
+              onTap: () => _openVideo(it),
+              child: Container(
+                height: 215,
+                color: const Color(0xFF0F172A),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (thumb.isNotEmpty)
+                      Image.network(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    Container(color: Colors.black.withValues(alpha: 0.25)),
+                    Center(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(7)),
-                        child: Text(duration, style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                        width: 62,
+                        height: 62,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(colors: _igGrad),
+                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 16)],
+                        ),
+                        child: Icon(
+                          (!free && !_hasSub) ? Icons.lock_rounded : Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 34,
+                        ),
                       ),
                     ),
-                ],
+                    if (duration.isNotEmpty)
+                      Positioned(
+                        bottom: 10,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(7)),
+                          child: Text(duration, style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
 
           // Action Bar (Like / Share / Bookmark)
           Padding(
@@ -1693,6 +1706,356 @@ class _MediaScreenState extends State<MediaScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _InlineMediaVideoPlayer extends StatefulWidget {
+  final String url;
+  final String title;
+  final String thumbUrl;
+  final VoidCallback? onClose;
+
+  const _InlineMediaVideoPlayer({
+    super.key,
+    required this.url,
+    required this.title,
+    this.thumbUrl = '',
+    this.onClose,
+  });
+
+  @override
+  State<_InlineMediaVideoPlayer> createState() => _InlineMediaVideoPlayerState();
+}
+
+class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
+  VideoPlayerController? _ctrl;
+  bool _ready = false;
+  bool _error = false;
+  bool _showControls = true;
+  bool _muted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initPlayer();
+  }
+
+  Future<void> _initPlayer() async {
+    setState(() {
+      _ready = false;
+      _error = false;
+    });
+    final uri = Uri.tryParse(widget.url);
+    if (uri == null) {
+      if (mounted) setState(() => _error = true);
+      return;
+    }
+    try {
+      final old = _ctrl;
+      final ctrl = VideoPlayerController.networkUrl(uri);
+      _ctrl = ctrl;
+      await old?.dispose();
+      await ctrl.initialize();
+      ctrl.addListener(_onTick);
+      await ctrl.play();
+      if (mounted) setState(() => _ready = true);
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    }
+  }
+
+  void _onTick() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _ctrl?.removeListener(_onTick);
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  String _fmt(Duration d) {
+    final total = d.inSeconds.clamp(0, 86400 * 9);
+    final h = total ~/ 3600;
+    final m = (total % 3600) ~/ 60;
+    final s = total % 60;
+    if (h > 0) return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  void _openFullscreen() {
+    final ctrl = _ctrl;
+    if (ctrl == null || !_ready) return;
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'video_fullscreen',
+      barrierColor: Colors.black.withValues(alpha: 0.96),
+      pageBuilder: (ctx, _, __) => Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: StatefulBuilder(
+            builder: (ctx, setFs) => Stack(
+              children: [
+                Center(
+                  child: AspectRatio(
+                    aspectRatio: ctrl.value.aspectRatio > 0 ? ctrl.value.aspectRatio : 16 / 9,
+                    child: VideoPlayer(ctrl),
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  left: 8,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                      ),
+                      Expanded(
+                        child: Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  bottom: 18,
+                  left: 16,
+                  right: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          icon: Icon(ctrl.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 26),
+                          onPressed: () {
+                            ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
+                            setFs(() {});
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SliderTheme(
+                            data: SliderTheme.of(ctx).copyWith(
+                              trackHeight: 3,
+                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                            ),
+                            child: Slider(
+                              value: ctrl.value.position.inMilliseconds.toDouble().clamp(0, (ctrl.value.duration.inMilliseconds > 0 ? ctrl.value.duration.inMilliseconds : 1).toDouble()),
+                              max: (ctrl.value.duration.inMilliseconds > 0 ? ctrl.value.duration.inMilliseconds : 1).toDouble(),
+                              activeColor: const Color(0xFFE1306C),
+                              inactiveColor: Colors.white24,
+                              onChanged: (v) {
+                                ctrl.seekTo(Duration(milliseconds: v.round()));
+                                setFs(() {});
+                              },
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${_fmt(ctrl.value.position)} / ${_fmt(ctrl.value.duration)}',
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(fontFamily: 'Poppins', color: Colors.white70, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = _ctrl;
+    final val = ctrl?.value;
+    final posMs = (val?.position.inMilliseconds ?? 0).toDouble();
+    final durMs = ((val?.duration.inMilliseconds ?? 0) > 0 ? val!.duration.inMilliseconds : 1).toDouble();
+    final ratio = (val != null && _ready && val.aspectRatio > 0) ? val.aspectRatio.clamp(0.75, 2.2) : 16 / 9;
+
+    return Container(
+      color: Colors.black,
+      child: AspectRatio(
+        aspectRatio: ratio,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (_ready) setState(() => _showControls = !_showControls);
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (_ready && ctrl != null)
+                FittedBox(
+                  fit: BoxFit.contain,
+                  child: SizedBox(
+                    width: ctrl.value.size.width > 0 ? ctrl.value.size.width : 1280,
+                    height: ctrl.value.size.height > 0 ? ctrl.value.size.height : 720,
+                    child: VideoPlayer(ctrl),
+                  ),
+                )
+              else if (widget.thumbUrl.isNotEmpty)
+                Image.network(widget.thumbUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+
+              if (!_ready && !_error)
+                Container(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  child: const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 2.6, color: Color(0xFFE1306C))),
+                        SizedBox(height: 8),
+                        Text('در حال بارگذاری ویدیو...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                ),
+
+              if (_error)
+                Container(
+                  color: const Color(0xFF0F172A),
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline_rounded, color: Color(0xFFF87171), size: 34),
+                        const SizedBox(height: 8),
+                        const Text('پخش ویدیو ناموفق بود', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: _initPlayer,
+                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white30)),
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('تلاش مجدد', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+              if (_ready && ctrl != null && _showControls) ...[
+                Container(color: Colors.black.withValues(alpha: 0.25)),
+                // Center Play / Pause button
+                Center(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
+                      setState(() {});
+                    },
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.black.withValues(alpha: 0.55),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.4),
+                      ),
+                      child: Icon(
+                        ctrl.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                    ),
+                  ),
+                ),
+                // Bottom Controls Bar
+                Positioned(
+                  left: 8,
+                  right: 8,
+                  bottom: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.68),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                    ),
+                    child: Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () {
+                            _muted = !_muted;
+                            ctrl.setVolume(_muted ? 0 : 1);
+                            setState(() {});
+                          },
+                          child: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 19),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 2.8,
+                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                              overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+                            ),
+                            child: Slider(
+                              value: posMs.clamp(0, durMs),
+                              max: durMs,
+                              activeColor: const Color(0xFFE1306C),
+                              inactiveColor: Colors.white24,
+                              onChanged: (v) => ctrl.seekTo(Duration(milliseconds: v.round())),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${_fmt(val!.position)} / ${_fmt(val.duration)}',
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(fontFamily: 'Poppins', color: Colors.white70, fontSize: 9.2, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(width: 7),
+                        GestureDetector(
+                          onTap: _openFullscreen,
+                          child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 20),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (widget.onClose != null)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: GestureDetector(
+                      onTap: widget.onClose,
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.black.withValues(alpha: 0.6),
+                          border: Border.all(color: Colors.white24),
+                        ),
+                        child: const Icon(Icons.close_rounded, color: Colors.white, size: 17),
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

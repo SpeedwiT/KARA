@@ -456,7 +456,8 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                     ),
                   ],
 
-                  // 3. Smart Context-Aware Customer Info Card
+                  // 3. Smart Context-Aware Customer Info Card (hidden when admin selects «بدون نیاز به دریافت اطلاعات»)
+                  if (custLabel.trim().isNotEmpty || custReq) ...[
                   const SizedBox(height: 12),
                   Builder(builder: (_) {
                     final lower = custLabel.toLowerCase();
@@ -668,6 +669,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                       ),
                     );
                   }),
+                  ],
 
                   // 4. Smart Wallet Deduction Toggle Card (VPN-style)
                   const SizedBox(height: 12),

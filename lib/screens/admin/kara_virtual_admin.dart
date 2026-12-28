@@ -79,6 +79,9 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
     bool active = existing?['active'] != false;
     bool uploading = false;
     bool uploadingFile = false;
+    double fileUploadProgress = 0.0;
+    String fileUploadSizeLabel = '';
+    String fileUploadError = '';
     bool saving = false;
     bool aiGenerating = false;
     Uint8List? previewBytes;
@@ -420,15 +423,15 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                   ),
                                 ),
                                 const SizedBox(height: 14),
-                                const Row(
+                                Row(
                                   children: [
-                                    Icon(Icons.category_rounded, color: Color(0xFFA78BFA), size: 20),
-                                    SizedBox(width: 8),
+                                    const Icon(Icons.category_rounded, color: Color(0xFF7C3AED), size: 20),
+                                    const SizedBox(width: 8),
                                     Text(
                                       'انتخاب دسته‌بندی محصول',
                                       style: TextStyle(
                                         fontFamily: 'Shabnam',
-                                        color: Colors.white,
+                                        color: ink,
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w900,
                                       ),
@@ -486,7 +489,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                               e.label,
                                               style: TextStyle(
                                                 fontFamily: 'Shabnam',
-                                                color: Colors.white,
+                                                color: ink,
                                                 fontSize: 13,
                                                 fontWeight: isSel ? FontWeight.w900 : FontWeight.w700,
                                               ),
@@ -500,11 +503,11 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                               shape: BoxShape.circle,
                                               color: isSel
                                                   ? e.grad.first
-                                                  : Colors.white.withValues(alpha: 0.06),
+                                                  : (isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF1F5F9)),
                                               border: Border.all(
                                                 color: isSel
                                                     ? Colors.white.withValues(alpha: 0.7)
-                                                    : Colors.white24,
+                                                    : (isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
                                               ),
                                             ),
                                             child: isSel
@@ -557,15 +560,15 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                     'دسته‌بندی محصول',
                                     style: TextStyle(
                                       fontFamily: 'Shabnam',
-                                      color: Colors.white54,
+                                      color: subInk,
                                       fontSize: 9.8,
                                     ),
                                   ),
                                   Text(
                                     selCat.label,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Shabnam',
-                                      color: Colors.white,
+                                      color: ink,
                                       fontSize: 12.6,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -1029,11 +1032,18 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                         : () async {
                             final picked = await pickAnyFile();
                             if (picked == null) return;
-                            setS(() => uploadingFile = true);
+                            setS(() {
+                              uploadingFile = true;
+                              fileUploadProgress = 0.02;
+                              fileUploadSizeLabel = '';
+                              fileUploadError = '';
+                            });
                             try {
                               final bytes = picked.bytes;
                               final totalBytes = bytes.length;
                               final mb = totalBytes / (1024 * 1024);
+                              final totalLabel = mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(totalBytes ~/ 1024)} KB';
+                              setS(() => fileUploadSizeLabel = '0.0 / $totalLabel');
                               final fname = picked.name.isNotEmpty ? picked.name : 'product.bin';
                               const chunkSize = 2 * 1024 * 1024;
                               final totalChunks = (totalBytes / chunkSize).ceil().clamp(1, 100000);
@@ -1071,20 +1081,36 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                   throw Exception('آپلود بخش ${idx + 1} از $totalChunks ناموفق بود');
                                 }
                                 finalRes = chunkRes;
+                                if (ctx.mounted) {
+                                  final sentMb = end / (1024 * 1024);
+                                  final sentLabel = sentMb >= 1 ? '${sentMb.toStringAsFixed(1)} MB' : '${(end ~/ 1024)} KB';
+                                  setS(() {
+                                    fileUploadProgress = (end / totalBytes).clamp(0.02, 0.99);
+                                    fileUploadSizeLabel = '$sentLabel / $totalLabel';
+                                  });
+                                }
                               }
                               final u = '${finalRes['url'] ?? ''}'.trim();
                               if (u.isNotEmpty) {
                                 setS(() {
                                   fileUrlCtrl.text = u;
                                   if (fileNameCtrl.text.trim().isEmpty) fileNameCtrl.text = '${finalRes['filename'] ?? fname}';
-                                  fileSizeCtrl.text = '${finalRes['size'] ?? (mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(totalBytes ~/ 1024)} KB')}';
+                                  fileSizeCtrl.text = '${finalRes['size'] ?? totalLabel}';
+                                  fileUploadProgress = 1.0;
+                                  fileUploadSizeLabel = totalLabel;
+                                  fileUploadError = '';
                                 });
-                                if (mounted) karaToast(context, 'فایل «$fname» با موفقیت آپلود شد ✓');
+                                if (mounted) karaToast(context, 'فایل «$fname» ($totalLabel) با موفقیت ۱۰۰٪ آپلود شد ✓');
                               } else {
                                 throw Exception('لینک فایل دریافت نشد');
                               }
                             } catch (e) {
-                              if (mounted) karaToast(context, 'آپلود فایل ناموفق بود: ${e.toString().replaceFirst('Exception: ', '')}', error: true);
+                              final msg = e.toString().replaceFirst('Exception: ', '').trim();
+                              setS(() {
+                                fileUploadProgress = 0.0;
+                                fileUploadError = msg.isNotEmpty ? msg : 'خطا در آپلود فایل';
+                              });
+                              if (mounted) karaToast(context, 'آپلود فایل ناموفق بود: $fileUploadError', error: true);
                             } finally {
                               if (ctx.mounted) setS(() => uploadingFile = false);
                             }
@@ -1114,7 +1140,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                           const SizedBox(width: 7),
                           Text(
                             uploadingFile
-                                ? 'در حال آپلود فایل...'
+                                ? 'در حال آپلود فایل... ${faFormatInt((fileUploadProgress * 100).round())}٪'
                                 : (fileUrlCtrl.text.trim().isNotEmpty ? 'فایل آماده تحویل آنی ✓' : 'آپلود هر نوع فایل (.exe .apk .zip .pdf ...)'),
                             style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11.4, fontWeight: FontWeight.w800),
                           ),
@@ -1122,6 +1148,88 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                       ),
                     ),
                   ),
+                  if (uploadingFile || fileUploadProgress >= 1.0) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: innerBg,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: (fileUploadProgress >= 1.0 ? const Color(0xFF10B981) : const Color(0xFF0EA5E9)).withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                fileUploadProgress >= 1.0 ? 'آپلود تکمیل شد ✓' : 'در حال ارسال تکه‌تکه فایل...',
+                                style: TextStyle(
+                                  fontFamily: 'Shabnam',
+                                  color: fileUploadProgress >= 1.0 ? const Color(0xFF10B981) : const Color(0xFF0284C7),
+                                  fontSize: 10.4,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                '${faFormatInt((fileUploadProgress * 100).round())}٪${fileUploadSizeLabel.isNotEmpty ? '  •  $fileUploadSizeLabel' : ''}',
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(
+                                  fontFamily: 'Poppins',
+                                  color: ink,
+                                  fontSize: 10.2,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: fileUploadProgress.clamp(0.0, 1.0),
+                              minHeight: 7,
+                              backgroundColor: lineCol,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                fileUploadProgress >= 1.0 ? const Color(0xFF10B981) : const Color(0xFF0EA5E9),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (fileUploadError.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.16 : 0.10),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 16),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              fileUploadError,
+                              style: TextStyle(
+                                fontFamily: 'Shabnam',
+                                color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
+                                fontSize: 10.4,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 9),
                   _inp(fileUrlCtrl, 'لینک مستقیم فایل (هر پسوندی: .apk .zip .pdf .exe)'),
                   const SizedBox(height: 9),
@@ -1208,15 +1316,17 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                       : (existing != null
                           ? const [Color(0xFF059669), Color(0xFF0D9488)]
                           : const [Color(0xFF6D28D9), Color(0xFF9333EA), Color(0xFFDB2777)]),
-                  label: uploading || uploadingFile
-                      ? 'در حال آپلود فایل...'
-                      : (saving
-                          ? 'در حال ذخیره محصول...'
-                          : (existing != null
-                              ? 'ذخیره تغییرات محصول ✓'
-                              : (titleCtrl.text.trim().isEmpty
-                                  ? 'ثبت و انتشار محصول مجازی'
-                                  : 'ثبت «${titleCtrl.text.trim().length > 22 ? '${titleCtrl.text.trim().substring(0, 22)}…' : titleCtrl.text.trim()}»'))),
+                  label: uploadingFile
+                      ? 'در حال آپلود فایل... ${faFormatInt((fileUploadProgress * 100).round())}٪'
+                      : (uploading
+                          ? 'در حال آپلود تصویر...'
+                          : (saving
+                              ? 'در حال ذخیره محصول...'
+                              : (existing != null
+                                  ? 'ذخیره تغییرات محصول ✓'
+                                  : (titleCtrl.text.trim().isEmpty
+                                      ? 'ثبت و انتشار محصول مجازی'
+                                      : 'ثبت «${titleCtrl.text.trim().length > 22 ? '${titleCtrl.text.trim().substring(0, 22)}…' : titleCtrl.text.trim()}»')))),
                   onTap: (saving || uploading || uploadingFile)
                       ? null
                       : () async {

@@ -1744,7 +1744,7 @@ class _KaraDrawer extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.only(
           top: pad.top + 10,
-          bottom: pad.bottom + 84,
+          bottom: pad.bottom + 10,
           right: 10,
           left: 10,
         ),
