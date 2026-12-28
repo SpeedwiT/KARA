@@ -47,7 +47,7 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
   void initState() {
     super.initState();
     final app = context.read<AppProvider>();
-    _nameCtrl.text = app.displayName;
+    _nameCtrl.text = '';
     if ((app.phone ?? '').isNotEmpty && !(app.phone ?? '').contains('@')) {
       _phoneCtrl.text = app.phone!;
     }
