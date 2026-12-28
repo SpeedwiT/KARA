@@ -240,8 +240,9 @@ class KaraApiClient {
     String field,
     List<int> bytes, {
     String filename = 'image.jpg',
+    Map<String, String> fields = const {},
   }) =>
-      _postMultipart(path, const {}, [
+      _postMultipart(path, fields, [
         {'field': field, 'bytes': bytes, 'filename': filename},
       ]);
 

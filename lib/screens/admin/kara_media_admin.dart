@@ -330,32 +330,68 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                                   });
                                   try {
                                     final bytes = await x.readAsBytes();
-                                    final mb = bytes.length / (1024 * 1024);
-                                    pickedVideoSize = mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(bytes.length ~/ 1024)} KB';
+                                    final totalBytes = bytes.length;
+                                    final mb = totalBytes / (1024 * 1024);
+                                    pickedVideoSize = mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(totalBytes ~/ 1024)} KB';
                                     progTimer?.cancel();
-                                    progTimer = Timer.periodic(const Duration(milliseconds: 180), (_) {
-                                      if (!ctx.mounted) return;
-                                      setS(() {
-                                        if (uploadProgress < 0.90) {
-                                          uploadProgress = (uploadProgress + (0.92 - uploadProgress) * 0.14).clamp(0.05, 0.91);
+                                    const chunkSize = 2 * 1024 * 1024; // 2 MB chunks (works reliably on web & mobile for any size)
+                                    final totalChunks = (totalBytes / chunkSize).ceil().clamp(1, 100000);
+                                    final uploadId = '${DateTime.now().millisecondsSinceEpoch}_${totalBytes % 99991}';
+                                    final api = context.read<AppProvider>().api;
+                                    Map<String, dynamic> finalRes = const {};
+
+                                    for (var idx = 0; idx < totalChunks; idx++) {
+                                      final start = idx * chunkSize;
+                                      final end = (start + chunkSize) > totalBytes ? totalBytes : (start + chunkSize);
+                                      final slice = bytes.sublist(start, end);
+                                      Map<String, dynamic>? chunkRes;
+                                      Object? lastErr;
+                                      for (var attempt = 0; attempt < 3; attempt++) {
+                                        try {
+                                          chunkRes = await api.uploadBytes(
+                                            '/api/admin/virtual/upload-chunk',
+                                            'file',
+                                            slice,
+                                            filename: 'chunk_$idx.part',
+                                            fields: {
+                                              'upload_id': uploadId,
+                                              'chunk_index': '$idx',
+                                              'total_chunks': '$totalChunks',
+                                              'filename': pickedVideoName,
+                                            },
+                                          );
+                                          lastErr = null;
+                                          break;
+                                        } catch (err) {
+                                          lastErr = err;
+                                          await Future<void>.delayed(Duration(milliseconds: 500 * (attempt + 1)));
                                         }
-                                      });
-                                    });
-                                    final res = await context.read<AppProvider>().api.uploadBytes(
-                                          '/api/admin/virtual/upload-file',
-                                          'file',
-                                          bytes,
-                                          filename: pickedVideoName,
-                                        );
-                                    progTimer?.cancel();
-                                    final rawUrl = '${res['url'] ?? ''}'.trim();
+                                      }
+                                      if (lastErr != null || chunkRes == null) {
+                                        throw Exception('آپلود بخش ${idx + 1} از $totalChunks ناموفق بود: $lastErr');
+                                      }
+                                      finalRes = chunkRes;
+                                      if (ctx.mounted) {
+                                        final sentMb = end / (1024 * 1024);
+                                        setS(() {
+                                          uploadProgress = (end / totalBytes).clamp(0.01, 0.99);
+                                          pickedVideoSize = '${sentMb.toStringAsFixed(1)} / ${mb.toStringAsFixed(1)} MB';
+                                        });
+                                      }
+                                    }
+
+                                    final rawUrl = '${finalRes['url'] ?? ''}'.trim();
+                                    final detectedDur = '${finalRes['duration'] ?? ''}'.trim();
                                     if (rawUrl.isNotEmpty) {
                                       setS(() {
                                         urlCtrl.text = rawUrl;
+                                        if (detectedDur.isNotEmpty) durCtrl.text = detectedDur;
                                         uploadProgress = 1.0;
+                                        pickedVideoSize = mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(totalBytes ~/ 1024)} KB';
                                         uploadError = '';
                                       });
-                                      if (mounted) karaToast(context, 'ویدیو ($pickedVideoSize) با موفقیت ۱۰۰٪ آپلود شد ✓');
+                                      final durMsg = detectedDur.isNotEmpty ? ' • مدت: $detectedDur' : '';
+                                      if (mounted) karaToast(context, 'ویدیو ($pickedVideoSize$durMsg) با موفقیت ۱۰۰٪ آپلود شد ✓');
                                     } else {
                                       throw Exception('آدرس ویدیو از سرور دریافت نشد.');
                                     }

@@ -8011,9 +8011,7 @@ class _PaymentsTabState extends State<_PaymentsTab> {
                       children: [
                         Text(
                           faDigits(stripEmojis('${p['description'] ?? 'درخواست پرداخت'}')).trim(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 14, height: 1.45, fontWeight: FontWeight.w800, color: c.textPrimary),
                         ),
                         const SizedBox(height: 3),
                         KaraChip(label: _statusFa(status), color: statusColor, filled: true),
@@ -8340,24 +8338,74 @@ class _PaymentsTabState extends State<_PaymentsTab> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          cleanTitle.isEmpty ? codeStr : cleanTitle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                                  Builder(builder: (_) {
+                                    final fullTxt = cleanTitle.isEmpty ? codeStr : cleanTitle;
+                                    final colonIdx = fullTxt.indexOf(':');
+                                    final hasSplit = colonIdx > 0 && colonIdx < fullTxt.length - 1;
+                                    final headTxt = hasSplit ? fullTxt.substring(0, colonIdx).trim() : fullTxt;
+                                    final prodTxt = hasSplit ? fullTxt.substring(colonIdx + 1).trim() : '';
+                                    return Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                headTxt,
+                                                style: TextStyle(
+                                                  color: c.textPrimary,
+                                                  fontSize: 13.4,
+                                                  height: 1.4,
+                                                  fontWeight: FontWeight.w900,
+                                                  fontFamily: 'Shabnam',
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            KaraChip(
+                                              label: _statusFa(status),
+                                              color: statusColor,
+                                              filled: true,
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      KaraChip(
-                                        label: _statusFa(status),
-                                        color: statusColor,
-                                        filled: true,
-                                      ),
-                                    ],
-                                  ),
+                                        if (prodTxt.isNotEmpty) ...[
+                                          const SizedBox(height: 7),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                            decoration: BoxDecoration(
+                                              color: statusColor.withValues(alpha: c.isDark ? 0.14 : 0.08),
+                                              borderRadius: BorderRadius.circular(11),
+                                              border: Border.all(color: statusColor.withValues(alpha: 0.28)),
+                                            ),
+                                            child: Row(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Padding(
+                                                  padding: const EdgeInsets.only(top: 1.5),
+                                                  child: Icon(Icons.inventory_2_rounded, size: 14, color: statusColor),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    prodTxt,
+                                                    style: TextStyle(
+                                                      color: c.textPrimary,
+                                                      fontSize: 12,
+                                                      height: 1.45,
+                                                      fontWeight: FontWeight.w800,
+                                                      fontFamily: 'Shabnam',
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    );
+                                  }),
                                   const SizedBox(height: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),

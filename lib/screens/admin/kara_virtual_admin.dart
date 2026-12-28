@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/any_file_picker.dart';
 import '../../utils/fa_digits.dart';
+import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_kit.dart';
 import '../virtual/virtual_products_screen.dart';
 
@@ -80,6 +82,14 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
     bool saving = false;
     bool aiGenerating = false;
     Uint8List? previewBytes;
+    final _tc = KaraColors.of(context);
+    final isDark = _tc.isDark;
+    final sheetBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
+    final cardBg = isDark ? const Color(0xFF131C31) : Colors.white;
+    final innerBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9);
+    final ink = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subInk = isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF64748B);
+    final lineCol = isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0);
 
     final editableCats = kVirtualCategories.where((e) => e.key != 'all').toList();
     const custPresets = [
@@ -93,9 +103,9 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFF131C31),
+            color: cardBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            border: Border.all(color: lineCol),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,7 +119,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                     child: Icon(icon, size: 14.5, color: accent),
                   ),
                   const SizedBox(width: 8),
-                  Text(title, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
+                  Text(title, style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12, fontWeight: FontWeight.w900)),
                 ],
               ),
               const SizedBox(height: 10),
@@ -126,10 +136,10 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
         builder: (ctx, setS) => Container(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.92),
           padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          decoration: const BoxDecoration(
-            color: Color(0xFF0B1120),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border(top: BorderSide(color: Colors.white12)),
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(top: BorderSide(color: lineCol)),
           ),
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
@@ -137,7 +147,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+                Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)))),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -154,10 +164,10 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                     Expanded(
                       child: Text(
                         existing == null ? 'افزودن محصول مجازی جدید' : 'ویرایش محصول مجازی',
-                        style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                        style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 15, fontWeight: FontWeight.w900),
                       ),
                     ),
-                    IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded, color: Colors.white60)),
+                    IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close_rounded, color: subInk)),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -206,7 +216,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                         child: Container(
                           height: 112,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0B1120),
+                            color: innerBg,
                             borderRadius: BorderRadius.circular(15),
                             border: Border.all(
                               color: const Color(0xFFA78BFA).withValues(alpha: 0.42),
@@ -228,12 +238,12 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                               const SizedBox(height: 8),
                               const Text(
                                 'انتخاب عکس محصول از گالری',
-                                style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                                style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12, fontWeight: FontWeight.w800),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 'پیش‌نمایش کامل بلافاصله پس از انتخاب نمایش داده می‌شود',
-                                style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.45), fontSize: 9.8),
+                                style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.8),
                               ),
                             ],
                           ),
@@ -244,7 +254,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                     return Container(
                       height: 185,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0B1120),
+                        color: innerBg,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: uploading
@@ -390,10 +400,10 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                           isScrollControlled: true,
                           builder: (pCtx) => Container(
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF0F172A),
+                            decoration: BoxDecoration(
+                              color: sheetBg,
                               borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-                              border: Border(top: BorderSide(color: Colors.white12)),
+                              border: Border(top: BorderSide(color: lineCol)),
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -437,12 +447,12 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                       decoration: BoxDecoration(
                                         color: isSel
                                             ? e.grad.first.withValues(alpha: 0.16)
-                                            : const Color(0xFF131C31),
+                                            : cardBg,
                                         borderRadius: BorderRadius.circular(15),
                                         border: Border.all(
                                           color: isSel
                                               ? e.grad.last.withValues(alpha: 0.8)
-                                              : Colors.white.withValues(alpha: 0.08),
+                                              : lineCol,
                                           width: isSel ? 1.4 : 1,
                                         ),
                                         boxShadow: isSel
@@ -516,7 +526,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                         duration: const Duration(milliseconds: 220),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0B1120),
+                          color: innerBg,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: selCat.grad.first.withValues(alpha: 0.5),
@@ -570,7 +580,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                 color: Colors.white.withValues(alpha: 0.06),
                                 borderRadius: BorderRadius.circular(9),
                               ),
-                              child: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white70, size: 20),
+                              child: Icon(Icons.keyboard_arrow_down_rounded, color: subInk, size: 20),
                             ),
                           ],
                         ),
@@ -629,10 +639,10 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                               isScrollControlled: true,
                               builder: (pCtx) => Container(
                                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF0F172A),
+                                decoration: BoxDecoration(
+                                  color: sheetBg,
                                   borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-                                  border: Border(top: BorderSide(color: Colors.white12)),
+                                  border: Border(top: BorderSide(color: lineCol)),
                                 ),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -642,7 +652,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                       child: Container(
                                         width: 42,
                                         height: 4,
-                                        decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+                                        decoration: BoxDecoration(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)),
                                       ),
                                     ),
                                     const SizedBox(height: 14),
@@ -652,7 +662,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                         SizedBox(width: 8),
                                         Text(
                                           'انتخاب نوع اطلاعات دریافتی از مشتری',
-                                          style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.8, fontWeight: FontWeight.w900),
+                                          style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 13.8, fontWeight: FontWeight.w900),
                                         ),
                                       ],
                                     ),
@@ -666,10 +676,10 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                           margin: const EdgeInsets.only(bottom: 8),
                                           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
                                           decoration: BoxDecoration(
-                                            color: isSel ? o.color.withValues(alpha: 0.16) : const Color(0xFF131C31),
+                                            color: isSel ? o.color.withValues(alpha: 0.16) : cardBg,
                                             borderRadius: BorderRadius.circular(14),
                                             border: Border.all(
-                                              color: isSel ? o.color.withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.08),
+                                              color: isSel ? o.color.withValues(alpha: 0.85) : lineCol,
                                               width: isSel ? 1.3 : 1,
                                             ),
                                           ),
@@ -691,11 +701,11 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                                   children: [
                                                     Text(
                                                       o.label,
-                                                      style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2, fontWeight: isSel ? FontWeight.w900 : FontWeight.w700),
+                                                      style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.2, fontWeight: isSel ? FontWeight.w900 : FontWeight.w700),
                                                     ),
                                                     Text(
                                                       o.sub,
-                                                      style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.55), fontSize: 9.8),
+                                                      style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.8),
                                                     ),
                                                   ],
                                                 ),
@@ -736,7 +746,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                             duration: const Duration(milliseconds: 220),
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0B1120),
+                              color: innerBg,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(color: matched.color.withValues(alpha: 0.55), width: 1.2),
                             ),
@@ -756,12 +766,12 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text('نوع اطلاعات دریافتی', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white54, fontSize: 9.6)),
+                                      Text('نوع اطلاعات دریافتی', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.6)),
                                       Text(
                                         matched.key == '__custom__' && curText.isNotEmpty ? curText : matched.label,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2, fontWeight: FontWeight.w800),
+                                        style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.2, fontWeight: FontWeight.w800),
                                       ),
                                     ],
                                   ),
@@ -773,7 +783,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                     color: Colors.white.withValues(alpha: 0.06),
                                     borderRadius: BorderRadius.circular(9),
                                   ),
-                                  child: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white70, size: 20),
+                                  child: Icon(Icons.keyboard_arrow_down_rounded, color: subInk, size: 20),
                                 ),
                               ],
                             ),
@@ -799,14 +809,14 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                           decoration: BoxDecoration(
                                             gradient: custRequired
                                                 ? LinearGradient(
-                                                    colors: [const Color(0xFF0C4A6E).withValues(alpha: 0.9), const Color(0xFF0B1120)],
+                                                    colors: isDark ? [const Color(0xFF0C4A6E).withValues(alpha: 0.9), const Color(0xFF0B1120)] : [const Color(0xFFE0F2FE), Colors.white],
                                                     begin: Alignment.topRight,
                                                     end: Alignment.bottomLeft,
                                                   )
-                                                : const LinearGradient(colors: [Color(0xFF1E293B), Color(0xFF0B1120)]),
+                                                : LinearGradient(colors: isDark ? const [Color(0xFF1E293B), Color(0xFF0B1120)] : const [Color(0xFFF1F5F9), Colors.white]),
                                             borderRadius: BorderRadius.circular(14),
                                             border: Border.all(
-                                              color: custRequired ? const Color(0xFF38BDF8).withValues(alpha: 0.72) : Colors.white.withValues(alpha: 0.1),
+                                              color: custRequired ? const Color(0xFF0EA5E9).withValues(alpha: 0.72) : lineCol,
                                               width: custRequired ? 1.25 : 1,
                                             ),
                                           ),
@@ -830,13 +840,13 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                                   children: [
                                                     const Text(
                                                       'تکمیل این فیلد توسط مشتری الزامی باشد',
-                                                      style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.4, fontWeight: FontWeight.w800),
+                                                      style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11.4, fontWeight: FontWeight.w800),
                                                     ),
                                                     Text(
                                                       custRequired
                                                           ? 'مشتری بدون وارد کردن این فیلد نمی‌تواند خرید را نهایی کند'
                                                           : 'به‌صورت اختیاری در فرم خرید نمایش داده می‌شود',
-                                                      style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.58), fontSize: 9.5),
+                                                      style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.5),
                                                     ),
                                                   ],
                                                 ),
@@ -848,7 +858,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                                 height: 24,
                                                 padding: const EdgeInsets.all(2.5),
                                                 decoration: BoxDecoration(
-                                                  color: custRequired ? const Color(0xFF0EA5E9) : Colors.white.withValues(alpha: 0.16),
+                                                  color: custRequired ? const Color(0xFF0EA5E9) : (isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1)),
                                                   borderRadius: BorderRadius.circular(99),
                                                 ),
                                                 child: AnimatedAlign(
@@ -1010,43 +1020,79 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                 sectionCard('تحویل خودکار فایل (اختیاری)', Icons.cloud_download_rounded, const Color(0xFF06B6D4), [
                   Text(
                     'اگر لینک یا فایل محصول (APK، ZIP، PDF و...) را اینجا ثبت کنید، بلافاصله پس از خرید به‌صورت آنی تحویل کاربر می‌شود.',
-                    style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.62), fontSize: 10.1, height: 1.45),
+                    style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10.1, height: 1.45),
                   ),
                   const SizedBox(height: 9),
                   GestureDetector(
                     onTap: uploadingFile
                         ? null
                         : () async {
-                            final x = await ImagePicker().pickMedia();
-                            if (x == null) return;
+                            final picked = await pickAnyFile();
+                            if (picked == null) return;
                             setS(() => uploadingFile = true);
                             try {
-                              final bytes = await x.readAsBytes();
-                              final res = await context.read<AppProvider>().api.uploadBytes(
-                                    '/api/admin/virtual/upload-file',
-                                    'file',
-                                    bytes,
-                                    filename: x.name.isNotEmpty ? x.name : 'product.bin',
-                                  );
-                              final u = '${res['url'] ?? ''}'.trim();
+                              final bytes = picked.bytes;
+                              final totalBytes = bytes.length;
+                              final mb = totalBytes / (1024 * 1024);
+                              final fname = picked.name.isNotEmpty ? picked.name : 'product.bin';
+                              const chunkSize = 2 * 1024 * 1024;
+                              final totalChunks = (totalBytes / chunkSize).ceil().clamp(1, 100000);
+                              final uploadId = '${DateTime.now().millisecondsSinceEpoch}_${totalBytes % 99991}';
+                              final api = context.read<AppProvider>().api;
+                              Map<String, dynamic> finalRes = const {};
+                              for (var idx = 0; idx < totalChunks; idx++) {
+                                final start = idx * chunkSize;
+                                final end = (start + chunkSize) > totalBytes ? totalBytes : (start + chunkSize);
+                                final slice = bytes.sublist(start, end);
+                                Map<String, dynamic>? chunkRes;
+                                Object? lastErr;
+                                for (var attempt = 0; attempt < 3; attempt++) {
+                                  try {
+                                    chunkRes = await api.uploadBytes(
+                                      '/api/admin/virtual/upload-chunk',
+                                      'file',
+                                      slice,
+                                      filename: 'chunk_$idx.part',
+                                      fields: {
+                                        'upload_id': uploadId,
+                                        'chunk_index': '$idx',
+                                        'total_chunks': '$totalChunks',
+                                        'filename': fname,
+                                      },
+                                    );
+                                    lastErr = null;
+                                    break;
+                                  } catch (err) {
+                                    lastErr = err;
+                                    await Future<void>.delayed(Duration(milliseconds: 500 * (attempt + 1)));
+                                  }
+                                }
+                                if (lastErr != null || chunkRes == null) {
+                                  throw Exception('آپلود بخش ${idx + 1} از $totalChunks ناموفق بود');
+                                }
+                                finalRes = chunkRes;
+                              }
+                              final u = '${finalRes['url'] ?? ''}'.trim();
                               if (u.isNotEmpty) {
                                 setS(() {
                                   fileUrlCtrl.text = u;
-                                  if (fileNameCtrl.text.trim().isEmpty) fileNameCtrl.text = '${res['filename'] ?? x.name}';
-                                  fileSizeCtrl.text = '${res['size'] ?? ''}';
+                                  if (fileNameCtrl.text.trim().isEmpty) fileNameCtrl.text = '${finalRes['filename'] ?? fname}';
+                                  fileSizeCtrl.text = '${finalRes['size'] ?? (mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(totalBytes ~/ 1024)} KB')}';
                                 });
-                                if (mounted) karaToast(context, 'فایل تحویلی با موفقیت آپلود شد ✓');
+                                if (mounted) karaToast(context, 'فایل «$fname» با موفقیت آپلود شد ✓');
+                              } else {
+                                throw Exception('لینک فایل دریافت نشد');
                               }
-                            } catch (_) {
-                              if (mounted) karaToast(context, 'آپلود فایل ناموفق بود', error: true);
+                            } catch (e) {
+                              if (mounted) karaToast(context, 'آپلود فایل ناموفق بود: ${e.toString().replaceFirst('Exception: ', '')}', error: true);
                             } finally {
-                              setS(() => uploadingFile = false);
+                              if (ctx.mounted) setS(() => uploadingFile = false);
                             }
                           },
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0B1120),
+                        color: innerBg,
                         borderRadius: BorderRadius.circular(13),
                         border: Border.all(
                           color: fileUrlCtrl.text.trim().isNotEmpty
@@ -1058,19 +1104,19 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           if (uploadingFile)
-                            const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: ink))
                           else
                             Icon(
                               fileUrlCtrl.text.trim().isNotEmpty ? Icons.check_circle_rounded : Icons.upload_file_rounded,
-                              color: fileUrlCtrl.text.trim().isNotEmpty ? const Color(0xFF34D399) : const Color(0xFF22D3EE),
+                              color: fileUrlCtrl.text.trim().isNotEmpty ? const Color(0xFF10B981) : const Color(0xFF0EA5E9),
                               size: 19,
                             ),
                           const SizedBox(width: 7),
                           Text(
                             uploadingFile
                                 ? 'در حال آپلود فایل...'
-                                : (fileUrlCtrl.text.trim().isNotEmpty ? 'فایل آماده تحویل آنی ✓' : 'آپلود فایل از دستگاه (رسانه/فایل)'),
-                            style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.6, fontWeight: FontWeight.w800),
+                                : (fileUrlCtrl.text.trim().isNotEmpty ? 'فایل آماده تحویل آنی ✓' : 'آپلود هر نوع فایل (.exe .apk .zip .pdf ...)'),
+                            style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11.4, fontWeight: FontWeight.w800),
                           ),
                         ],
                       ),
@@ -1095,11 +1141,11 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
                       gradient: active
-                          ? const LinearGradient(colors: [Color(0xFF064E3B), Color(0xFF0F172A)], begin: Alignment.topRight, end: Alignment.bottomLeft)
-                          : const LinearGradient(colors: [Color(0xFF1E293B), Color(0xFF0F172A)]),
+                          ? LinearGradient(colors: isDark ? const [Color(0xFF064E3B), Color(0xFF0F172A)] : const [Color(0xFFD1FAE5), Colors.white], begin: Alignment.topRight, end: Alignment.bottomLeft)
+                          : LinearGradient(colors: isDark ? const [Color(0xFF1E293B), Color(0xFF0F172A)] : const [Color(0xFFF1F5F9), Colors.white]),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: active ? const Color(0xFF10B981).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.12),
+                        color: active ? const Color(0xFF10B981).withValues(alpha: 0.65) : lineCol,
                         width: active ? 1.3 : 1,
                       ),
                     ),
@@ -1119,10 +1165,10 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('فعال و قابل خرید', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.8, fontWeight: FontWeight.w800)),
+                              Text('فعال و قابل خرید', style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.8, fontWeight: FontWeight.w800)),
                               Text(
                                 active ? 'بلافاصله برای کاربران قابل مشاهده و خرید است' : 'به‌صورت پیش‌نویس و مخفی ذخیره می‌شود',
-                                style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.65), fontSize: 10),
+                                style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10),
                               ),
                             ],
                           ),
@@ -1133,7 +1179,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                           height: 26,
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
-                            color: active ? const Color(0xFF10B981) : Colors.white.withValues(alpha: 0.16),
+                            color: active ? const Color(0xFF10B981) : (isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1)),
                             borderRadius: BorderRadius.circular(99),
                           ),
                           child: AnimatedAlign(
@@ -1151,15 +1197,34 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                ElevatedButton.icon(
-                  onPressed: saving
+                const SizedBox(height: 10),
+                KaraGlowPayButton(
+                  loading: saving || uploading || uploadingFile,
+                  icon: uploading || uploadingFile
+                      ? Icons.cloud_upload_rounded
+                      : (existing != null ? Icons.save_rounded : Icons.rocket_launch_rounded),
+                  colors: uploading || uploadingFile
+                      ? const [Color(0xFF475569), Color(0xFF334155)]
+                      : (existing != null
+                          ? const [Color(0xFF059669), Color(0xFF0D9488)]
+                          : const [Color(0xFF6D28D9), Color(0xFF9333EA), Color(0xFFDB2777)]),
+                  label: uploading || uploadingFile
+                      ? 'در حال آپلود فایل...'
+                      : (saving
+                          ? 'در حال ذخیره محصول...'
+                          : (existing != null
+                              ? 'ذخیره تغییرات محصول ✓'
+                              : (titleCtrl.text.trim().isEmpty
+                                  ? 'ثبت و انتشار محصول مجازی'
+                                  : 'ثبت «${titleCtrl.text.trim().length > 22 ? '${titleCtrl.text.trim().substring(0, 22)}…' : titleCtrl.text.trim()}»'))),
+                  onTap: (saving || uploading || uploadingFile)
                       ? null
                       : () async {
                           if (titleCtrl.text.trim().isEmpty) {
                             karaToast(context, 'عنوان محصول الزامی است.', error: true);
                             return;
                           }
+                          HapticFeedback.mediumImpact();
                           setS(() => saving = true);
                           try {
                             await context.read<AppProvider>().api.post('/api/admin/virtual/products', {
@@ -1183,16 +1248,13 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                             });
                             if (!mounted) return;
                             Navigator.pop(ctx);
-                            karaToast(context, 'محصول مجازی ذخیره شد.');
+                            karaToast(context, existing != null ? 'تغییرات محصول ذخیره شد ✓' : 'محصول مجازی با موفقیت منتشر شد ✓');
                             await _load();
                           } catch (_) {
                             setS(() => saving = false);
                             if (mounted) karaToast(context, 'ذخیره ناموفق بود.', error: true);
                           }
                         },
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF7C3AED), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                  icon: const Icon(Icons.check_circle_rounded, size: 19),
-                  label: Text(saving ? 'در حال ذخیره...' : 'ثبت محصول مجازی', style: const TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
                 ),
               ],
             ),
@@ -1202,29 +1264,38 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
     );
   }
 
-  Widget _inp(TextEditingController c, String label, {int maxLines = 1, bool isPrice = false}) => TextField(
-        controller: c,
-        maxLines: maxLines,
-        keyboardType: isPrice ? TextInputType.number : TextInputType.text,
-        textDirection: isPrice ? TextDirection.ltr : null,
-        textAlign: isPrice ? TextAlign.center : TextAlign.start,
-        inputFormatters: isPrice ? [_KaraPriceFormatter()] : null,
-        style: TextStyle(
-          fontFamily: isPrice ? 'Poppins' : 'Shabnam',
-          color: Colors.white,
-          fontSize: isPrice ? 13 : 12.2,
-          fontWeight: isPrice ? FontWeight.w800 : FontWeight.normal,
-        ),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
-          filled: true,
-          fillColor: const Color(0xFF131C31),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Colors.white12)),
-        ),
-      );
+  Widget _inp(TextEditingController c, String label, {int maxLines = 1, bool isPrice = false}) {
+    final fc = KaraColors.of(context);
+    final isDark = fc.isDark;
+    final fInk = isDark ? Colors.white : const Color(0xFF0F172A);
+    final fSub = isDark ? Colors.white60 : const Color(0xFF64748B);
+    final fBg = isDark ? const Color(0xFF131C31) : const Color(0xFFF1F5F9);
+    final fLine = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+    return TextField(
+      controller: c,
+      maxLines: maxLines,
+      keyboardType: isPrice ? TextInputType.number : TextInputType.text,
+      textDirection: isPrice ? TextDirection.ltr : null,
+      textAlign: isPrice ? TextAlign.center : TextAlign.start,
+      inputFormatters: isPrice ? [_KaraPriceFormatter()] : null,
+      style: TextStyle(
+        fontFamily: isPrice ? 'Poppins' : 'Shabnam',
+        color: fInk,
+        fontSize: isPrice ? 13 : 12.2,
+        fontWeight: isPrice ? FontWeight.w800 : FontWeight.normal,
+      ),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(fontFamily: 'Shabnam', color: fSub, fontSize: 11),
+        filled: true,
+        fillColor: fBg,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: fLine)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: fLine)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFF7C3AED), width: 1.3)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

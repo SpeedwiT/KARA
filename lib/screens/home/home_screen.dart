@@ -249,16 +249,47 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
     if (reasonText.isEmpty) {
       try {
-        final txRes = await context.read<AppProvider>().api.get('/api/wallet/transactions?page=1&limit=5');
+        final txRes = await context.read<AppProvider>().api.get('/api/wallet/transactions?page=1&limit=10');
         final txs = (txRes['items'] as List?) ?? [];
+        String formatTxReason(Map raw) {
+          final title = '${raw['title'] ?? ''}'.trim();
+          final sub = '${raw['subtitle'] ?? ''}'.trim();
+          final desc = '${raw['description'] ?? ''}'.trim();
+          final ref = '${raw['ref_code'] ?? ''}'.trim();
+          String base;
+          if (title.isNotEmpty && sub.isNotEmpty && !title.contains(sub)) {
+            base = '$title — $sub';
+          } else {
+            base = title.isNotEmpty ? title : (sub.isNotEmpty ? sub : desc);
+          }
+          if (ref.isNotEmpty && !base.contains(ref)) {
+            base = '$base ($ref)';
+          }
+          return base.trim();
+        }
+        // Pass 1: exact sign + exact amount match, excluding unconfirmed review/rejected invoices
         for (final raw in txs) {
           if (raw is Map) {
-            final amt = num.tryParse('${raw['amount'] ?? 0}') ?? 0;
-            if ((isCredit && amt > 0) || (!isCredit && amt < 0)) {
-              final sub = '${raw['subtitle'] ?? ''}'.trim();
-              final desc = '${raw['description'] ?? raw['title'] ?? ''}'.trim();
-              reasonText = sub.isNotEmpty ? sub : desc;
+            final st = '${raw['status'] ?? ''}'.toLowerCase();
+            if (st == 'review' || st == 'rejected') continue;
+            final amt = (num.tryParse('${raw['amount'] ?? 0}') ?? 0).round();
+            if (amt == diff) {
+              reasonText = formatTxReason(raw);
               if (reasonText.isNotEmpty) break;
+            }
+          }
+        }
+        // Pass 2 fallback: newest settled transaction with matching sign
+        if (reasonText.isEmpty) {
+          for (final raw in txs) {
+            if (raw is Map) {
+              final st = '${raw['status'] ?? ''}'.toLowerCase();
+              if (st == 'review' || st == 'rejected') continue;
+              final amt = (num.tryParse('${raw['amount'] ?? 0}') ?? 0).round();
+              if ((isCredit && amt > 0) || (!isCredit && amt < 0)) {
+                reasonText = formatTxReason(raw);
+                if (reasonText.isNotEmpty) break;
+              }
             }
           }
         }
@@ -1713,7 +1744,7 @@ class _KaraDrawer extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.only(
           top: pad.top + 10,
-          bottom: pad.bottom + 88,
+          bottom: pad.bottom + 84,
           right: 10,
           left: 10,
         ),
@@ -1725,6 +1756,7 @@ class _KaraDrawer extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Container(
             width: 292,
+            height: double.infinity,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
               border: Border.all(
@@ -1733,7 +1765,7 @@ class _KaraDrawer extends StatelessWidget {
               ),
             ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: MainAxisSize.max,
               children: [
             // ---- Top Row: Framed User Info + Theme Toggle Pill ----
             Padding(
@@ -1849,7 +1881,7 @@ class _KaraDrawer extends StatelessWidget {
             ),
             Divider(color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0), height: 1),
             // ---- Menu Items ----
-            Flexible(
+            Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 physics: const BouncingScrollPhysics(),

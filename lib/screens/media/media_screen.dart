@@ -831,80 +831,172 @@ class _MediaScreenState extends State<MediaScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              // Wallet & quick trust summary bar
+              // Sleek Framed Wallet Balance Card
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: lineCol),
+                  gradient: LinearGradient(
+                    colors: isDark
+                        ? const [Color(0xFF131C31), Color(0xFF0F172A)]
+                        : const [Colors.white, Color(0xFFF8FAFC)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.35 : 0.28), width: 1.15),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.14 : 0.08),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
                 ),
                 child: Row(
                   children: [
                     Container(
-                      width: 34,
-                      height: 34,
+                      width: 42,
+                      height: 42,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF059669), Color(0xFF10B981)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(13),
+                        boxShadow: [
+                          BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.32), blurRadius: 8, offset: const Offset(0, 3)),
+                        ],
                       ),
-                      child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF10B981), size: 18),
+                      child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 21),
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 11),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('موجودی فعلی کیف‌پول', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.8, fontWeight: FontWeight.w700)),
-                          Text(
-                            '${faFormatInt(walletBal)} تومان',
-                            style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.8, fontWeight: FontWeight.w900),
+                          Text('موجودی فعلی کیف‌پول', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 2),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                faFormatInt(walletBal),
+                                style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 15, fontWeight: FontWeight.w900),
+                              ),
+                              const SizedBox(width: 4),
+                              Text('تومان', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10.2, fontWeight: FontWeight.w700)),
+                            ],
                           ),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF7C3AED).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.25)),
-                      ),
-                      child: Text(
-                        '${faFormatInt(_plans.length)} پلن فعال',
-                        style: TextStyle(
-                          fontFamily: 'Shabnam',
-                          color: isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9),
-                          fontSize: 9.8,
-                          fontWeight: FontWeight.w800,
+                        gradient: LinearGradient(
+                          colors: isDark
+                              ? [const Color(0xFF7C3AED).withValues(alpha: 0.28), const Color(0xFFEC4899).withValues(alpha: 0.22)]
+                              : [const Color(0xFFF3E8FF), const Color(0xFFFCE7F3)],
                         ),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(color: Color(0xFF7C3AED), shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${faFormatInt(_plans.length)} پلن فعال',
+                            style: TextStyle(
+                              fontFamily: 'Shabnam',
+                              color: isDark ? const Color(0xFFDDD6FE) : const Color(0xFF6D28D9),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
               if (_hasSub && !_globalFree && _daysLeft() > 0) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 9),
+                // Sleek Active Subscription Status Strip with separate days badge & progress bar
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.16 : 0.1),
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+                    gradient: LinearGradient(
+                      colors: isDark
+                          ? [const Color(0xFF064E3B).withValues(alpha: 0.65), const Color(0xFF065F46).withValues(alpha: 0.35)]
+                          : const [Color(0xFFECFDF5), Color(0xFFD1FAE5)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.45), width: 1.15),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 17),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          'اشتراک فعلی شما فعال است • ${faFormatInt(_daysLeft())} روز باقی‌مانده',
-                          style: TextStyle(
-                            fontFamily: 'Shabnam',
-                            color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46),
-                            fontSize: 10.6,
-                            fontWeight: FontWeight.w800,
+                      Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981),
+                              borderRadius: BorderRadius.circular(9),
+                              boxShadow: [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.3), blurRadius: 6)],
+                            ),
+                            child: const Icon(Icons.verified_rounded, color: Colors.white, size: 16),
                           ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              'اشتراک ویژه شما فعال است',
+                              style: TextStyle(
+                                fontFamily: 'Shabnam',
+                                color: isDark ? const Color(0xFFA7F3D0) : const Color(0xFF065F46),
+                                fontSize: 11.4,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.black.withValues(alpha: 0.25) : Colors.white,
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.45)),
+                            ),
+                            child: Text(
+                              '${faFormatInt(_daysLeft())} روز باقی‌مانده',
+                              style: TextStyle(
+                                fontFamily: 'Shabnam',
+                                color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857),
+                                fontSize: 9.8,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: (_daysLeft() / 30).clamp(0.05, 1.0),
+                          minHeight: 5,
+                          backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.18),
+                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
                         ),
                       ),
                     ],
@@ -912,29 +1004,48 @@ class _MediaScreenState extends State<MediaScreen> {
                 ),
               ],
               const SizedBox(height: 10),
-              // Trust feature pills
+              // Framed 3-Column Smart Benefit Cards
               Row(
                 children: [
                   for (final item in const [
-                    (Icons.bolt_rounded, 'فعال‌سازی آنی', Color(0xFFF59E0B)),
-                    (Icons.hd_rounded, 'کیفیت کامل', Color(0xFF0EA5E9)),
-                    (Icons.shield_rounded, 'پرداخت امن', Color(0xFF10B981)),
+                    (Icons.bolt_rounded, 'فعال‌سازی آنی', 'تحویل لحظه‌ای', Color(0xFFF59E0B)),
+                    (Icons.hd_rounded, 'کیفیت کامل', 'پخش روان HD', Color(0xFF0EA5E9)),
+                    (Icons.shield_rounded, 'پرداخت امن', 'درگاه مطمئن', Color(0xFF10B981)),
                   ])
                     Expanded(
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 3),
-                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
                         decoration: BoxDecoration(
                           color: cardBg,
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(color: lineCol),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: item.$4.withValues(alpha: isDark ? 0.30 : 0.22)),
+                          boxShadow: [
+                            BoxShadow(color: item.$4.withValues(alpha: isDark ? 0.08 : 0.06), blurRadius: 8, offset: const Offset(0, 3)),
+                          ],
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        child: Column(
                           children: [
-                            Icon(item.$1, color: item.$3, size: 13.5),
-                            const SizedBox(width: 4),
-                            Text(item.$2, style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 9.6, fontWeight: FontWeight.w800)),
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: item.$4.withValues(alpha: isDark ? 0.18 : 0.13),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Icon(item.$1, color: item.$4, size: 15.5),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              item.$2,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 9.8, fontWeight: FontWeight.w900),
+                            ),
+                            Text(
+                              item.$3,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 8.6, fontWeight: FontWeight.w600),
+                            ),
                           ],
                         ),
                       ),
