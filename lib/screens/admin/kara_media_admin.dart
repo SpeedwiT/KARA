@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
+import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_kit.dart';
 
 /// Instagram Creator Studio–style Multimedia Admin Panel:
@@ -549,11 +550,28 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
     );
   }
 
-  Widget _darkInput(TextEditingController ctrl, String label, IconData icon, {int maxLines = 1}) {
+  Widget _darkInput(
+    TextEditingController ctrl,
+    String label,
+    IconData icon, {
+    int maxLines = 1,
+    bool isPrice = false,
+    ValueChanged<String>? onChanged,
+  }) {
     return TextField(
       controller: ctrl,
       maxLines: maxLines,
-      style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2),
+      onChanged: onChanged,
+      keyboardType: isPrice ? TextInputType.number : TextInputType.text,
+      textDirection: isPrice ? TextDirection.ltr : null,
+      textAlign: isPrice ? TextAlign.center : TextAlign.start,
+      inputFormatters: isPrice ? [_MediaPriceFormatter()] : null,
+      style: TextStyle(
+        fontFamily: isPrice ? 'Poppins' : 'Shabnam',
+        color: Colors.white,
+        fontSize: isPrice ? 13 : 12.2,
+        fontWeight: isPrice ? FontWeight.w800 : FontWeight.normal,
+      ),
       decoration: InputDecoration(
         labelText: label,
         labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
@@ -902,21 +920,36 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
   Future<void> _openPlanSheet([Map<String, dynamic>? existing]) async {
     final titleCtrl = TextEditingController(text: '${existing?['title'] ?? ''}');
     final daysCtrl = TextEditingController(text: '${existing?['duration_days'] ?? 30}');
-    final priceCtrl = TextEditingController(text: '${existing?['price'] ?? ''}');
+    final priceCtrl = TextEditingController(text: _mFormatPriceRaw('${existing?['price'] ?? ''}'));
     final badgeCtrl = TextEditingController(text: '${existing?['badge'] ?? ''}');
     final featsCtrl = TextEditingController(
       text: (existing?['features'] is List) ? (existing!['features'] as List).join('\n') : '',
     );
     String c1 = '${existing?['color'] ?? '#833AB4'}';
     String c2 = '${existing?['color2'] ?? '#E1306C'}';
+    String fxStyle = '${existing?['style'] ?? 'aurora'}';
     bool saving = false;
     const grads = [
       ('اینستاگرامی', '#833AB4', '#E1306C'),
       ('طلایی VIP', '#0F172A', '#D97706'),
       ('اقیانوسی', '#1E3A8A', '#0EA5E9'),
-      ('زمردی', '#065F46', '#10B981'),
+      ('زمردی لوکس', '#065F46', '#10B981'),
       ('یاقوتی', '#7F1D1D', '#EF4444'),
       ('بنفش نئون', '#4C1D95', '#A855F7'),
+      ('شفق شبانه', '#0F172A', '#6366F1'),
+      ('غروب نارنجی', '#9A3412', '#FB923C'),
+      ('رزگلد سلطنتی', '#881337', '#FB7185'),
+      ('سایبری آبی', '#0C4A6E', '#06B6D4'),
+      ('کربن طلایی', '#18181B', '#EAB308'),
+      ('آمتیست', '#3B0764', '#EC4899'),
+      ('فیروزه‌ای', '#134E4A', '#2DD4BF'),
+      ('کبالت برقی', '#1E1B4B', '#3B82F6'),
+      ('آتشین انبه', '#C2410C', '#FACC15'),
+      ('بری پالس', '#701A75', '#F43F5E'),
+      ('گرافیتی نقره‌ای', '#1E293B', '#64748B'),
+      ('نعنایی درخشان', '#064E3B', '#34D399'),
+      ('مرجانی', '#9F1239', '#FB923C'),
+      ('ابسیـدیان ویولت', '#09090B', '#8B5CF6'),
     ];
 
     await showModalBottomSheet<void>(
@@ -947,75 +980,300 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                     style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 12),
-                  // Live card preview
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [col1, col2], begin: Alignment.topRight, end: Alignment.bottomLeft),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (badgeCtrl.text.trim().isNotEmpty)
-                                Container(
-                                  margin: const EdgeInsets.only(bottom: 4),
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
-                                  child: Text(badgeCtrl.text.trim(), style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800)),
-                                ),
-                              Text(titleCtrl.text.trim().isEmpty ? 'عنوان پلن اشتراک' : titleCtrl.text.trim(), style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
-                              Text('${faFormatInt(int.tryParse(daysCtrl.text.trim()) ?? 30)} روز دسترسی کامل', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.85), fontSize: 10.5)),
-                            ],
+                  // Live animated card preview
+                  _MediaFxPreviewBox(
+                    c1: col1,
+                    c2: col2,
+                    style: fxStyle,
+                    borderRadius: 18,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (badgeCtrl.text.trim().isNotEmpty)
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+                                    child: Text(badgeCtrl.text.trim(), style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                                  ),
+                                Text(titleCtrl.text.trim().isEmpty ? 'عنوان پلن اشتراک' : titleCtrl.text.trim(), style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+                                Text('${faFormatInt(_mParseInt(daysCtrl.text) > 0 ? _mParseInt(daysCtrl.text) : 30)} روز دسترسی کامل', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.85), fontSize: 10.5)),
+                              ],
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${faFormatInt(int.tryParse(priceCtrl.text.trim()) ?? 0)} ت',
-                          style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
-                        ),
-                      ],
+                          Text(
+                            '${faFormatInt(_mParseInt(priceCtrl.text))} ت',
+                            style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _darkInput(titleCtrl, 'عنوان پلن * (مثلاً: اشتراک ۳ ماهه VIP)', Icons.workspace_premium_rounded),
+                  _darkInput(titleCtrl, 'عنوان پلن * (مثلاً: اشتراک ۳ ماهه VIP)', Icons.workspace_premium_rounded, onChanged: (_) => setS(() {})),
                   const SizedBox(height: 9),
                   Row(
                     children: [
-                      Expanded(child: _darkInput(daysCtrl, 'مدت (روز)', Icons.calendar_today_rounded)),
+                      Expanded(child: _darkInput(daysCtrl, 'مدت (روز)', Icons.calendar_today_rounded, onChanged: (_) => setS(() {}))),
                       const SizedBox(width: 9),
-                      Expanded(child: _darkInput(priceCtrl, 'قیمت (تومان)', Icons.payments_rounded)),
+                      Expanded(child: _darkInput(priceCtrl, 'قیمت (تومان)', Icons.payments_rounded, isPrice: true, onChanged: (_) => setS(() {}))),
                     ],
                   ),
                   const SizedBox(height: 9),
-                  _darkInput(badgeCtrl, 'برچسب ویژه (مثلاً: پرفروش‌ترین)', Icons.local_offer_rounded),
+                  _darkInput(badgeCtrl, 'برچسب ویژه (مثلاً: پرفروش‌ترین)', Icons.local_offer_rounded, onChanged: (_) => setS(() {})),
                   const SizedBox(height: 9),
                   _darkInput(featsCtrl, 'ویژگی‌ها (هر ویژگی در یک خط)', Icons.check_circle_outline_rounded, maxLines: 3),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 7,
-                    runSpacing: 7,
-                    children: grads.map((g) {
-                      final sel = c1 == g.$2 && c2 == g.$3;
-                      return GestureDetector(
-                        onTap: () => setS(() {
-                          c1 = g.$2;
-                          c2 = g.$3;
-                        }),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(colors: [_hex(g.$2, Colors.purple), _hex(g.$3, Colors.pink)]),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: sel ? Colors.white : Colors.transparent, width: 2),
+                  // Sleek Dropdown Pickers: Theme Gradient & Live FX Style
+                  Builder(builder: (_) {
+                    final curGrad = grads.firstWhere(
+                      (g) => g.$2 == c1 && g.$3 == c2,
+                      orElse: () => grads.first,
+                    );
+                    final curFx = kKaraBannerStyles.firstWhere(
+                      (s) => s.key == fxStyle,
+                      orElse: () => kKaraBannerStyles.first,
+                    );
+                    return Column(
+                      children: [
+                        // 1. Gradient Color Picker
+                        GestureDetector(
+                          onTap: () async {
+                            final picked = await showModalBottomSheet<(String, String, String)>(
+                              context: ctx,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (pCtx) => Container(
+                                constraints: BoxConstraints(maxHeight: MediaQuery.of(pCtx).size.height * 0.72),
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF0F172A),
+                                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                                  border: Border(top: BorderSide(color: Colors.white12)),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99))),
+                                    const SizedBox(height: 12),
+                                    const Row(
+                                      children: [
+                                        Icon(Icons.palette_rounded, color: Color(0xFFF472B6), size: 20),
+                                        SizedBox(width: 8),
+                                        Text('انتخاب رنگ و تم گرادیانت (۲۰ تم)', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Flexible(
+                                      child: GridView.builder(
+                                        shrinkWrap: true,
+                                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: 2,
+                                          crossAxisSpacing: 9,
+                                          mainAxisSpacing: 9,
+                                          childAspectRatio: 2.75,
+                                        ),
+                                        itemCount: grads.length,
+                                        itemBuilder: (_, i) {
+                                          final g = grads[i];
+                                          final isSel = g.$2 == c1 && g.$3 == c2;
+                                          return GestureDetector(
+                                            onTap: () => Navigator.pop(pCtx, g),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                                              decoration: BoxDecoration(
+                                                gradient: LinearGradient(
+                                                  colors: [_hex(g.$2, Colors.purple), _hex(g.$3, Colors.pink)],
+                                                  begin: Alignment.topRight,
+                                                  end: Alignment.bottomLeft,
+                                                ),
+                                                borderRadius: BorderRadius.circular(13),
+                                                border: Border.all(color: isSel ? Colors.white : Colors.white24, width: isSel ? 2.2 : 1),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      g.$1,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.2, fontWeight: FontWeight.w900),
+                                                    ),
+                                                  ),
+                                                  if (isSel) const Icon(Icons.check_circle_rounded, color: Colors.white, size: 17),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                            if (picked != null) {
+                              setS(() {
+                                c1 = picked.$2;
+                                c2 = picked.$3;
+                              });
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF131C31),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: col2.withValues(alpha: 0.55), width: 1.2),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(colors: [col1, col2]),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.white30),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('رنگ و تم گرادیانت', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white54, fontSize: 9.6)),
+                                      Text(curGrad.$1, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2, fontWeight: FontWeight.w800)),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white70, size: 22),
+                              ],
+                            ),
                           ),
-                          child: Text(g.$1, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
                         ),
-                      );
-                    }).toList(),
-                  ),
+                        const SizedBox(height: 9),
+                        // 2. Live FX Animation Picker
+                        GestureDetector(
+                          onTap: () async {
+                            final picked = await showModalBottomSheet<String>(
+                              context: ctx,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (pCtx) => Container(
+                                constraints: BoxConstraints(maxHeight: MediaQuery.of(pCtx).size.height * 0.74),
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF0F172A),
+                                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                                  border: Border(top: BorderSide(color: Colors.white12)),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99))),
+                                    const SizedBox(height: 12),
+                                    const Row(
+                                      children: [
+                                        Icon(Icons.auto_awesome_rounded, color: Color(0xFFA78BFA), size: 20),
+                                        SizedBox(width: 8),
+                                        Text('انتخاب افکت انیمیشنی لایو (۱۲ افکت)', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Flexible(
+                                      child: ListView.builder(
+                                        shrinkWrap: true,
+                                        itemCount: kKaraBannerStyles.length,
+                                        itemBuilder: (_, i) {
+                                          final st = kKaraBannerStyles[i];
+                                          final isSel = st.key == fxStyle;
+                                          return GestureDetector(
+                                            onTap: () => Navigator.pop(pCtx, st.key),
+                                            child: Container(
+                                              margin: const EdgeInsets.only(bottom: 8),
+                                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                                              decoration: BoxDecoration(
+                                                color: isSel ? col1.withValues(alpha: 0.25) : const Color(0xFF131C31),
+                                                borderRadius: BorderRadius.circular(14),
+                                                border: Border.all(color: isSel ? col2 : Colors.white.withValues(alpha: 0.08), width: isSel ? 1.4 : 1),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Container(
+                                                    width: 36,
+                                                    height: 36,
+                                                    decoration: BoxDecoration(
+                                                      gradient: LinearGradient(colors: [col1, col2]),
+                                                      borderRadius: BorderRadius.circular(10),
+                                                    ),
+                                                    child: Icon(st.icon, color: Colors.white, size: 18),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        Text(st.label, style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2, fontWeight: isSel ? FontWeight.w900 : FontWeight.w700)),
+                                                        Text(st.desc, style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.55), fontSize: 9.8)),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  if (isSel) Icon(Icons.check_circle_rounded, color: col2, size: 20),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                            if (picked != null) setS(() => fxStyle = picked);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF131C31),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0xFFA78BFA).withValues(alpha: 0.5), width: 1.2),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF7C3AED).withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(curFx.icon, color: const Color(0xFFA78BFA), size: 18),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('افکت انیمیشنی لایو', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white54, fontSize: 9.6)),
+                                      Text('${curFx.label} • ${curFx.desc}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.8, fontWeight: FontWeight.w800)),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white70, size: 22),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
                   const SizedBox(height: 14),
                   ElevatedButton(
                     onPressed: saving
@@ -1031,11 +1289,12 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                               await context.read<AppProvider>().api.post('/api/admin/media/plan', {
                                 if (existing?['id'] != null) 'id': '${existing!['id']}',
                                 'title': t,
-                                'duration_days': int.tryParse(daysCtrl.text.trim()) ?? 30,
-                                'price': int.tryParse(priceCtrl.text.trim()) ?? 0,
+                                'duration_days': _mParseInt(daysCtrl.text) > 0 ? _mParseInt(daysCtrl.text) : 30,
+                                'price': _mParseInt(priceCtrl.text),
                                 'badge': badgeCtrl.text.trim(),
                                 'color': c1,
                                 'color2': c2,
+                                'style': fxStyle,
                                 'features': featsCtrl.text.trim(),
                                 'active': true,
                               });
@@ -1066,7 +1325,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
   }
 
   Widget _buildSettingsTab(KaraColors c) {
-    final priceCtrl = TextEditingController(text: '$_monthlyPrice');
+    final priceCtrl = TextEditingController(text: _mFormatPriceRaw('$_monthlyPrice'));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1141,51 +1400,27 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
         const SizedBox(height: 12),
 
         if (_plans.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('قیمت پیش‌فرض اشتراک ماهانه (تومان)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: priceCtrl,
-                  keyboardType: TextInputType.number,
-                  style: TextStyle(fontFamily: 'Poppins', color: c.textPrimary),
-                  decoration: InputDecoration(filled: true, fillColor: c.surface, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton(
-                  onPressed: () async {
-                    try {
-                      await context.read<AppProvider>().api.post('/api/admin/media/settings', {
-                        'monthly_price': int.tryParse(priceCtrl.text.trim()) ?? 0,
-                      });
-                      if (mounted) karaToast(context, 'قیمت ذخیره شد.');
-                      await _load();
-                    } catch (_) {}
-                  },
-                  style: ElevatedButton.styleFrom(backgroundColor: _igPink, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                  child: const Text('ذخیره قیمت', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
-                ),
-              ],
-            ),
+          const KaraEmpty(
+            icon: Icons.workspace_premium_outlined,
+            title: 'هنوز پلن اشتراکی ثبت نشده',
+            message: 'با دکمه «افزودن پلن اشتراک جدید» اولین پلن اختصاصی خود را بسازید.',
           )
         else
           ..._plans.map((p) {
             final col1 = _hex('${p['color'] ?? '#833AB4'}', const Color(0xFF833AB4));
             final col2 = _hex('${p['color2'] ?? '#E1306C'}', _igPink);
+            final fx = '${p['style'] ?? 'aurora'}';
             final feats = (p['features'] is List) ? (p['features'] as List).map((e) => '$e').toList() : <String>[];
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [col1, col2], begin: Alignment.topRight, end: Alignment.bottomLeft),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [BoxShadow(color: col2.withValues(alpha: 0.28), blurRadius: 14, offset: const Offset(0, 5))],
-              ),
-              child: Column(
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _MediaFxPreviewBox(
+                c1: col1,
+                c2: col2,
+                style: fx,
+                borderRadius: 20,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -1246,9 +1481,135 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                   ),
                 ],
               ),
-            );
+            ),
+          ),
+        );
           }),
       ],
+    );
+  }
+}
+
+String _mToEnDigits(String s) {
+  const fa = '۰۱۲۳۴۵۶۷۸۹';
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    final ch = s[i];
+    final fi = fa.indexOf(ch);
+    final ai = ar.indexOf(ch);
+    if (fi >= 0) {
+      buf.write(fi);
+    } else if (ai >= 0) {
+      buf.write(ai);
+    } else {
+      buf.write(ch);
+    }
+  }
+  return buf.toString();
+}
+
+String _mFormatPriceRaw(String raw) {
+  final digits = _mToEnDigits(raw).replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty || digits == '0') return '';
+  final buf = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buf.write(',');
+    buf.write(digits[i]);
+  }
+  return buf.toString();
+}
+
+int _mParseInt(String raw) {
+  final digits = _mToEnDigits(raw).replaceAll(RegExp(r'[^0-9]'), '');
+  return int.tryParse(digits) ?? 0;
+}
+
+class _MediaPriceFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = _mToEnDigits(newValue.text).replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) {
+      return const TextEditingValue(text: '', selection: TextSelection.collapsed(offset: 0));
+    }
+    final trimmed = digits.replaceFirst(RegExp(r'^0+'), '');
+    if (trimmed.isEmpty) {
+      return const TextEditingValue(text: '0', selection: TextSelection.collapsed(offset: 1));
+    }
+    final buf = StringBuffer();
+    for (var i = 0; i < trimmed.length; i++) {
+      if (i > 0 && (trimmed.length - i) % 3 == 0) buf.write(',');
+      buf.write(trimmed[i]);
+    }
+    final formatted = buf.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+class _MediaFxPreviewBox extends StatefulWidget {
+  final Color c1;
+  final Color c2;
+  final String style;
+  final double borderRadius;
+  final Widget child;
+
+  const _MediaFxPreviewBox({
+    required this.c1,
+    required this.c2,
+    required this.style,
+    required this.borderRadius,
+    required this.child,
+  });
+
+  @override
+  State<_MediaFxPreviewBox> createState() => _MediaFxPreviewBoxState();
+}
+
+class _MediaFxPreviewBoxState extends State<_MediaFxPreviewBox> with SingleTickerProviderStateMixin {
+  late final AnimationController _ac;
+
+  @override
+  void initState() {
+    super.initState();
+    _ac = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ac.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [widget.c1, widget.c2], begin: Alignment.topRight, end: Alignment.bottomLeft),
+        borderRadius: BorderRadius.circular(widget.borderRadius),
+        boxShadow: [BoxShadow(color: widget.c2.withValues(alpha: 0.34), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(widget.borderRadius),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _ac,
+                builder: (_, __) => KaraBannerFxLayer(
+                  style: widget.style,
+                  progress: _ac.value,
+                  c1: widget.c1,
+                  c2: widget.c2,
+                ),
+              ),
+            ),
+            widget.child,
+          ],
+        ),
+      ),
     );
   }
 }
