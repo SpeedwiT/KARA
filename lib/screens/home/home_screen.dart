@@ -561,7 +561,6 @@ class _HomeScreenState extends State<HomeScreen> {
         label: 'مولتی‌مدیا',
         icon: Icons.movie_creation_rounded,
         color: const Color(0xFFE11D48),
-        badge: 'جدید',
         customLogo: KaraModuleLogo.media(size: 46, showBorderGlow: true),
         onTap: () => _openRoute('/media'),
       ),
@@ -576,7 +575,6 @@ class _HomeScreenState extends State<HomeScreen> {
         label: 'محصولات مجازی',
         icon: Icons.auto_awesome_rounded,
         color: const Color(0xFF7C3AED),
-        badge: 'جدید',
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const VirtualProductsScreen()),
         ),
@@ -917,98 +915,153 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
-              // ---- Floating Quick Dock (آپ bottom bar style) ----
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 98),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                    decoration: BoxDecoration(
-                      gradient: isDark
-                          ? const LinearGradient(
-                              colors: [Color(0xFF171C26), Color(0xFF10131A)],
-                              begin: Alignment.topRight,
-                              end: Alignment.bottomLeft,
-                            )
-                          : const LinearGradient(
-                              colors: [Colors.white, Color(0xFFF8FAFC)],
-                              begin: Alignment.topRight,
-                              end: Alignment.bottomLeft,
-                            ),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2E8F0),
-                        width: 1.2,
+              // ---- Floating Quick Dock (anchored cleanly at bottom of viewport) ----
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 92),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                      decoration: BoxDecoration(
+                        gradient: isDark
+                            ? const LinearGradient(
+                                colors: [Color(0xFF171C26), Color(0xFF10131A)],
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                              )
+                            : const LinearGradient(
+                                colors: [Colors.white, Color(0xFFF8FAFC)],
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                              ),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2E8F0),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.08),
+                            blurRadius: 22,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.08),
-                          blurRadius: 22,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(color: Color(0xFFFF6B00), shape: BoxShape.circle),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'بخش‌های ویژه کارا',
-                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textSecondary),
-                            ),
-                            const Spacer(),
-                            Text(
-                              'دسترسی سریع',
-                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, color: c.textSecondary.withValues(alpha: 0.7)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _showcaseTile(
-                                title: 'کارا پی',
-                                subtitle: 'فروشگاه',
-                                accent: const Color(0xFFFF6B00),
-                                customIcon: const KaraPayLogo(size: 40, showBorderGlow: true),
-                                isDark: isDark,
-                                badge: 'ویژه',
-                                onTap: () => _openRoute('/shop'),
-                              ).animate(delay: 40.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _showcaseTile(
-                                title: 'آگهی‌ها',
-                                subtitle: 'خرید و فروش',
-                                accent: const Color(0xFFF59E0B),
-                                customIcon: KaraModuleLogo.ads(size: 40, showBorderGlow: true),
-                                isDark: isDark,
-                                onTap: () => _goTab(3),
-                              ).animate(delay: 100.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _showcaseTile(
-                                title: 'اقامتگاه',
-                                subtitle: 'رزرو آنلاین',
-                                accent: const Color(0xFF8B5CF6),
-                                customIcon: KaraModuleLogo.stay(size: 40, showBorderGlow: true),
-                                isDark: isDark,
-                                onTap: () => _openRoute('/stay'),
-                              ).animate(delay: 160.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
-                            ),
-                          ],
-                        ),
-                      ],
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Centered animated title with sleek gradient accent lines
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  height: 1.5,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Colors.transparent,
+                                        const Color(0xFFFF6B00).withValues(alpha: 0.55),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF6B00).withValues(alpha: isDark ? 0.14 : 0.09),
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.28)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFF6B00),
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(color: const Color(0xFFFF6B00).withValues(alpha: 0.7), blurRadius: 6),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'بخش‌های ویژه کارا',
+                                      style: TextStyle(
+                                        fontFamily: 'Shabnam',
+                                        fontSize: 11.6,
+                                        fontWeight: FontWeight.w900,
+                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ).animate().fadeIn(duration: 320.ms).scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1)),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Container(
+                                  height: 1.5,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        const Color(0xFFFF6B00).withValues(alpha: 0.55),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 13),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _showcaseTile(
+                                  title: 'کارا پی',
+                                  subtitle: 'فروشگاه',
+                                  accent: const Color(0xFFFF6B00),
+                                  customIcon: const KaraPayLogo(size: 40, showBorderGlow: true),
+                                  isDark: isDark,
+                                  onTap: () => _openRoute('/shop'),
+                                ).animate(delay: 40.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _showcaseTile(
+                                  title: 'آگهی‌ها',
+                                  subtitle: 'خرید و فروش',
+                                  accent: const Color(0xFFF59E0B),
+                                  customIcon: KaraModuleLogo.ads(size: 40, showBorderGlow: true),
+                                  isDark: isDark,
+                                  onTap: () => _goTab(3),
+                                ).animate(delay: 100.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _showcaseTile(
+                                  title: 'اقامتگاه',
+                                  subtitle: 'رزرو آنلاین',
+                                  accent: const Color(0xFF8B5CF6),
+                                  customIcon: KaraModuleLogo.stay(size: 40, showBorderGlow: true),
+                                  isDark: isDark,
+                                  onTap: () => _openRoute('/stay'),
+                                ).animate(delay: 160.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

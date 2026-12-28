@@ -443,23 +443,25 @@ class _KaraGlowPayButtonState extends State<KaraGlowPayButton> with SingleTicker
                               )
                             : Icon(widget.icon, color: Colors.white, size: 19),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          widget.label,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Shabnam',
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.1,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            widget.label,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: 'Shabnam',
+                              color: Colors.white,
+                              fontSize: 12.6,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.1,
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Container(
                         width: 28,
                         height: 28,

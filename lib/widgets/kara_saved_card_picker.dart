@@ -47,7 +47,7 @@ class _KaraSavedCardPickerState extends State<KaraSavedCardPicker> {
     final d = raw.replaceAll(RegExp(r'[^0-9]'), '');
     final buf = StringBuffer();
     for (var i = 0; i < d.length; i++) {
-      if (i > 0 && i % 4 == 0) buf.write('  ');
+      if (i > 0 && i % 4 == 0) buf.write('-');
       buf.write(d[i]);
     }
     return buf.toString();
@@ -69,8 +69,8 @@ class _KaraSavedCardPickerState extends State<KaraSavedCardPicker> {
       child: GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
-          final formatted = _fmtCard(rawNum).replaceAll('  ', '-');
-          widget.controller.text = widget.dark ? rawNum : formatted;
+          final formatted = _fmtCard(rawNum);
+          widget.controller.text = formatted;
           widget.controller.selection = TextSelection.collapsed(offset: widget.controller.text.length);
           widget.onSelected?.call();
           setState(() {});

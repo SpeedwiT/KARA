@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -154,7 +155,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
       final d = raw.replaceAll(RegExp(r'[^0-9]'), '');
       final out = StringBuffer();
       for (var i = 0; i < d.length; i++) {
-        if (i > 0 && i % 4 == 0) out.write('  ');
+        if (i > 0 && i % 4 == 0) out.write('-');
         out.write(d[i]);
       }
       return out.toString();
@@ -166,6 +167,14 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) {
+          final c = KaraColors.of(ctx);
+          final isDark = c.isDark;
+          final sheetBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
+          final cardBg = isDark ? const Color(0xFF131C31) : Colors.white;
+          final innerBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9);
+          final ink = isDark ? Colors.white : const Color(0xFF0F172A);
+          final subInk = isDark ? Colors.white.withValues(alpha: 0.65) : const Color(0xFF64748B);
+          final lineCol = isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0);
           final isFree = price <= 0;
           final deduct = (useWallet && !isFree) ? (_walletBalance < price ? _walletBalance : price) : 0;
           final payable = isFree ? 0 : (price - deduct).clamp(0, price);
@@ -176,10 +185,10 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
           return Container(
             constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.92),
             padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
-            decoration: const BoxDecoration(
-              color: Color(0xFF0B1120),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-              border: Border(top: BorderSide(color: Colors.white12)),
+            decoration: BoxDecoration(
+              color: sheetBg,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+              border: Border(top: BorderSide(color: lineCol)),
             ),
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
@@ -187,7 +196,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)))),
                   const SizedBox(height: 12),
 
                   // 1. Luxury Product Hero Card
@@ -290,37 +299,144 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                     ),
                   ),
 
-                  // 2. Description & Features Card
+                  // 2. Luxury Animated Description & Features Card
                   if ('${p['desc'] ?? ''}'.trim().isNotEmpty || feats.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.all(13),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF131C31),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                        gradient: LinearGradient(
+                          colors: [
+                            meta.grad.first.withValues(alpha: 0.10),
+                            cardBg,
+                          ],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: meta.grad.first.withValues(alpha: 0.28), width: 1.15),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.22),
+                            blurRadius: 12,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if ('${p['desc'] ?? ''}'.trim().isNotEmpty) ...[
-                            Text('${p['desc']}', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.88), fontSize: 11.8, height: 1.6)),
-                            if (feats.isNotEmpty) const Divider(color: Colors.white12, height: 18),
-                          ],
-                          ...feats.map((f) => Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 3),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 1),
-                                      child: Icon(Icons.check_circle_rounded, color: Color(0xFF34D399), size: 15),
-                                    ),
-                                    const SizedBox(width: 7),
-                                    Expanded(child: Text(f, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.4))),
-                                  ],
+                          Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(colors: meta.grad, begin: Alignment.topRight, end: Alignment.bottomLeft),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                              )),
+                                child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 16.5),
+                              ),
+                              const SizedBox(width: 9),
+                              const Expanded(
+                                child: Text(
+                                  'توضیحات و ویژگی‌های کلیدی',
+                                  style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.6, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                              if (feats.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: const Color(0xFF34D399).withValues(alpha: 0.45)),
+                                  ),
+                                  child: Text(
+                                    '${faFormatInt(feats.length)} ویژگی',
+                                    style: TextStyle(fontFamily: 'Shabnam', color: Color(0xFF34D399), fontSize: 9.6, fontWeight: FontWeight.w900),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if ('${p['desc'] ?? ''}'.trim().isNotEmpty) ...[
+                            const SizedBox(height: 11),
+                            Container(
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                              decoration: BoxDecoration(
+                                color: innerBg,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border(
+                                  right: BorderSide(color: meta.grad.last, width: 3),
+                                ),
+                              ),
+                              child: Text(
+                                '${p['desc']}',
+                                style: TextStyle(
+                                  fontFamily: 'Shabnam',
+                                  color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF334155),
+                                  fontSize: 11.6,
+                                  height: 1.7,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (feats.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            for (var fi = 0; fi < feats.length; fi++)
+                              TweenAnimationBuilder<double>(
+                                duration: Duration(milliseconds: 280 + fi * 65),
+                                curve: Curves.easeOutCubic,
+                                tween: Tween(begin: 0.0, end: 1.0),
+                                builder: (_, v, child) => Opacity(
+                                  opacity: v,
+                                  child: Transform.translate(
+                                    offset: Offset((1 - v) * 14, 0),
+                                    child: child,
+                                  ),
+                                ),
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 7),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: innerBg,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: lineCol),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 22,
+                                        height: 22,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF10B981).withValues(alpha: 0.18),
+                                          shape: BoxShape.circle,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: const Color(0xFF10B981).withValues(alpha: 0.25),
+                                              blurRadius: 6,
+                                            ),
+                                          ],
+                                        ),
+                                        child: const Icon(Icons.check_rounded, color: Color(0xFF34D399), size: 14),
+                                      ),
+                                      const SizedBox(width: 9),
+                                      Expanded(
+                                        child: Text(
+                                          feats[fi],
+                                          style: TextStyle(
+                                            fontFamily: 'Shabnam',
+                                            color: Colors.white,
+                                            fontSize: 11.4,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
                         ],
                       ),
                     ),
@@ -368,7 +484,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                     final hasVal = accCtrl.text.trim().isNotEmpty;
                     final borderCol = hasVal
                         ? const Color(0xFF10B981).withValues(alpha: 0.7)
-                        : (custReq ? accent.withValues(alpha: 0.55) : Colors.white.withValues(alpha: 0.1));
+                        : (custReq ? accent.withValues(alpha: 0.55) : lineCol);
 
                     return AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
@@ -377,7 +493,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                         gradient: LinearGradient(
                           colors: [
                             accent.withValues(alpha: hasVal ? 0.12 : 0.08),
-                            const Color(0xFF131C31),
+                            cardBg,
                           ],
                           begin: Alignment.topRight,
                           end: Alignment.bottomLeft,
@@ -406,11 +522,11 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                   children: [
                                     Text(
                                       custLabel.isNotEmpty ? custLabel : 'اطلاعات تحویل سفارش',
-                                      style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.4, fontWeight: FontWeight.w900),
+                                      style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.4, fontWeight: FontWeight.w900),
                                     ),
                                     Text(
                                       'فعال‌سازی دقیق روی همین مشخصات انجام می‌شود',
-                                      style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.55), fontSize: 9.5),
+                                      style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.5),
                                     ),
                                   ],
                                 ),
@@ -425,7 +541,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                   border: Border.all(
                                     color: hasVal
                                         ? const Color(0xFF34D399).withValues(alpha: 0.6)
-                                        : (custReq ? const Color(0xFFFBBF24).withValues(alpha: 0.6) : Colors.white12),
+                                        : (custReq ? const Color(0xFFFBBF24).withValues(alpha: 0.6) : lineCol),
                                   ),
                                 ),
                                 child: Text(
@@ -442,10 +558,15 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                           ),
                           const SizedBox(height: 10),
                           Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0B1120),
+                              color: innerBg,
                               borderRadius: BorderRadius.circular(13),
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                              border: Border.all(
+                                color: hasVal
+                                    ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                                    : lineCol,
+                              ),
                             ),
                             child: Row(
                               children: [
@@ -454,27 +575,36 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                     controller: accCtrl,
                                     textDirection: isLtr ? TextDirection.ltr : TextDirection.rtl,
                                     textAlign: isLtr ? TextAlign.left : TextAlign.right,
+                                    cursorColor: accent,
                                     onChanged: (_) => setS(() {}),
                                     style: TextStyle(
                                       fontFamily: isLtr ? 'Poppins' : 'Shabnam',
                                       color: Colors.white,
                                       fontSize: 12.6,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                     decoration: InputDecoration(
                                       hintText: smartHint,
                                       hintStyle: TextStyle(
                                         fontFamily: isLtr ? 'Poppins' : 'Shabnam',
-                                        color: Colors.white.withValues(alpha: 0.28),
-                                        fontSize: 11.4,
+                                        color: isDark ? Colors.white.withValues(alpha: 0.36) : const Color(0xFF94A3B8),
+                                        fontSize: 11.6,
                                       ),
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                      filled: true,
+                                      fillColor: Colors.transparent,
+                                      isDense: true,
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                                       border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      disabledBorder: InputBorder.none,
+                                      errorBorder: InputBorder.none,
+                                      focusedErrorBorder: InputBorder.none,
                                     ),
                                   ),
                                 ),
                                 Padding(
-                                  padding: const EdgeInsets.only(left: 7),
+                                  padding: const EdgeInsets.only(left: 2),
                                   child: GestureDetector(
                                     onTap: () async {
                                       final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -523,8 +653,12 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                       padding: const EdgeInsets.all(13),
                       decoration: BoxDecoration(
                         gradient: useWallet
-                            ? const LinearGradient(colors: [Color(0xFF064E3B), Color(0xFF0F172A)], begin: Alignment.topRight, end: Alignment.bottomLeft)
-                            : const LinearGradient(colors: [Color(0xFF1E293B), Color(0xFF0F172A)]),
+                            ? (isDark
+                                ? const LinearGradient(colors: [Color(0xFF064E3B), Color(0xFF0F172A)], begin: Alignment.topRight, end: Alignment.bottomLeft)
+                                : const LinearGradient(colors: [Color(0xFFECFDF5), Color(0xFFFFFFFF)], begin: Alignment.topRight, end: Alignment.bottomLeft))
+                            : (isDark
+                                ? const LinearGradient(colors: [Color(0xFF1E293B), Color(0xFF0F172A)])
+                                : const LinearGradient(colors: [Color(0xFFF8FAFC), Color(0xFFFFFFFF)])),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
                           color: useWallet ? const Color(0xFF10B981).withValues(alpha: 0.7) : Colors.white.withValues(alpha: 0.12),
@@ -549,8 +683,8 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('کسر از کیف‌پول کارا', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.6, fontWeight: FontWeight.w900)),
-                                    Text('موجودی فعلی: ${faFormatInt(_walletBalance)} تومان', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.68), fontSize: 10.2)),
+                                    Text('کسر از کیف‌پول کارا', style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.6, fontWeight: FontWeight.w900)),
+                                    Text('موجودی فعلی: ${faFormatInt(_walletBalance)} تومان', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10.2)),
                                   ],
                                 ),
                               ),
@@ -576,7 +710,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.28),
+                              color: innerBg,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Column(
@@ -584,23 +718,23 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text('قیمت محصول:', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.5)),
-                                    Text('${faFormatInt(price)} تومان', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                                    Text('قیمت محصول:', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10.5)),
+                                    Text('${faFormatInt(price)} تومان', style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11, fontWeight: FontWeight.w700)),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text('کسر از کیف‌پول:', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.5)),
+                                    Text('کسر از کیف‌پول:', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10.5)),
                                     Text(deduct > 0 ? '- ${faFormatInt(deduct)} تومان' : '۰ تومان', style: TextStyle(fontFamily: 'Shabnam', color: deduct > 0 ? const Color(0xFF34D399) : Colors.white54, fontSize: 11, fontWeight: FontWeight.w800)),
                                   ],
                                 ),
-                                const Divider(color: Colors.white12, height: 12),
+                                Divider(color: lineCol, height: 12),
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text('مبلغ قابل پرداخت:', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.4, fontWeight: FontWeight.w900)),
+                                    Text('مبلغ قابل پرداخت:', style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11.4, fontWeight: FontWeight.w900)),
                                     Text(
                                       isFree
                                           ? 'رایگان ✓'
@@ -629,18 +763,18 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                             margin: const EdgeInsets.only(top: 12),
                             padding: const EdgeInsets.all(13),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF131C31),
+                              color: cardBg,
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(color: selMeta.color.withValues(alpha: 0.45)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
                                     Icon(Icons.payments_rounded, color: Color(0xFFFBBF24), size: 17),
                                     SizedBox(width: 6),
-                                    Text('انتخاب درگاه پرداخت باقیمانده', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.8, fontWeight: FontWeight.w900)),
+                                    Text('انتخاب درگاه پرداخت باقیمانده', style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11.8, fontWeight: FontWeight.w900)),
                                   ],
                                 ),
                                 const SizedBox(height: 10),
@@ -659,16 +793,16 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                         duration: const Duration(milliseconds: 200),
                                         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                                         decoration: BoxDecoration(
-                                          color: isSel ? gm.color.withValues(alpha: 0.22) : const Color(0xFF0B1120),
+                                          color: isSel ? gm.color.withValues(alpha: 0.22) : innerBg,
                                           borderRadius: BorderRadius.circular(12),
-                                          border: Border.all(color: isSel ? gm.color : Colors.white12, width: isSel ? 1.4 : 1),
+                                          border: Border.all(color: isSel ? gm.color : lineCol, width: isSel ? 1.4 : 1),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Icon(gm.icon, size: 15, color: isSel ? gm.color : Colors.white60),
                                             const SizedBox(width: 5),
-                                            Text(gm.label, style: TextStyle(fontFamily: 'Shabnam', color: isSel ? Colors.white : Colors.white70, fontSize: 10.8, fontWeight: FontWeight.w800)),
+                                            Text(gm.label, style: TextStyle(fontFamily: 'Shabnam', color: isSel ? (isDark ? Colors.white : gm.color) : subInk, fontSize: 10.8, fontWeight: FontWeight.w800)),
                                           ],
                                         ),
                                       ),
@@ -676,48 +810,108 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                   }).toList(),
                                 ),
                                 if (selGateway == 'card' && card != null) ...[
-                                  const SizedBox(height: 10),
+                                  const SizedBox(height: 12),
                                   Container(
-                                    padding: const EdgeInsets.all(11),
+                                    padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      gradient: const LinearGradient(colors: [Color(0xFF0C4A6E), Color(0xFF0B1120)], begin: Alignment.topRight, end: Alignment.bottomLeft),
-                                      borderRadius: BorderRadius.circular(13),
-                                      border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.35)),
+                                      gradient: const LinearGradient(
+                                        colors: [Color(0xFF0C4A6E), Color(0xFF0F172A), Color(0xFF1E293B)],
+                                        begin: Alignment.topRight,
+                                        end: Alignment.bottomLeft,
+                                      ),
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.45), width: 1.25),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF0284C7).withValues(alpha: 0.25),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 6),
+                                        ),
+                                      ],
                                     ),
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.stretch,
                                       children: [
                                         Row(
                                           children: [
-                                            Text('${card['bank_name'] ?? 'کارت بانکی'}', style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF7DD3FC), fontSize: 10.8, fontWeight: FontWeight.w900)),
+                                            Container(
+                                              width: 32,
+                                              height: 32,
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(9),
+                                              ),
+                                              child: const Icon(Icons.account_balance_rounded, color: Color(0xFF7DD3FC), size: 17),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              '${card['bank_name'] ?? 'کارت بانکی'}',
+                                              style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF7DD3FC), fontSize: 12.2, fontWeight: FontWeight.w900),
+                                            ),
                                             const Spacer(),
-                                            Text('${card['holder_name'] ?? card['holder'] ?? ''}', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.8, fontWeight: FontWeight.w800)),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          children: [
-                                            Expanded(
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withValues(alpha: 0.12),
+                                                borderRadius: BorderRadius.circular(99),
+                                              ),
                                               child: Text(
-                                                fmtCard('${card['card_number'] ?? ''}'),
-                                                textDirection: TextDirection.ltr,
-                                                style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 1),
+                                                '${card['holder_name'] ?? card['holder'] ?? ''}',
+                                                style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.6, fontWeight: FontWeight.w800),
                                               ),
                                             ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.28),
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                                          ),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              fmtCard('${card['card_number'] ?? ''}'),
+                                              textDirection: TextDirection.ltr,
+                                              style: const TextStyle(
+                                                fontFamily: 'Poppins',
+                                                color: Colors.white,
+                                                fontSize: 17,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: 1.4,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          children: [
+                                            Text(
+                                              'شماره کارت مقصد کارا',
+                                              style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.6), fontSize: 10),
+                                            ),
+                                            const Spacer(),
                                             GestureDetector(
                                               onTap: () {
+                                                HapticFeedback.selectionClick();
                                                 Clipboard.setData(ClipboardData(text: '${card['card_number'] ?? ''}'));
                                                 karaToast(context, 'شماره کارت کپی شد');
                                               },
                                               child: Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
+                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.28),
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.55)),
+                                                ),
                                                 child: const Row(
                                                   mainAxisSize: MainAxisSize.min,
                                                   children: [
-                                                    Icon(Icons.copy_rounded, color: Colors.white, size: 12.5),
-                                                    SizedBox(width: 4),
-                                                    Text('کپی', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.8, fontWeight: FontWeight.w800)),
+                                                    Icon(Icons.copy_rounded, color: Colors.white, size: 13.5),
+                                                    SizedBox(width: 5),
+                                                    Text('کپی شماره کارت', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.4, fontWeight: FontWeight.w900)),
                                                   ],
                                                 ),
                                               ),
@@ -730,7 +924,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                   const SizedBox(height: 10),
                                   KaraSavedCardPicker(
                                     controller: payerCardCtrl,
-                                    dark: true,
+                                    dark: isDark,
                                     onSelected: () => setS(() {}),
                                   ),
                                   // Payer card input
@@ -739,18 +933,19 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                     keyboardType: TextInputType.number,
                                     textDirection: TextDirection.ltr,
                                     textAlign: TextAlign.center,
-                                    style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 12.8, fontWeight: FontWeight.w700),
+                                    inputFormatters: [_VirtualCardDashFormatter()],
+                                    style: TextStyle(fontFamily: 'Poppins', color: ink, fontSize: 12.8, fontWeight: FontWeight.w700, letterSpacing: 0.6),
                                     decoration: InputDecoration(
                                       labelText: 'شماره کارت واریزکننده',
-                                      hintText: '6037...',
-                                      labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 11),
-                                      hintStyle: const TextStyle(fontFamily: 'Poppins', color: Colors.white24, fontSize: 11),
+                                      hintText: '6037-0000-0000-0000',
+                                      labelStyle: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 11),
+                                      hintStyle: TextStyle(fontFamily: 'Poppins', color: subInk, fontSize: 11),
                                       prefixIcon: const Icon(Icons.credit_card_rounded, color: Color(0xFF38BDF8), size: 18),
                                       filled: true,
-                                      fillColor: const Color(0xFF0B1120),
+                                      fillColor: innerBg,
                                       isDense: true,
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.white12)),
-                                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.white12)),
+                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: lineCol)),
+                                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: lineCol)),
                                     ),
                                   ),
                                   const SizedBox(height: 10),
@@ -784,7 +979,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                     child: Container(
                                       height: receiptBytes != null ? 132 : 58,
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF0B1120),
+                                        color: innerBg,
                                         borderRadius: BorderRadius.circular(13),
                                         border: Border.all(
                                           color: receiptUrl.isNotEmpty ? const Color(0xFF10B981) : const Color(0xFF38BDF8).withValues(alpha: 0.45),
@@ -809,19 +1004,19 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                                       ),
                                                       child: Text(
                                                         uploadingReceipt ? 'در حال ارسال...' : 'رسید آماده ثبت ✓',
-                                                        style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.8, fontWeight: FontWeight.w900),
+                                                        style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.8, fontWeight: FontWeight.w900),
                                                       ),
                                                     ),
                                                   ),
                                                 ],
                                               ),
                                             )
-                                          : const Row(
+                                          : Row(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
                                                 Icon(Icons.upload_file_rounded, color: Color(0xFF38BDF8), size: 20),
                                                 SizedBox(width: 7),
-                                                Text('آپلود تصویر رسید واریز', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.8, fontWeight: FontWeight.w800)),
+                                                Text('آپلود تصویر رسید واریز', style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11.8, fontWeight: FontWeight.w800)),
                                               ],
                                             ),
                                     ),
@@ -847,7 +1042,9 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                         : (isFree
                             ? 'ثبت و دریافت رایگان محصول'
                             : (needGateway
-                                ? 'پرداخت ${faFormatInt(payable)} تومان با ${selMeta.label}'
+                                ? (selGateway == 'card'
+                                    ? 'ثبت رسید و پرداخت ${faFormatInt(payable)} تومان'
+                                    : 'پرداخت ${faFormatInt(payable)} تومان با ${selMeta.label}')
                                 : 'پرداخت آنی با کیف‌پول کارا')),
                     onTap: buying
                         ? null
@@ -933,180 +1130,14 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
     );
   }
 
-  void _openMyOrdersSheet() {
-    ({String label, Color color, IconData icon, int step}) stMeta(String st) {
-      switch (st) {
-        case 'processing':
-          return (label: 'در حال انجام', color: const Color(0xFF0EA5E9), icon: Icons.autorenew_rounded, step: 2);
-        case 'delivered':
-          return (label: 'انجام شد ✓', color: const Color(0xFF10B981), icon: Icons.check_circle_rounded, step: 3);
-        case 'issue':
-          return (label: 'نیازمند بررسی', color: const Color(0xFFF97316), icon: Icons.report_problem_rounded, step: 2);
-        case 'cancelled':
-          return (label: 'لغو شد', color: const Color(0xFFEF4444), icon: Icons.cancel_rounded, step: 0);
-        default:
-          return (label: 'در انتظار بررسی', color: const Color(0xFFF59E0B), icon: Icons.schedule_rounded, step: 1);
-      }
-    }
-
-    showModalBottomSheet<void>(
+  Future<void> _openMyOrdersSheet() async {
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.84),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
-        decoration: const BoxDecoration(
-          color: Color(0xFF0B1120),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(top: BorderSide(color: Colors.white12)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
-            const SizedBox(height: 12),
-            const Row(
-              children: [
-                Icon(Icons.receipt_long_rounded, color: Color(0xFFA78BFA), size: 21),
-                SizedBox(width: 8),
-                Text('پیگیری سفارش‌های مجازی من', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (_myOrders.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 34),
-                child: Column(
-                  children: [
-                    Icon(Icons.inventory_2_outlined, color: Colors.white30, size: 42),
-                    SizedBox(height: 8),
-                    Text('هنوز سفارشی ثبت نکرده‌اید', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w800)),
-                  ],
-                ),
-              )
-            else
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _myOrders.length,
-                  itemBuilder: (_, i) {
-                    final o = _myOrders[i];
-                    final sm = stMeta('${o['status'] ?? 'pending'}');
-                    final note = '${o['delivery_note'] ?? ''}'.trim();
-                    final acc = '${o['account_info'] ?? ''}'.trim();
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 11),
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF131C31),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: sm.color.withValues(alpha: 0.45)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Text('${o['code'] ?? ''}', style: const TextStyle(fontFamily: 'Poppins', color: Color(0xFFA78BFA), fontSize: 11, fontWeight: FontWeight.w800)),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(color: sm.color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(99)),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(sm.icon, color: sm.color, size: 12.5),
-                                    const SizedBox(width: 4),
-                                    Text(sm.label, style: TextStyle(fontFamily: 'Shabnam', color: sm.color, fontSize: 9.8, fontWeight: FontWeight.w900)),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text('${o['product_title'] ?? ''}', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900)),
-                          Text('${faFormatInt(int.tryParse('${o['price'] ?? 0}') ?? 0)} تومان • ${o['created_jalali'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.6), fontSize: 10.2)),
-                          if (sm.step > 0) ...[
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                for (final p in [(1, 'ثبت شد'), (2, 'در حال انجام'), (3, 'تحویل شد')]) ...[
-                                  Expanded(
-                                    child: Column(
-                                      children: [
-                                        Container(
-                                          height: 5,
-                                          decoration: BoxDecoration(
-                                            color: sm.step >= p.$1 ? sm.color : Colors.white12,
-                                            borderRadius: BorderRadius.circular(99),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(p.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9, color: sm.step >= p.$1 ? Colors.white : Colors.white38, fontWeight: FontWeight.w700)),
-                                      ],
-                                    ),
-                                  ),
-                                  if (p.$1 < 3) const SizedBox(width: 5),
-                                ],
-                              ],
-                            ),
-                          ],
-                          if (acc.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.3)),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Text('اطلاعات:', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.2, fontWeight: FontWeight.w700)),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      acc,
-                                      textDirection: RegExp(r'[A-Za-z@]').hasMatch(acc) ? TextDirection.ltr : TextDirection.rtl,
-                                      textAlign: RegExp(r'[A-Za-z@]').hasMatch(acc) ? TextAlign.left : TextAlign.right,
-                                      style: const TextStyle(fontFamily: 'Poppins', color: Color(0xFF38BDF8), fontSize: 11.2, fontWeight: FontWeight.w700),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          if (note.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.all(9),
-                              decoration: BoxDecoration(
-                                color: sm.color.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(11),
-                                border: Border.all(color: sm.color.withValues(alpha: 0.4)),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.mark_chat_read_rounded, color: sm.color, size: 15),
-                                  const SizedBox(width: 6),
-                                  Expanded(child: Text(note, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.8, fontWeight: FontWeight.w700))),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-          ],
-        ),
-      ),
+      builder: (_) => _VirtualOrdersTrackingSheet(initialOrders: _myOrders),
     );
+    if (mounted) _load();
   }
 
   @override
@@ -1128,32 +1159,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
           elevation: 0,
           centerTitle: true,
           title: const Text('محصولات مجازی کارا', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15.5, fontWeight: FontWeight.w900)),
-          actions: [
-            GestureDetector(
-              onTap: _openMyOrdersSheet,
-              child: Container(
-                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF7C3AED).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.receipt_long_rounded, color: Color(0xFF7C3AED), size: 16),
-                    const SizedBox(width: 4),
-                    Text(
-                      _myOrders.isNotEmpty ? 'سفارش‌ها (${faFormatInt(_myOrders.length)})' : 'سفارش‌ها',
-                      style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF7C3AED), fontSize: 10.6, fontWeight: FontWeight.w900),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            IconButton(onPressed: _load, icon: Icon(Icons.refresh_rounded, color: c.primary)),
-          ],
+          actions: [IconButton(onPressed: _load, icon: Icon(Icons.refresh_rounded, color: c.primary))],
         ),
         body: RefreshIndicator(
           onRefresh: _load,
@@ -1226,28 +1232,95 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                               ],
                             ),
                             const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF6EE7B7), size: 16),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'موجودی کیف‌پول:',
-                                    style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.78), fontSize: 10.5),
+                            Row(
+                              children: [
+                                // Wallet Balance Pill
+                                Expanded(
+                                  flex: 6,
+                                  child: Container(
+                                    height: 44,
+                                    padding: const EdgeInsets.symmetric(horizontal: 11),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.28),
+                                      borderRadius: BorderRadius.circular(13),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF6EE7B7), size: 17),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'موجودی کیف‌پول',
+                                                style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.68), fontSize: 8.8),
+                                              ),
+                                              Text(
+                                                '${faFormatInt(_walletBalance)} تومان',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF6EE7B7), fontSize: 11.2, fontWeight: FontWeight.w900),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  const Spacer(),
-                                  Text(
-                                    '${faFormatInt(_walletBalance)} تومان',
-                                    style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF6EE7B7), fontSize: 12, fontWeight: FontWeight.w900),
+                                ),
+                                const SizedBox(width: 8),
+                                // Sleek Orders Tracking Button
+                                Expanded(
+                                  flex: 5,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      _openMyOrdersSheet();
+                                    },
+                                    child: Container(
+                                      height: 44,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.18),
+                                        borderRadius: BorderRadius.circular(13),
+                                        border: Border.all(color: Colors.white.withValues(alpha: 0.30)),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 16.5),
+                                          const SizedBox(width: 5),
+                                          const Flexible(
+                                            child: Text(
+                                              'سفارش‌های من',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.6, fontWeight: FontWeight.w900),
+                                            ),
+                                          ),
+                                          if (_myOrders.isNotEmpty) ...[
+                                            const SizedBox(width: 5),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFFBBF24),
+                                                borderRadius: BorderRadius.circular(99),
+                                              ),
+                                              child: Text(
+                                                faFormatInt(_myOrders.length),
+                                                style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF0F172A), fontSize: 9.2, fontWeight: FontWeight.w900, height: 1.1),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -1733,6 +1806,425 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Live-syncing, animated order tracking sheet for virtual products.
+class _VirtualOrdersTrackingSheet extends StatefulWidget {
+  final List<Map<String, dynamic>> initialOrders;
+  const _VirtualOrdersTrackingSheet({required this.initialOrders});
+
+  @override
+  State<_VirtualOrdersTrackingSheet> createState() => _VirtualOrdersTrackingSheetState();
+}
+
+class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet> {
+  late List<Map<String, dynamic>> _orders;
+  String _filter = 'all';
+  bool _refreshing = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _orders = List<Map<String, dynamic>>.from(widget.initialOrders);
+    _fetch();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _fetch(silent: true));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _fetch({bool silent = false}) async {
+    if (!silent && mounted) setState(() => _refreshing = true);
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/virtual/my-orders');
+      if (!mounted) return;
+      final items = ((res['items'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      setState(() => _orders = items);
+    } catch (_) {
+    } finally {
+      if (!silent && mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  ({String label, Color color, IconData icon, int step}) _meta(String st) {
+    switch (st) {
+      case 'processing':
+        return (label: 'در حال انجام', color: const Color(0xFF0EA5E9), icon: Icons.autorenew_rounded, step: 2);
+      case 'delivered':
+        return (label: 'انجام و تحویل شد', color: const Color(0xFF10B981), icon: Icons.verified_rounded, step: 3);
+      case 'issue':
+        return (label: 'نیازمند بررسی', color: const Color(0xFFF97316), icon: Icons.report_problem_rounded, step: 2);
+      case 'cancelled':
+        return (label: 'لغو شده', color: const Color(0xFFEF4444), icon: Icons.cancel_rounded, step: 0);
+      default:
+        return (label: 'در انتظار بررسی', color: const Color(0xFFF59E0B), icon: Icons.schedule_rounded, step: 1);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filters = [
+      ('all', 'همه'),
+      ('pending', 'در انتظار'),
+      ('processing', 'در حال انجام'),
+      ('delivered', 'تحویل‌شده'),
+      ('issue', 'مشکل'),
+    ];
+    final shown = _orders.where((o) => _filter == 'all' || '${o['status'] ?? 'pending'}' == _filter).toList();
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0B1120),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        border: Border(top: BorderSide(color: Colors.white12)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF9333EA)]),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(Icons.radar_rounded, color: Colors.white, size: 21),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('پیگیری زنده سفارش‌ها', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+                    Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF34D399),
+                            boxShadow: [BoxShadow(color: const Color(0xFF34D399).withValues(alpha: 0.8), blurRadius: 6)],
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text('همگام‌سازی خودکار با پنل مدیریت', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.6), fontSize: 9.8)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: _refreshing ? null : () => _fetch(),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(11)),
+                  child: _refreshing
+                      ? const Padding(padding: EdgeInsets.all(9), child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.refresh_rounded, color: Colors.white, size: 19),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: filters.map((f) {
+                final sel = _filter == f.$1;
+                final cnt = f.$1 == 'all' ? _orders.length : _orders.where((o) => '${o['status'] ?? 'pending'}' == f.$1).length;
+                final col = f.$1 == 'all' ? const Color(0xFF7C3AED) : _meta(f.$1).color;
+                return GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _filter = f.$1);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.only(left: 7, bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
+                    decoration: BoxDecoration(
+                      color: sel ? col : const Color(0xFF131C31),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: sel ? col : Colors.white12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(f.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: sel ? Colors.white : Colors.white70)),
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1),
+                          decoration: BoxDecoration(color: sel ? Colors.white24 : col.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(99)),
+                          child: Text(faFormatInt(cnt), style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.2, fontWeight: FontWeight.w900, color: sel ? Colors.white : col)),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          if (shown.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 38),
+              child: Column(
+                children: [
+                  Icon(Icons.inventory_2_outlined, color: Colors.white24, size: 46),
+                  SizedBox(height: 8),
+                  Text('سفارشی در این بخش یافت نشد', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 12.8, fontWeight: FontWeight.w800)),
+                ],
+              ),
+            )
+          else
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                physics: const BouncingScrollPhysics(),
+                itemCount: shown.length,
+                itemBuilder: (_, i) {
+                  final o = shown[i];
+                  final sm = _meta('${o['status'] ?? 'pending'}');
+                  final note = '${o['delivery_note'] ?? ''}'.trim();
+                  final acc = '${o['account_info'] ?? ''}'.trim();
+                  final isLtrAcc = RegExp(r'[A-Za-z@]').hasMatch(acc);
+                  final code = '${o['code'] ?? ''}';
+                  final updated = '${o['updated_jalali'] ?? o['created_jalali'] ?? ''}';
+
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 280),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF131C31),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: sm.color.withValues(alpha: 0.5), width: 1.25),
+                      boxShadow: [BoxShadow(color: sm.color.withValues(alpha: 0.14), blurRadius: 14, offset: const Offset(0, 5))],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Card Header
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: sm.color.withValues(alpha: 0.12),
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+                          ),
+                          child: Row(
+                            children: [
+                              GestureDetector(
+                                onTap: () {
+                                  Clipboard.setData(ClipboardData(text: code));
+                                  karaToast(context, 'کد پیگیری $code کپی شد');
+                                },
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(code, style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 11.4, fontWeight: FontWeight.w800)),
+                                    const SizedBox(width: 4),
+                                    const Icon(Icons.copy_rounded, color: Colors.white54, size: 12.5),
+                                  ],
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 3.5),
+                                decoration: BoxDecoration(
+                                  color: sm.color,
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(sm.icon, color: Colors.white, size: 12.5),
+                                    const SizedBox(width: 4),
+                                    Text(sm.label, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.8, fontWeight: FontWeight.w900)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(13),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${o['product_title'] ?? ''}',
+                                      style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${faFormatInt(int.tryParse('${o['price'] ?? 0}') ?? 0)} ت',
+                                    style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF34D399), fontSize: 12.6, fontWeight: FontWeight.w900),
+                                  ),
+                                ],
+                              ),
+                              if (updated.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text('آخرین بروزرسانی: $updated', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.48), fontSize: 9.6)),
+                                ),
+                              // 3-Step Animated Node Timeline
+                              if (sm.step > 0) ...[
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    for (final s in [
+                                      (1, 'ثبت شد', Icons.receipt_rounded),
+                                      (2, 'در حال انجام', Icons.autorenew_rounded),
+                                      (3, 'تحویل شد', Icons.check_rounded),
+                                    ]) ...[
+                                      Column(
+                                        children: [
+                                          AnimatedContainer(
+                                            duration: const Duration(milliseconds: 260),
+                                            width: 28,
+                                            height: 28,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: sm.step >= s.$1 ? sm.color : Colors.white.withValues(alpha: 0.08),
+                                              border: Border.all(
+                                                color: sm.step >= s.$1 ? Colors.white.withValues(alpha: 0.8) : Colors.white24,
+                                                width: 1.4,
+                                              ),
+                                              boxShadow: sm.step == s.$1
+                                                  ? [BoxShadow(color: sm.color.withValues(alpha: 0.65), blurRadius: 10)]
+                                                  : const [],
+                                            ),
+                                            child: Icon(s.$3, color: sm.step >= s.$1 ? Colors.white : Colors.white38, size: 14.5),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            s.$2,
+                                            style: TextStyle(
+                                              fontFamily: 'Shabnam',
+                                              fontSize: 9.2,
+                                              fontWeight: sm.step >= s.$1 ? FontWeight.w900 : FontWeight.w600,
+                                              color: sm.step >= s.$1 ? Colors.white : Colors.white38,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (s.$1 < 3)
+                                        Expanded(
+                                          child: Container(
+                                            height: 3.5,
+                                            margin: const EdgeInsets.only(bottom: 18, left: 4, right: 4),
+                                            decoration: BoxDecoration(
+                                              color: sm.step > s.$1 ? sm.color : Colors.white12,
+                                              borderRadius: BorderRadius.circular(99),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                              if (acc.isNotEmpty) ...[
+                                const SizedBox(height: 11),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0B1120),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.assignment_ind_rounded, color: Color(0xFF38BDF8), size: 15),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          acc,
+                                          textDirection: isLtrAcc ? TextDirection.ltr : TextDirection.rtl,
+                                          textAlign: isLtrAcc ? TextAlign.left : TextAlign.right,
+                                          style: const TextStyle(fontFamily: 'Poppins', color: Color(0xFF7DD3FC), fontSize: 11.4, fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              if (note.isNotEmpty) ...[
+                                const SizedBox(height: 9),
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: sm.color.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: sm.color.withValues(alpha: 0.45)),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(Icons.mark_chat_read_rounded, color: sm.color, size: 16),
+                                      const SizedBox(width: 7),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('پیام پشتیبانی کارا', style: TextStyle(fontFamily: 'Shabnam', color: sm.color, fontSize: 9.8, fontWeight: FontWeight.w900)),
+                                            const SizedBox(height: 2),
+                                            Text(note, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.2, height: 1.45)),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VirtualCardDashFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final clipped = digits.length > 16 ? digits.substring(0, 16) : digits;
+    final buf = StringBuffer();
+    for (var i = 0; i < clipped.length; i++) {
+      if (i > 0 && i % 4 == 0) buf.write('-');
+      buf.write(clipped[i]);
+    }
+    final formatted = buf.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

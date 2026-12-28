@@ -1604,10 +1604,91 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                             ),
                             const SizedBox(height: 8),
                             Text('${o['product_title'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                            const SizedBox(height: 3),
-                            Text('${o['user_name'] ?? ''} (${o['user_kara_id'] ?? ''}) • ${faFormatInt(int.tryParse('${o['price'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary)),
-                            if ('${o['created_jalali'] ?? ''}'.isNotEmpty)
-                              Text('${o['created_jalali']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: c.textSecondary.withValues(alpha: 0.8))),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: c.surface,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(color: c.cardBorder),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(Icons.person_rounded, size: 15, color: c.primary),
+                                      const SizedBox(width: 6),
+                                      Text('خریدار:', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary)),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Text(
+                                          '${o['user_name'] ?? ''}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                        ),
+                                      ),
+                                      if ('${o['user_kara_id'] ?? ''}'.isNotEmpty)
+                                        GestureDetector(
+                                          onTap: () {
+                                            Clipboard.setData(ClipboardData(text: '${o['user_kara_id']}'));
+                                            karaToast(context, 'شناسه کارا کپی شد');
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: c.primary.withValues(alpha: 0.12),
+                                              borderRadius: BorderRadius.circular(7),
+                                              border: Border.all(color: c.primary.withValues(alpha: 0.28)),
+                                            ),
+                                            child: Text(
+                                              '${o['user_kara_id']}',
+                                              textDirection: TextDirection.ltr,
+                                              style: TextStyle(fontFamily: 'Poppins', fontSize: 9.8, fontWeight: FontWeight.w800, color: c.primary),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  Divider(height: 12, color: c.cardBorder.withValues(alpha: 0.7)),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.payments_rounded, size: 15, color: c.success),
+                                      const SizedBox(width: 6),
+                                      Text('مبلغ سفارش:', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary)),
+                                      const Spacer(),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                                        decoration: BoxDecoration(
+                                          color: c.success.withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(7),
+                                        ),
+                                        child: Text(
+                                          '${faFormatInt(int.tryParse('${o['price'] ?? 0}') ?? 0)} تومان',
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, fontWeight: FontWeight.w900, color: c.success),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if ('${o['created_jalali'] ?? ''}'.isNotEmpty) ...[
+                                    Divider(height: 12, color: c.cardBorder.withValues(alpha: 0.7)),
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.schedule_rounded, size: 15, color: Color(0xFF6366F1)),
+                                        const SizedBox(width: 6),
+                                        Text('تاریخ و ساعت:', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary)),
+                                        const Spacer(),
+                                        Text(
+                                          '${o['created_jalali']}',
+                                          textDirection: TextDirection.ltr,
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                             if (acc.isNotEmpty) ...[
                               const SizedBox(height: 8),
                               Container(
@@ -1644,38 +1725,122 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                 child: Text('پیام ثبت‌شده: $note', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, color: c.textPrimary, fontWeight: FontWeight.w700)),
                               ),
                             ],
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final act in [
-                                  ('processing', 'در حال انجام', Icons.autorenew_rounded, const Color(0xFF0EA5E9)),
-                                  ('delivered', 'انجام شد', Icons.check_circle_rounded, const Color(0xFF10B981)),
-                                  ('issue', 'اعلام مشکل', Icons.report_problem_rounded, const Color(0xFFF97316)),
-                                  ('cancelled', 'لغو شد', Icons.cancel_rounded, const Color(0xFFEF4444)),
-                                ])
-                                  GestureDetector(
-                                    onTap: () => openStatusSheet(o, act.$1),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 9.5, vertical: 6.5),
-                                      decoration: BoxDecoration(
-                                        color: st == act.$1 ? act.$4 : act.$4.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(color: act.$4.withValues(alpha: 0.5)),
+                            const SizedBox(height: 11),
+                            if (st == 'delivered' || st == 'cancelled')
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: st == 'delivered'
+                                        ? [const Color(0xFF065F46), const Color(0xFF10B981)]
+                                        : [const Color(0xFF991B1B), const Color(0xFFEF4444)],
+                                    begin: Alignment.topRight,
+                                    end: Alignment.bottomLeft,
+                                  ),
+                                  borderRadius: BorderRadius.circular(13),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: (st == 'delivered' ? const Color(0xFF10B981) : const Color(0xFFEF4444)).withValues(alpha: 0.28),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), shape: BoxShape.circle),
+                                      child: Icon(
+                                        st == 'delivered' ? Icons.verified_rounded : Icons.cancel_rounded,
+                                        color: Colors.white,
+                                        size: 16.5,
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
+                                    ),
+                                    const SizedBox(width: 9),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Icon(act.$3, size: 13.5, color: st == act.$1 ? Colors.white : act.$4),
-                                          const SizedBox(width: 4),
-                                          Text(act.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, fontWeight: FontWeight.w800, color: st == act.$1 ? Colors.white : act.$4)),
+                                          Text(
+                                            st == 'delivered' ? 'این سفارش انجام و تحویل شده است ✓' : 'این سفارش لغو شده است',
+                                            style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.4, fontWeight: FontWeight.w900),
+                                          ),
+                                          if ('${o['updated_jalali'] ?? ''}'.isNotEmpty)
+                                            Text(
+                                              'ثبت نهایی: ${o['updated_jalali']}',
+                                              style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.85), fontSize: 9.4),
+                                            ),
                                         ],
                                       ),
                                     ),
-                                  ),
-                              ],
-                            ),
+                                  ],
+                                ),
+                              )
+                            else
+                              Column(
+                                children: [
+                                  for (final row in [
+                                    [
+                                      ('processing', 'در حال انجام', Icons.autorenew_rounded, const Color(0xFF0EA5E9), const Color(0xFF0284C7)),
+                                      ('delivered', 'انجام شد', Icons.check_circle_rounded, const Color(0xFF10B981), const Color(0xFF059669)),
+                                    ],
+                                    [
+                                      ('issue', 'اعلام مشکل', Icons.report_problem_rounded, const Color(0xFFF97316), const Color(0xFFEA580C)),
+                                      ('cancelled', 'لغو سفارش', Icons.cancel_rounded, const Color(0xFFEF4444), const Color(0xFFDC2626)),
+                                    ],
+                                  ]) ...[
+                                    Row(
+                                      children: [
+                                        for (var idx = 0; idx < row.length; idx++) ...[
+                                          if (idx > 0) const SizedBox(width: 8),
+                                          Expanded(
+                                            child: GestureDetector(
+                                              onTap: () => openStatusSheet(o, row[idx].$1),
+                                              child: AnimatedContainer(
+                                                duration: const Duration(milliseconds: 200),
+                                                height: 40,
+                                                decoration: BoxDecoration(
+                                                  gradient: st == row[idx].$1
+                                                      ? LinearGradient(colors: [row[idx].$4, row[idx].$5], begin: Alignment.topRight, end: Alignment.bottomLeft)
+                                                      : null,
+                                                  color: st == row[idx].$1 ? null : row[idx].$4.withValues(alpha: 0.11),
+                                                  borderRadius: BorderRadius.circular(12),
+                                                  border: Border.all(
+                                                    color: st == row[idx].$1 ? row[idx].$4 : row[idx].$4.withValues(alpha: 0.42),
+                                                    width: st == row[idx].$1 ? 1.4 : 1,
+                                                  ),
+                                                  boxShadow: st == row[idx].$1
+                                                      ? [BoxShadow(color: row[idx].$4.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))]
+                                                      : const [],
+                                                ),
+                                                child: Row(
+                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                  children: [
+                                                    Icon(row[idx].$3, size: 15.5, color: st == row[idx].$1 ? Colors.white : row[idx].$4),
+                                                    const SizedBox(width: 5),
+                                                    Text(
+                                                      row[idx].$2,
+                                                      style: TextStyle(
+                                                        fontFamily: 'Shabnam',
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.w900,
+                                                        color: st == row[idx].$1 ? Colors.white : row[idx].$4,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 7),
+                                  ],
+                                ],
+                              ),
                           ],
                         ),
                       );
