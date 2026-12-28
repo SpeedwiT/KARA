@@ -556,7 +556,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'دسته‌بندی محصول',
                                     style: TextStyle(
                                       fontFamily: 'Shabnam',
