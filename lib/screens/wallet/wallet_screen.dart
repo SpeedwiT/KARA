@@ -3122,7 +3122,8 @@ class _ReceiptsSheetState extends State<_ReceiptsSheet> {
     final amount = (num.tryParse('${r['amount'] ?? 0}') ?? 0).round();
     final code = '${r['code'] ?? ''}'.trim();
     final cardNum = '${r['card_number'] ?? ''}'.trim();
-    final desc = '${r['description'] ?? r['title'] ?? 'رسید تراکنش'}'.trim();
+    final desc = '${r['product_title'] ?? r['description'] ?? r['title'] ?? 'رسید پرداخت'}'.trim();
+    final secLabel = '${r['section_label'] ?? ''}'.trim();
     final date = '${r['created_jalali'] ?? ''}'.trim();
     final adminNote = '${r['admin_note'] ?? ''}'.trim();
 
@@ -3207,6 +3208,7 @@ class _ReceiptsSheetState extends State<_ReceiptsSheet> {
                         ),
                         child: Column(
                           children: [
+                            if (secLabel.isNotEmpty) _rcptRow(c, 'بخش', secLabel, valueColor: c.primary),
                             if (code.isNotEmpty) _rcptRow(c, 'کد پیگیری', code, ltr: true, copyable: true),
                             _rcptRow(c, 'مبلغ', _toman(amount), valueColor: stampColor),
                             _rcptRow(c, 'وضعیت', stampTitle, valueColor: stampColor),
@@ -3474,7 +3476,8 @@ class _ReceiptsSheetState extends State<_ReceiptsSheet> {
                   final amount = (num.tryParse('${r['amount'] ?? 0}') ?? 0).round();
                   final code = '${r['code'] ?? ''}'.trim();
                   final date = '${r['created_jalali'] ?? ''}'.trim();
-                  final desc = '${r['description'] ?? r['title'] ?? 'رسید پرداخت'}'.trim();
+                  final desc = '${r['product_title'] ?? r['description'] ?? r['title'] ?? 'رسید پرداخت'}'.trim();
+                  final secLabel = '${r['section_label'] ?? ''}'.trim();
                   final cardNum = '${r['card_number'] ?? ''}'.trim();
                   final imgUrl = _resolveUrl('${r['receipt_url'] ?? ''}');
 
@@ -3525,6 +3528,17 @@ class _ReceiptsSheetState extends State<_ReceiptsSheet> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      if (secLabel.isNotEmpty) ...[
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                          decoration: BoxDecoration(
+                                            color: c.primary.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(5),
+                                          ),
+                                          child: Text(secLabel, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9, fontWeight: FontWeight.w800, color: c.primary)),
+                                        ),
+                                        const SizedBox(height: 3),
+                                      ],
                                       Text(desc, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w800, fontFamily: 'Shabnam')),
                                       const SizedBox(height: 3),
                                       Row(

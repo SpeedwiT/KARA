@@ -498,6 +498,19 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(context).pushNamed(route);
   }
 
+  void _openGlobalSearch() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _KaraGlobalSearchSheet(
+        vpnEnabled: context.read<AppProvider>().vpnEnabled,
+        onGoTab: _goTab,
+        onOpenRoute: _openRoute,
+      ),
+    );
+  }
+
   void _handleBanner(_PromoBanner b) {
     if (b.actionType == 'none' || b.actionTarget.trim().isEmpty) return;
     if (b.actionType == 'tab') {
@@ -607,10 +620,32 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                   child: Row(
                     children: [
-                      IconButton(
-                        tooltip: 'منو',
-                        onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                        icon: Icon(Icons.menu_rounded, color: c.textPrimary, size: 28),
+                      // Framed Menu Button
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(13),
+                          onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: tileBg,
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Icon(Icons.menu_rounded, color: c.textPrimary, size: 22),
+                          ),
+                        ),
                       ),
                       const Spacer(),
                       Row(
@@ -630,52 +665,103 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                       const Spacer(),
-                      IconButton(
-                        tooltip: 'اعلان‌ها',
-                        onPressed: () async {
-                          setState(() => _unreadNotifs = 0);
-                          await _openRoute('/notifications');
-                          if (mounted) _loadDashboard();
-                        },
-                        icon: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Icon(
-                              _unreadNotifs > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
-                              color: _unreadNotifs > 0 ? const Color(0xFFFF6B00) : c.textPrimary,
-                              size: 24,
-                            ),
-                            if (_unreadNotifs > 0)
-                              Positioned(
-                                top: -5,
-                                left: -5,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1.5),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEF4444),
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(color: c.surface, width: 1.5),
-                                  ),
-                                  child: Text(
-                                    _unreadNotifs > 9 ? '+۹' : faFormatInt(_unreadNotifs),
-                                    style: const TextStyle(
-                                      fontFamily: 'Poppins',
-                                      fontFamilyFallback: ['Shabnam'],
-                                      fontSize: 8.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                      height: 1.1,
-                                    ),
-                                  ),
-                                ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).scaleXY(begin: 0.9, end: 1.12, duration: 700.ms),
+                      // Framed Notification Button
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(13),
+                          onTap: () async {
+                            setState(() => _unreadNotifs = 0);
+                            await _openRoute('/notifications');
+                            if (mounted) _loadDashboard();
+                          },
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: _unreadNotifs > 0
+                                  ? const Color(0xFFFF6B00).withValues(alpha: isDark ? 0.18 : 0.10)
+                                  : tileBg,
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: _unreadNotifs > 0
+                                    ? const Color(0xFFFF6B00).withValues(alpha: 0.45)
+                                    : (isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0)),
                               ),
-                          ],
+                              boxShadow: [
+                                BoxShadow(
+                                  color: (_unreadNotifs > 0 ? const Color(0xFFFF6B00) : Colors.black)
+                                      .withValues(alpha: isDark ? 0.25 : 0.05),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              clipBehavior: Clip.none,
+                              children: [
+                                Icon(
+                                  _unreadNotifs > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+                                  color: _unreadNotifs > 0 ? const Color(0xFFFF6B00) : c.textPrimary,
+                                  size: 21,
+                                ),
+                                if (_unreadNotifs > 0)
+                                  Positioned(
+                                    top: -4,
+                                    left: -4,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1.5),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEF4444),
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(color: c.surface, width: 1.5),
+                                      ),
+                                      child: Text(
+                                        _unreadNotifs > 9 ? '+۹' : faFormatInt(_unreadNotifs),
+                                        style: const TextStyle(
+                                          fontFamily: 'Poppins',
+                                          fontFamilyFallback: ['Shabnam'],
+                                          fontSize: 8.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                    ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).scaleXY(begin: 0.9, end: 1.12, duration: 700.ms),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'جستجو در آگهی‌ها',
-                        onPressed: () => _goTab(3),
-                        icon: Icon(Icons.search_rounded, color: c.textPrimary, size: 25),
+                      const SizedBox(width: 8),
+                      // Framed Search Button -> Smart Global In-App Search
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(13),
+                          onTap: _openGlobalSearch,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: tileBg,
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Icon(Icons.search_rounded, color: c.textPrimary, size: 21),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1994,6 +2080,388 @@ class _LicenseBanner extends StatelessWidget {
                 color: Color(0xFFEF4444),
                 fontWeight: FontWeight.w700,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+// =============================================================================
+// جستجوی هوشمند سراسری در کل اپلیکیشن کارا
+// =============================================================================
+
+class _KaraGlobalSearchSheet extends StatefulWidget {
+  final bool vpnEnabled;
+  final ValueChanged<int> onGoTab;
+  final Future<void> Function(String) onOpenRoute;
+
+  const _KaraGlobalSearchSheet({
+    required this.vpnEnabled,
+    required this.onGoTab,
+    required this.onOpenRoute,
+  });
+
+  @override
+  State<_KaraGlobalSearchSheet> createState() => _KaraGlobalSearchSheetState();
+}
+
+class _KaraGlobalSearchSheetState extends State<_KaraGlobalSearchSheet> {
+  final _ctrl = TextEditingController();
+  bool _loadingRemote = true;
+  List<Map<String, dynamic>> _virtualProducts = [];
+  List<Map<String, dynamic>> _shopProducts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCatalogs();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCatalogs() async {
+    final api = context.read<AppProvider>().api;
+    final vp = <Map<String, dynamic>>[];
+    final sp = <Map<String, dynamic>>[];
+    await Future.wait([
+      (() async {
+        try {
+          final r = await api.get('/api/virtual/products');
+          for (final e in (r['items'] as List? ?? const [])) {
+            if (e is Map) vp.add(Map<String, dynamic>.from(e));
+          }
+        } catch (_) {}
+      })(),
+      (() async {
+        try {
+          final r = await api.get('/api/shop/products');
+          for (final e in (r['items'] as List? ?? const [])) {
+            if (e is Map) sp.add(Map<String, dynamic>.from(e));
+          }
+        } catch (_) {}
+      })(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _virtualProducts = vp;
+      _shopProducts = sp;
+      _loadingRemote = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final q = _ctrl.text.trim().toLowerCase();
+
+    final modules = <({String title, String sub, IconData icon, Color color, String keywords, VoidCallback onTap})>[
+      if (widget.vpnEnabled)
+        (
+          title: 'قندشکن پرسرعت کارا',
+          sub: 'خرید پلن، مدیریت سرویس و کانفیگ‌ها',
+          icon: Icons.shield_rounded,
+          color: const Color(0xFF3B82F6),
+          keywords: 'vpn قندشکن وی پی ان کانفیگ وایرگارد اوپن',
+          onTap: () {
+            Navigator.pop(context);
+            widget.onGoTab(1);
+          },
+        ),
+      (
+        title: 'سرویس‌ها و سفارش‌های من',
+        sub: 'مشاهده همه سرویس‌ها، خریدها و رزروها',
+        icon: Icons.inventory_2_rounded,
+        color: const Color(0xFF1D4ED8),
+        keywords: 'سرویس سفارش خرید رزرو من',
+        onTap: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyServicesScreen()));
+        },
+      ),
+      (
+        title: 'محصولات مجازی',
+        sub: 'هوش مصنوعی، تلگرام پریمیوم، گیمینگ، لایسنس',
+        icon: Icons.auto_awesome_rounded,
+        color: const Color(0xFF7C3AED),
+        keywords: 'هوش مصنوعی chatgpt کلاد تلگرام پریمیوم مجازی گیمینگ گیفت کارت',
+        onTap: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VirtualProductsScreen()));
+        },
+      ),
+      (
+        title: 'فروشگاه کارا پی',
+        sub: 'خرید آنلاین با پست پیشتاز و تیپاکس',
+        icon: Icons.shopping_bag_rounded,
+        color: const Color(0xFFEF4056),
+        keywords: 'کارا پی فروشگاه خرید محصول موبایل لپ تاپ دیجی',
+        onTap: () {
+          Navigator.pop(context);
+          widget.onOpenRoute('/shop');
+        },
+      ),
+      (
+        title: 'بازار آگهی‌ها',
+        sub: 'خرید و فروش و ثبت آگهی رایگان',
+        icon: Icons.storefront_rounded,
+        color: const Color(0xFF10B981),
+        keywords: 'آگهی خرید فروش دیوار',
+        onTap: () {
+          Navigator.pop(context);
+          widget.onGoTab(3);
+        },
+      ),
+      (
+        title: 'رزرو اقامتگاه',
+        sub: 'ویلا، سوئیت و اقامتگاه در سراسر ایران',
+        icon: Icons.villa_rounded,
+        color: const Color(0xFF8B5CF6),
+        keywords: 'اقامتگاه ویلا رزرو سفر رامسر کیش شیراز شمال',
+        onTap: () {
+          Navigator.pop(context);
+          widget.onOpenRoute('/stays');
+        },
+      ),
+      (
+        title: 'مولتی‌مدیا کارا',
+        sub: 'ویدیوها، آموزش‌ها و اشتراک ویژه',
+        icon: Icons.play_circle_fill_rounded,
+        color: const Color(0xFFE1306C),
+        keywords: 'مولتی مدیا ویدیو فیلم کلیپ آموزش',
+        onTap: () {
+          Navigator.pop(context);
+          widget.onOpenRoute('/media');
+        },
+      ),
+      (
+        title: 'صرافی و نرخ زنده ارز',
+        sub: 'دلار، یورو، طلا، نقره، تتر و رمزارزها',
+        icon: Icons.currency_exchange_rounded,
+        color: const Color(0xFFF59E0B),
+        keywords: 'نرخ ارز دلار یورو طلا سکه نقره بیت کوین تتر صرافی',
+        onTap: () {
+          Navigator.pop(context);
+          widget.onOpenRoute('/rates');
+        },
+      ),
+      (
+        title: 'کیف پول کارا',
+        sub: 'شارژ، رسیدها، تاریخچه و کارت من',
+        icon: Icons.account_balance_wallet_rounded,
+        color: const Color(0xFFFF6B00),
+        keywords: 'کیف پول شارژ رسید کارت تاریخچه پرداخت',
+        onTap: () {
+          Navigator.pop(context);
+          widget.onGoTab(2);
+        },
+      ),
+      (
+        title: 'پشتیبانی و تیکت‌ها',
+        sub: 'گفت‌وگو با تیم پشتیبانی کارا',
+        icon: Icons.support_agent_rounded,
+        color: const Color(0xFF0EA5E9),
+        keywords: 'پشتیبانی تیکت پیام راهنما کمک',
+        onTap: () {
+          Navigator.pop(context);
+          widget.onOpenRoute('/tickets');
+        },
+      ),
+    ];
+
+    final matchedMods = q.isEmpty
+        ? modules
+        : modules
+            .where((m) =>
+                m.title.toLowerCase().contains(q) ||
+                m.sub.toLowerCase().contains(q) ||
+                m.keywords.toLowerCase().contains(q))
+            .toList();
+
+    final matchedVirtual = q.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : _virtualProducts
+            .where((p) =>
+                '${p['title'] ?? ''}'.toLowerCase().contains(q) ||
+                '${p['subtitle'] ?? ''}'.toLowerCase().contains(q))
+            .toList();
+
+    final matchedShop = q.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : _shopProducts
+            .where((p) =>
+                '${p['title'] ?? ''}'.toLowerCase().contains(q) ||
+                '${p['description'] ?? ''}'.toLowerCase().contains(q))
+            .toList();
+
+    const quickTags = ['هوش مصنوعی', 'دلار', 'اقامتگاه', 'قندشکن', 'کارا پی', 'مولتی‌مدیا'];
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border(top: BorderSide(color: c.cardBorder)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            width: 44,
+            height: 4,
+            decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _ctrl,
+                    autofocus: true,
+                    onChanged: (_) => setState(() {}),
+                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, color: c.textPrimary),
+                    decoration: InputDecoration(
+                      hintText: 'جستجو در کل اپلیکیشن کارا...',
+                      hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, color: c.textSecondary),
+                      prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFFF6B00), size: 22),
+                      suffixIcon: _ctrl.text.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                _ctrl.clear();
+                                setState(() {});
+                              },
+                              icon: Icon(Icons.close_rounded, color: c.textSecondary, size: 19),
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: c.surface,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c.cardBorder)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c.cardBorder)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFFF6B00), width: 1.5)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('بستن', style: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+          ),
+          if (q.isEmpty)
+            SizedBox(
+              height: 36,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: quickTags
+                    .map((tg) => GestureDetector(
+                          onTap: () {
+                            _ctrl.text = tg;
+                            setState(() {});
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.only(left: 7),
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF6B00).withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.25)),
+                            ),
+                            child: Text(tg, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, fontWeight: FontWeight.w800, color: Color(0xFFEA580C))),
+                          ),
+                        ))
+                    .toList(),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Divider(height: 1, color: c.cardBorder),
+          Flexible(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).viewInsets.bottom + 20),
+              children: [
+                if (matchedVirtual.isNotEmpty) ...[
+                  Text('محصولات مجازی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textSecondary)),
+                  const SizedBox(height: 6),
+                  ...matchedVirtual.map((p) => ListTile(
+                        dense: true,
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(color: const Color(0xFF7C3AED).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+                          child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF7C3AED), size: 19),
+                        ),
+                        title: Text('${p['title']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.8, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                        subtitle: Text('${faFormatInt(int.tryParse('${p['price'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, color: c.success, fontWeight: FontWeight.w700)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VirtualProductsScreen()));
+                        },
+                      )),
+                  const SizedBox(height: 10),
+                ],
+                if (matchedShop.isNotEmpty) ...[
+                  Text('فروشگاه کارا پی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textSecondary)),
+                  const SizedBox(height: 6),
+                  ...matchedShop.map((p) => ListTile(
+                        dense: true,
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(color: const Color(0xFFEF4056).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+                          child: const Icon(Icons.shopping_bag_rounded, color: Color(0xFFEF4056), size: 19),
+                        ),
+                        title: Text('${p['title']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.8, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                        subtitle: Text('${faFormatInt(int.tryParse('${p['price'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, color: const Color(0xFFEF4056), fontWeight: FontWeight.w700)),
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.onOpenRoute('/shop');
+                        },
+                      )),
+                  const SizedBox(height: 10),
+                ],
+                if (matchedMods.isNotEmpty) ...[
+                  Text(q.isEmpty ? 'دسترسی سریع به بخش‌ها' : 'بخش‌های مرتبط', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textSecondary)),
+                  const SizedBox(height: 8),
+                  ...matchedMods.map((m) => Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(15), border: Border.all(color: c.cardBorder)),
+                        child: ListTile(
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(color: m.color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                            child: Icon(m.icon, color: m.color, size: 21),
+                          ),
+                          title: Text(m.title, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                          subtitle: Text(m.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary)),
+                          trailing: Icon(Icons.chevron_left_rounded, color: c.textSecondary),
+                          onTap: m.onTap,
+                        ),
+                      )),
+                ],
+                if (!_loadingRemote && matchedMods.isEmpty && matchedVirtual.isEmpty && matchedShop.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 34),
+                    child: Column(
+                      children: [
+                        Icon(Icons.search_off_rounded, size: 46, color: c.textSecondary.withValues(alpha: 0.5)),
+                        const SizedBox(height: 8),
+                        Text('نتیجه‌ای برای «${_ctrl.text.trim()}» پیدا نشد', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
