@@ -733,8 +733,6 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
                     lastChargeLabel: _lastChargeLabel,
                   ).animate().fadeIn(duration: 500.ms).scale(begin: const Offset(0.96, 0.96), curve: Curves.easeOutCubic),
                   const SizedBox(height: 14),
-                  _WithdrawButton(c: c, onTap: _openWithdraw).animate().fadeIn(delay: 80.ms),
-                  const SizedBox(height: 14),
                   _QuickActions(
                     c: c,
                     onCharge: _openDeposit,
@@ -1263,21 +1261,56 @@ class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = <_QuickActionItem>[
-      _QuickActionItem(icon: Icons.add_circle_rounded, label: 'شارژ کیف‌پول', color: c.primary, onTap: onCharge),
-      _QuickActionItem(icon: Icons.history_rounded, label: 'تاریخچه', color: const Color(0xFF06B6D4), onTap: onHistory),
-      _QuickActionItem(icon: Icons.receipt_rounded, label: 'رسیدها', color: const Color(0xFF10B981), onTap: onReceipts),
-      _QuickActionItem(icon: Icons.credit_card_rounded, label: 'کارت من', color: const Color(0xFF8B5CF6), onTap: onMyCard),
+      _QuickActionItem(
+        icon: Icons.add_card_rounded,
+        label: 'شارژ کیف‌پول',
+        grad: const [Color(0xFFFF8A00), Color(0xFFFF4D00)],
+        onTap: onCharge,
+      ),
+      _QuickActionItem(
+        icon: Icons.history_rounded,
+        label: 'تاریخچه',
+        grad: const [Color(0xFF22D3EE), Color(0xFF0284C7)],
+        onTap: onHistory,
+      ),
+      _QuickActionItem(
+        icon: Icons.receipt_long_rounded,
+        label: 'رسیدها',
+        grad: const [Color(0xFF34D399), Color(0xFF059669)],
+        onTap: onReceipts,
+      ),
+      _QuickActionItem(
+        icon: Icons.credit_card_rounded,
+        label: 'کارت من',
+        grad: const [Color(0xFFA78BFA), Color(0xFF6D28D9)],
+        onTap: onMyCard,
+      ),
     ];
 
-    return Row(
-      children: items.asMap().entries.map((e) {
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(end: e.key == items.length - 1 ? 0 : 8),
-            child: _QuickActionTile(c: c, item: e.value),
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: c.cardBorder.withValues(alpha: 0.9)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.28 : 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
-        );
-      }).toList(),
+        ],
+      ),
+      child: Row(
+        children: items.asMap().entries.map((e) {
+          return Expanded(
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(end: e.key == items.length - 1 ? 0 : 8),
+              child: _QuickActionTile(c: c, item: e.value, delayMs: e.key * 65),
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 }
@@ -1285,49 +1318,104 @@ class _QuickActions extends StatelessWidget {
 class _QuickActionItem {
   final IconData icon;
   final String label;
-  final Color color;
+  final List<Color> grad;
   final VoidCallback onTap;
 
-  const _QuickActionItem({required this.icon, required this.label, required this.color, required this.onTap});
+  const _QuickActionItem({
+    required this.icon,
+    required this.label,
+    required this.grad,
+    required this.onTap,
+  });
 }
 
-class _QuickActionTile extends StatelessWidget {
+class _QuickActionTile extends StatefulWidget {
   final KaraColors c;
   final _QuickActionItem item;
+  final int delayMs;
 
-  const _QuickActionTile({required this.c, required this.item});
+  const _QuickActionTile({required this.c, required this.item, this.delayMs = 0});
+
+  @override
+  State<_QuickActionTile> createState() => _QuickActionTileState();
+}
+
+class _QuickActionTileState extends State<_QuickActionTile> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: item.onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+    final c = widget.c;
+    final item = widget.item;
+    final primary = item.grad.last;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        HapticFeedback.selectionClick();
+        item.onTap();
+      },
+      child: AnimatedScale(
+        scale: _pressed ? 0.91 : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
           decoration: BoxDecoration(
-            color: c.card,
+            color: c.surface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: c.cardBorder),
-            boxShadow: c.shadow,
+            border: Border.all(
+              color: _pressed ? primary.withValues(alpha: 0.55) : primary.withValues(alpha: 0.16),
+              width: _pressed ? 1.4 : 1,
+            ),
           ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [item.color.withValues(alpha: 0.20), item.color.withValues(alpha: 0.08)],
+                    colors: item.grad,
                     begin: Alignment.topRight,
                     end: Alignment.bottomLeft,
                   ),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: item.color.withValues(alpha: 0.22)),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: primary.withValues(alpha: _pressed ? 0.52 : 0.32),
+                      blurRadius: _pressed ? 14 : 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                child: Icon(item.icon, size: 20, color: item.color),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned(
+                      top: 3,
+                      left: 5,
+                      right: 5,
+                      height: 12,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(99),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.white.withValues(alpha: 0.34), Colors.transparent],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Icon(item.icon, size: 22, color: Colors.white),
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1335,13 +1423,32 @@ class _QuickActionTile extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: c.textPrimary, fontSize: 10.5, height: 1.25, fontWeight: FontWeight.w700, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-            ),
-          ],
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 10.6,
+                  height: 1.25,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: 'Shabnam',
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                width: 14,
+                height: 2.5,
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      ),
-    );
+    )
+        .animate(delay: Duration(milliseconds: widget.delayMs))
+        .fadeIn(duration: 300.ms)
+        .slideY(begin: 0.14, end: 0, curve: Curves.easeOutCubic)
+        .scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1), curve: Curves.easeOutBack);
   }
 }
 
@@ -2940,128 +3047,558 @@ class _WithdrawField extends StatelessWidget {
 // receipts sheet
 // ---------------------------------------------------------------------------
 
-class _ReceiptsSheet extends StatelessWidget {
+class _ReceiptsSheet extends StatefulWidget {
   final List<Map<String, dynamic>> transactions;
 
   const _ReceiptsSheet({required this.transactions});
 
   @override
+  State<_ReceiptsSheet> createState() => _ReceiptsSheetState();
+}
+
+class _ReceiptsSheetState extends State<_ReceiptsSheet> {
+  bool _loading = true;
+  String _filter = 'all'; // all | paid | pending | rejected
+  List<Map<String, dynamic>> _items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  String _resolveUrl(String raw) {
+    final u = raw.trim();
+    if (u.isEmpty) return '';
+    if (u.startsWith('http://') || u.startsWith('https://')) return u;
+    final base = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    return u.startsWith('/') ? '$base$u' : '$base/$u';
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/wallet/receipts');
+      final raw = (res['items'] as List?) ?? const [];
+      if (!mounted) return;
+      setState(() {
+        _items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      });
+    } catch (_) {
+      // Fallback to transactions if endpoint temporarily unreachable
+      if (mounted) {
+        setState(() {
+          _items = widget.transactions.where((tx) {
+            final raw = '${tx['type'] ?? tx['gateway'] ?? tx['method'] ?? ''}'.toLowerCase();
+            return raw.contains('card') || raw.contains('receipt') || raw.contains('topup');
+          }).toList();
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _normStatus(Map<String, dynamic> r) {
+    final st = '${r['status'] ?? 'pending'}'.toLowerCase();
+    if (st == 'paid' || st == 'approved' || st == 'success' || st == 'completed' || st == 'confirmed') return 'paid';
+    if (st == 'rejected' || st == 'cancelled' || st == 'failed' || st == 'declined') return 'rejected';
+    return 'pending';
+  }
+
+  void _openFullReceipt(Map<String, dynamic> r) {
+    final c = KaraColors.of(context);
+    final norm = _normStatus(r);
+    final stampColor = norm == 'paid'
+        ? const Color(0xFF10B981)
+        : (norm == 'rejected' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B));
+    final stampTitle = norm == 'paid'
+        ? 'تأیید شده'
+        : (norm == 'rejected' ? 'رد شده' : 'در انتظار بررسی');
+    final stampSub = norm == 'paid'
+        ? 'KARA • APPROVED ✓'
+        : (norm == 'rejected' ? 'KARA • REJECTED ✕' : 'KARA • PENDING');
+    final imgUrl = _resolveUrl('${r['receipt_url'] ?? ''}');
+    final amount = (num.tryParse('${r['amount'] ?? 0}') ?? 0).round();
+    final code = '${r['code'] ?? ''}'.trim();
+    final cardNum = '${r['card_number'] ?? ''}'.trim();
+    final desc = '${r['description'] ?? r['title'] ?? 'رسید تراکنش'}'.trim();
+    final date = '${r['created_jalali'] ?? ''}'.trim();
+    final adminNote = '${r['admin_note'] ?? ''}'.trim();
+
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.78),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        child: Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.86),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: stampColor.withValues(alpha: 0.55), width: 1.5),
+            boxShadow: [
+              BoxShadow(color: stampColor.withValues(alpha: 0.28), blurRadius: 30, offset: const Offset(0, 10)),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(25),
+            child: Stack(
+              children: [
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: stampColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(Icons.receipt_long_rounded, color: stampColor, size: 22),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('رسید رسمی کارا', style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.w900)),
+                                Text(desc, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 10.5)),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: Icon(Icons.close_rounded, color: c.textSecondary),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (imgUrl.isNotEmpty) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            constraints: const BoxConstraints(maxHeight: 240),
+                            color: c.surface,
+                            child: Image.network(
+                              imgUrl,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Center(child: Icon(Icons.broken_image_rounded, color: c.textSecondary, size: 36)),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: c.cardBorder),
+                        ),
+                        child: Column(
+                          children: [
+                            if (code.isNotEmpty) _rcptRow(c, 'کد پیگیری', code, ltr: true, copyable: true),
+                            _rcptRow(c, 'مبلغ', _toman(amount), valueColor: stampColor),
+                            _rcptRow(c, 'وضعیت', stampTitle, valueColor: stampColor),
+                            if (cardNum.isNotEmpty) _rcptRow(c, 'کارت واریزکننده', cardNum, ltr: true),
+                            if (date.isNotEmpty) _rcptRow(c, 'تاریخ و ساعت', _fa(date), ltr: true),
+                            if (adminNote.isNotEmpty) _rcptRow(c, 'یادداشت مدیریت', adminNote),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      ElevatedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: stampColor,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                        ),
+                        child: const Text('بستن رسید', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Official KARA Full-Receipt Rubber Stamp Overlay!
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Center(
+                      child: Transform.rotate(
+                        angle: -0.26,
+                        child: Opacity(
+                          opacity: norm == 'pending' ? 0.22 : 0.30,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: stampColor, width: 4.5),
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: stampColor, width: 1.8),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    stampTitle,
+                                    style: TextStyle(
+                                      fontFamily: 'Shabnam',
+                                      color: stampColor,
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                  Text(
+                                    stampSub,
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      color: stampColor,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 2.0,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rcptRow(KaraColors c, String label, String value, {bool ltr = false, Color? valueColor, bool copyable = false}) {
+    final v = Text(
+      value,
+      textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+      style: TextStyle(
+        fontFamily: ltr ? 'Poppins' : 'Shabnam',
+        fontSize: 11.8,
+        fontWeight: FontWeight.w800,
+        color: valueColor ?? c.textPrimary,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: copyable
+                  ? GestureDetector(
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: value));
+                        karaToast(context, 'کد پیگیری کپی شد.');
+                      },
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          v,
+                          const SizedBox(width: 4),
+                          Icon(Icons.copy_rounded, size: 13, color: c.primary),
+                        ],
+                      ),
+                    )
+                  : v,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final receipts = transactions
-        .where((tx) {
-          final bucket = _txBucket(tx);
-          final raw = (tx['type'] ?? tx['gateway'] ?? tx['method'] ?? '').toString().toLowerCase();
-          return bucket == 'payment' || raw.contains('card') || raw.contains('receipt');
-        })
-        .toList();
+    final paidCount = _items.where((e) => _normStatus(e) == 'paid').length;
+    final pendingCount = _items.where((e) => _normStatus(e) == 'pending').length;
+    final rejectedCount = _items.where((e) => _normStatus(e) == 'rejected').length;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final filtered = _filter == 'all'
+        ? _items
+        : _items.where((e) => _normStatus(e) == _filter).toList();
+
+    final tabs = [
+      (id: 'all', label: 'همه', count: _items.length, color: c.primary),
+      (id: 'paid', label: 'تأییدشده', count: paidCount, color: const Color(0xFF10B981)),
+      (id: 'pending', label: 'در انتظار', count: pendingCount, color: const Color(0xFFF59E0B)),
+      (id: 'rejected', label: 'ردشده', count: rejectedCount, color: const Color(0xFFEF4444)),
+    ];
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
+      padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(context).viewInsets.bottom + 18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
             children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(2)),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF059669)]),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('رسیدهای ارسالی من', style: TextStyle(color: c.textPrimary, fontSize: 15.5, fontWeight: FontWeight.w900, fontFamily: 'Shabnam')),
+                    Text('برای مشاهده مهر رسمی و جزئیات، روی هر رسید بزنید', style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'Shabnam')),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              IconButton(
+                onPressed: _load,
+                icon: Icon(Icons.refresh_rounded, color: c.primary, size: 21),
+              ),
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Icon(Icons.close_rounded, color: c.textSecondary, size: 22),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Filter pills
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: tabs.map((t) {
+                final sel = _filter == t.id;
+                return GestureDetector(
+                  onTap: () => setState(() => _filter = t.id),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsetsDirectional.only(end: 7),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
+                    decoration: BoxDecoration(
+                      color: sel ? t.color : c.surface,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: sel ? t.color : c.cardBorder),
+                    ),
+                    child: Text(
+                      '${t.label} (${_fa('${t.count}')})',
+                      style: TextStyle(
+                        fontFamily: 'Shabnam',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: sel ? Colors.white : c.textPrimary,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 42),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (filtered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28),
+              child: Column(
                 children: [
-                  Text('رسیدها', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Icon(Icons.close_rounded, color: c.textSecondary, size: 22),
+                  Icon(Icons.receipt_long_rounded, size: 46, color: c.textSecondary.withValues(alpha: 0.55)),
+                  const SizedBox(height: 10),
+                  Text('هنوز رسیدی ثبت نشده است', style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.w800, fontFamily: 'Shabnam')),
+                  const SizedBox(height: 4),
+                  Text(
+                    'تمام رسیدهای کارت‌به‌کارت و پرداخت‌های شما با مهر وضعیت اینجا نمایش داده می‌شوند.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Shabnam'),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              if (receipts.isEmpty)
-                Column(
-                  children: [
-                    Icon(Icons.receipt_long_rounded, size: 44, color: c.textSecondary.withValues(alpha: 0.6)),
-                    const SizedBox(height: 10),
-                    Text('هنوز رسیدی ثبت نشده است', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                    const SizedBox(height: 5),
-                    Text(
-                      'پس از شارژ کارت به کارت، رسید اینجا نمایش داده می‌شود.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                    ),
-                  ],
-                )
-              else
-                ...receipts.map((tx) {
-                  final status = _txStatus(tx, c);
-                  final amount = (tx['amount'] as num?)?.round() ?? 0;
-                  final d = _txDate(tx);
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: c.cardBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: status.color.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(Icons.receipt_rounded, size: 18, color: status.color),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                (tx['title'] ?? 'رسید شارژ').toString(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                d == null ? '—' : _jalaliShort(d),
-                                style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              _toman(amount),
-                              style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+            )
+          else
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: filtered.length,
+                itemBuilder: (_, i) {
+                  final r = filtered[i];
+                  final norm = _normStatus(r);
+                  final stColor = norm == 'paid'
+                      ? const Color(0xFF10B981)
+                      : (norm == 'rejected' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B));
+                  final stLabel = norm == 'paid'
+                      ? 'تأیید شده ✓'
+                      : (norm == 'rejected' ? 'رد شده ✕' : 'در انتظار');
+                  final amount = (num.tryParse('${r['amount'] ?? 0}') ?? 0).round();
+                  final code = '${r['code'] ?? ''}'.trim();
+                  final date = '${r['created_jalali'] ?? ''}'.trim();
+                  final desc = '${r['description'] ?? r['title'] ?? 'رسید پرداخت'}'.trim();
+                  final cardNum = '${r['card_number'] ?? ''}'.trim();
+                  final imgUrl = _resolveUrl('${r['receipt_url'] ?? ''}');
+
+                  return GestureDetector(
+                    onTap: () => _openFullReceipt(r),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: stColor.withValues(alpha: 0.42), width: 1.2),
+                      ),
+                      child: Stack(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(13),
+                            child: Row(
+                              children: [
+                                if (imgUrl.isNotEmpty)
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(11),
+                                    child: Image.network(
+                                      imgUrl,
+                                      width: 50,
+                                      height: 50,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        width: 50,
+                                        height: 50,
+                                        color: stColor.withValues(alpha: 0.12),
+                                        child: Icon(Icons.receipt_rounded, color: stColor),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: stColor.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(Icons.receipt_rounded, size: 23, color: stColor),
+                                  ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(desc, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w800, fontFamily: 'Shabnam')),
+                                      const SizedBox(height: 3),
+                                      Row(
+                                        children: [
+                                          if (code.isNotEmpty)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                              decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
+                                              child: Text(code, textDirection: TextDirection.ltr, style: TextStyle(fontFamily: 'Poppins', fontSize: 9.5, fontWeight: FontWeight.w800, color: c.primary)),
+                                            ),
+                                          if (date.isNotEmpty) ...[
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(_fa(date), maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: TextStyle(color: c.textSecondary, fontSize: 9.8, fontFamily: 'Shabnam')),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      if (cardNum.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text('کارت: $cardNum', textDirection: TextDirection.ltr, style: TextStyle(color: c.textSecondary, fontSize: 10, fontFamily: 'Poppins')),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(_toman(amount), style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w900, fontFamily: 'Shabnam')),
+                                    const SizedBox(height: 4),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(color: stColor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(99)),
+                                      child: Text(stLabel, style: TextStyle(color: stColor, fontSize: 9.5, fontWeight: FontWeight.w800, fontFamily: 'Shabnam')),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              status.label,
-                              style: TextStyle(color: status.color, fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                          ),
+                          // Diagonal mini stamp watermark on card
+                          if (norm == 'paid' || norm == 'rejected')
+                            Positioned(
+                              left: 10,
+                              top: 6,
+                              child: IgnorePointer(
+                                child: Transform.rotate(
+                                  angle: -0.22,
+                                  child: Opacity(
+                                    opacity: 0.18,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: stColor, width: 2),
+                                      ),
+                                      child: Text(
+                                        norm == 'paid' ? 'تأیید شده' : 'رد شده',
+                                        style: TextStyle(fontFamily: 'Shabnam', color: stColor, fontSize: 11, fontWeight: FontWeight.w900),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
-                }),
-            ],
-          ),
-        ),
+                },
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -3071,14 +3608,146 @@ class _ReceiptsSheet extends StatelessWidget {
 // my card sheet
 // ---------------------------------------------------------------------------
 
-class _MyCardSheet extends StatelessWidget {
+class _MyCardSheet extends StatefulWidget {
   final String holder;
 
   const _MyCardSheet({required this.holder});
 
   @override
+  State<_MyCardSheet> createState() => _MyCardSheetState();
+}
+
+class _MyCardSheetState extends State<_MyCardSheet> {
+  final _numCtrl = TextEditingController();
+  final _holderCtrl = TextEditingController();
+  final _bankCtrl = TextEditingController();
+  final _shebaCtrl = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+
+  static const _binBanks = <String, ({String name, List<Color> grad})>{
+    '603799': (name: 'بانک ملی', grad: [Color(0xFF0C4A6E), Color(0xFF0284C7)]),
+    '589210': (name: 'بانک سپه', grad: [Color(0xFF7C2D12), Color(0xFFEA580C)]),
+    '610433': (name: 'بانک ملت', grad: [Color(0xFF7F1D1D), Color(0xFFDC2626)]),
+    '603769': (name: 'بانک صادرات', grad: [Color(0xFF1E3A8A), Color(0xFF2563EB)]),
+    '621986': (name: 'بانک سامان / بلو', grad: [Color(0xFF0E7490), Color(0xFF06B6D4)]),
+    '502229': (name: 'بانک پاسارگاد', grad: [Color(0xFF0F172A), Color(0xFFD97706)]),
+    '622106': (name: 'بانک پارسیان', grad: [Color(0xFF78350F), Color(0xFFB45309)]),
+    '603770': (name: 'بانک کشاورزی', grad: [Color(0xFF14532D), Color(0xFF16A34A)]),
+    '628023': (name: 'بانک مسکن', grad: [Color(0xFF9A3412), Color(0xFFF97316)]),
+    '589463': (name: 'بانک رفاه', grad: [Color(0xFF312E81), Color(0xFF4F46E5)]),
+    '627353': (name: 'بانک تجارت', grad: [Color(0xFF1E1B4B), Color(0xFF4338CA)]),
+    '585983': (name: 'بانک تجارت', grad: [Color(0xFF1E1B4B), Color(0xFF4338CA)]),
+    '627412': (name: 'اقتصاد نوین', grad: [Color(0xFF4C1D95), Color(0xFF7C3AED)]),
+    '636214': (name: 'بانک آینده', grad: [Color(0xFF451A03), Color(0xFF92400E)]),
+    '504172': (name: 'بانک رسالت', grad: [Color(0xFF164E63), Color(0xFF0891B2)]),
+    '606373': (name: 'قرض‌الحسنه مهر ایران', grad: [Color(0xFF064E3B), Color(0xFF10B981)]),
+    '639346': (name: 'بانک سینا', grad: [Color(0xFF172554), Color(0xFF1D4ED8)]),
+    '502806': (name: 'بانک شهر', grad: [Color(0xFF831843), Color(0xFFDB2777)]),
+    '505416': (name: 'بانک گردشگری', grad: [Color(0xFF134E4A), Color(0xFF0D9488)]),
+    '627760': (name: 'پست بانک', grad: [Color(0xFF065F46), Color(0xFF059669)]),
+    '627488': (name: 'بانک کارآفرین', grad: [Color(0xFF14532D), Color(0xFF15803D)]),
+    '502908': (name: 'توسعه تعاون', grad: [Color(0xFF1E3A8A), Color(0xFF0EA5E9)]),
+    '505785': (name: 'بانک ایران‌زمین', grad: [Color(0xFF581C87), Color(0xFF9333EA)]),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _holderCtrl.text = widget.holder.contains('@') ? '' : widget.holder;
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _numCtrl.dispose();
+    _holderCtrl.dispose();
+    _bankCtrl.dispose();
+    _shebaCtrl.dispose();
+    super.dispose();
+  }
+
+  String get _digits => _numCtrl.text.replaceAll(RegExp(r'\D'), '');
+
+  ({String name, List<Color> grad})? get _detectedBank {
+    if (_digits.length >= 6) {
+      return _binBanks[_digits.substring(0, 6)];
+    }
+    return null;
+  }
+
+  String get _displayCardNum {
+    final d = _digits.padRight(16, '•');
+    return '${d.substring(0, 4)} - ${d.substring(4, 8)} - ${d.substring(8, 12)} - ${d.substring(12, 16)}';
+  }
+
+  String _formatDashes(String raw) {
+    final d = raw.replaceAll(RegExp(r'\D'), '');
+    final clipped = d.length > 16 ? d.substring(0, 16) : d;
+    final parts = <String>[];
+    for (int i = 0; i < clipped.length; i += 4) {
+      final end = (i + 4 < clipped.length) ? i + 4 : clipped.length;
+      parts.add(clipped.substring(i, end));
+    }
+    return parts.join('-');
+  }
+
+  Future<void> _load() async {
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/wallet/my-card');
+      final card = res['card'];
+      if (card is Map && mounted) {
+        final rawNum = '${card['card_number'] ?? ''}';
+        _numCtrl.text = _formatDashes(rawNum);
+        _holderCtrl.text = '${card['holder_name'] ?? _holderCtrl.text}';
+        _bankCtrl.text = '${card['bank_name'] ?? ''}';
+        _shebaCtrl.text = '${card['sheba'] ?? ''}';
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _save() async {
+    final d = _digits;
+    if (d.length != 16) {
+      karaToast(context, 'شماره کارت بانکی باید دقیقاً ۱۶ رقم باشد.', error: true);
+      return;
+    }
+    final holder = _holderCtrl.text.trim();
+    if (holder.length < 3) {
+      karaToast(context, 'نام و نام خانوادگی صاحب حساب الزامی است.', error: true);
+      return;
+    }
+    final bank = _bankCtrl.text.trim().isNotEmpty
+        ? _bankCtrl.text.trim()
+        : (_detectedBank?.name ?? '');
+    setState(() => _saving = true);
+    try {
+      await context.read<AppProvider>().api.post('/api/wallet/my-card', {
+        'card_number': d,
+        'holder_name': holder,
+        'bank_name': bank,
+        'sheba': _shebaCtrl.text.trim(),
+      });
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      karaToast(context, 'مشخصات کارت بانکی شما با موفقیت ثبت شد.');
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) karaToast(context, 'خطا در ذخیره: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    final bankGrad = _detectedBank?.grad ?? const [Color(0xFF0F172A), Color(0xFF334155)];
+    final bankLabel = _bankCtrl.text.trim().isNotEmpty
+        ? _bankCtrl.text.trim()
+        : (_detectedBank?.name ?? 'کارت بانکی من');
+
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
@@ -3095,28 +3764,35 @@ class _MyCardSheet extends StatelessWidget {
                   decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(2)),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('کارت من', style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                  Text('ثبت و مدیریت کارت من', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.w900, fontFamily: 'Shabnam')),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Icon(Icons.close_rounded, color: c.textSecondary, size: 22),
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              Container(
+              const SizedBox(height: 14),
+
+              // Live Animated Bank Card Preview
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOutCubic,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF1F2937), Color(0xFF374151)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  gradient: LinearGradient(
+                    colors: bankGrad,
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
                   ),
                   borderRadius: BorderRadius.circular(22),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 20, offset: const Offset(0, 8))],
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                  boxShadow: [
+                    BoxShadow(color: bankGrad.last.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 8)),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3124,65 +3800,205 @@ class _MyCardSheet extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('KARA', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 16, fontWeight: FontWeight.w900, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], letterSpacing: 2)),
-                        Icon(Icons.contactless_rounded, color: Colors.white.withValues(alpha: 0.85), size: 24),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(99)),
+                          child: Text(bankLabel, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800, fontFamily: 'Shabnam')),
+                        ),
+                        Icon(Icons.contactless_rounded, color: Colors.white.withValues(alpha: 0.9), size: 24),
                       ],
                     ),
-                    const SizedBox(height: 26),
-                    Text(
-                      _fa('6037-••••-••••-1234'),
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], letterSpacing: 1.5),
+                    const SizedBox(height: 22),
+                    Center(
+                      child: Text(
+                        _displayCardNum,
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w900,
+                          fontFamily: 'Poppins',
+                          letterSpacing: 1.4,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('صاحب کارت', style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 9.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                            const SizedBox(height: 3),
-                            Text(holder, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('صاحب حساب', style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 9.5, fontFamily: 'Shabnam')),
+                              const SizedBox(height: 2),
+                              Text(
+                                _holderCtrl.text.trim().isEmpty ? 'نام و نام خانوادگی' : _holderCtrl.text.trim(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800, fontFamily: 'Shabnam'),
+                              ),
+                            ],
+                          ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text('کارا', style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 10.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(9)),
+                          child: const Text('KARA', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Poppins', letterSpacing: 1.5)),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: c.glass,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: c.cardBorder),
+              const SizedBox(height: 16),
+
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 28),
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              else ...[
+                // Card number input
+                _cardField(
+                  c,
+                  ctrl: _numCtrl,
+                  label: 'شماره کارت بانکی (۱۶ رقم) *',
+                  hint: '6037-9912-3456-7890',
+                  icon: Icons.credit_card_rounded,
+                  ltr: true,
+                  keyboard: TextInputType.number,
+                  formatters: [_BankCardDashFormatter()],
+                  onChanged: (_) {
+                    final det = _detectedBank;
+                    if (det != null && _bankCtrl.text.trim().isEmpty) {
+                      _bankCtrl.text = det.name;
+                    }
+                    setState(() {});
+                  },
                 ),
-                child: Row(
+                const SizedBox(height: 10),
+                _cardField(
+                  c,
+                  ctrl: _holderCtrl,
+                  label: 'نام و نام خانوادگی صاحب حساب *',
+                  hint: 'مثال: علی محمدی',
+                  icon: Icons.person_outline_rounded,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 10),
+                Row(
                   children: [
-                    Icon(Icons.info_outline_rounded, size: 17, color: c.textSecondary),
-                    const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        'این کارت برای پرداخت‌های درون‌برنامه‌ای استفاده می‌شود و رمز دوم آن در اپ قابل مشاهده نیست.',
-                        style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                      child: _cardField(
+                        c,
+                        ctrl: _bankCtrl,
+                        label: 'نام بانک',
+                        hint: 'تشخیص خودکار',
+                        icon: Icons.account_balance_rounded,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _cardField(
+                        c,
+                        ctrl: _shebaCtrl,
+                        label: 'شماره شبا (اختیاری)',
+                        hint: 'IR...',
+                        icon: Icons.tag_rounded,
+                        ltr: true,
+                        onChanged: (_) => setState(() {}),
                       ),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: _saving ? null : _save,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: c.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  icon: _saving
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.verified_rounded, size: 19),
+                  label: Text(
+                    _saving ? 'در حال ذخیره...' : 'ثبت و ذخیره مشخصات کارت',
+                    style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _cardField(
+    KaraColors c, {
+    required TextEditingController ctrl,
+    required String label,
+    required String hint,
+    required IconData icon,
+    bool ltr = false,
+    TextInputType? keyboard,
+    List<TextInputFormatter>? formatters,
+    ValueChanged<String>? onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 4, bottom: 5),
+          child: Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, fontWeight: FontWeight.w700, color: c.textSecondary)),
+        ),
+        TextField(
+          controller: ctrl,
+          keyboardType: keyboard,
+          inputFormatters: formatters,
+          textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+          onChanged: onChanged,
+          style: TextStyle(
+            fontFamily: ltr ? 'Poppins' : 'Shabnam',
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: c.textPrimary,
+          ),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(fontFamily: ltr ? 'Poppins' : 'Shabnam', fontSize: 11.5, color: c.textSecondary.withValues(alpha: 0.6)),
+            prefixIcon: Icon(icon, size: 18, color: c.primary),
+            filled: true,
+            fillColor: c.surface,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.primary, width: 1.4)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BankCardDashFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final clipped = digits.length > 16 ? digits.substring(0, 16) : digits;
+    final parts = <String>[];
+    for (int i = 0; i < clipped.length; i += 4) {
+      final end = (i + 4 < clipped.length) ? i + 4 : clipped.length;
+      parts.add(clipped.substring(i, end));
+    }
+    final formatted = parts.join('-');
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

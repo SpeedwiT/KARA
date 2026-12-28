@@ -9,7 +9,9 @@ import '../../theme/kara/kara_colors.dart';
 import '../../theme/kara/kara_logo.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_pay_logo.dart';
+import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_update_banner.dart';
+import 'my_services_screen.dart';
 
 /// صفحه اصلی کارا — طراحی مدرن و روان الهام‌گرفته از سبک «آپ» (Asan Pardakht)
 /// با منوی کناری حرفه‌ای، دو کارت سریع، بنر اسلایدر، گرید ۳ ستونه آیکون‌محور و داک شناور.
@@ -690,11 +692,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: _QuickPill(
                           title: 'مدیریت خدمات',
-                          label: app.vpnEnabled ? 'سرویس من' : 'سرویس‌های من',
-                          icon: app.vpnEnabled ? Icons.shield_rounded : Icons.inventory_2_rounded,
+                          label: 'سرویس‌های من',
+                          icon: Icons.inventory_2_rounded,
                           gradStart: const Color(0xFF0F172A),
                           gradEnd: const Color(0xFF1D4ED8),
-                          onTap: () => _goTab(1),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const MyServicesScreen()),
+                          ),
                         ).animate(delay: 70.ms).fadeIn(duration: 240.ms).slideX(begin: -0.08, end: 0, curve: Curves.easeOutCubic),
                       ),
                     ],
@@ -1168,185 +1172,185 @@ class _PromoBanner {
   });
 }
 
-class _BannerCard extends StatelessWidget {
+class _BannerCard extends StatefulWidget {
   final _PromoBanner banner;
   final VoidCallback onTap;
 
   const _BannerCard({required this.banner, required this.onTap});
 
   @override
+  State<_BannerCard> createState() => _BannerCardState();
+}
+
+class _BannerCardState extends State<_BannerCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3600),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final banner = widget.banner;
     final hasAction = banner.actionType != 'none' && banner.actionTarget.trim().isNotEmpty;
     final showCta = banner.cta.trim().isNotEmpty;
     return GestureDetector(
-      onTap: hasAction ? onTap : null,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: banner.colors,
-            begin: banner.style == 'diagonal' ? Alignment.topLeft : Alignment.topRight,
-            end: banner.style == 'diagonal' ? Alignment.bottomRight : Alignment.bottomLeft,
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: banner.style == 'glass'
-              ? Border.all(color: Colors.white.withValues(alpha: 0.32), width: 1.2)
-              : null,
-          boxShadow: [
-            BoxShadow(
-              color: banner.colors.last.withValues(alpha: 0.30),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+      onTap: hasAction ? widget.onTap : null,
+      child: AnimatedBuilder(
+        animation: _anim,
+        builder: (context, child) {
+          final t = Curves.easeInOutSine.transform(_anim.value);
+          return Container(
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: banner.colors,
+                begin: banner.style == 'diagonal'
+                    ? Alignment(-1.0 + t * 0.7, -1.0)
+                    : Alignment(1.0 - t * 0.25, -1.0),
+                end: banner.style == 'diagonal'
+                    ? Alignment(1.0, 1.0 - t * 0.5)
+                    : Alignment(-1.0, 1.0 - t * 0.2),
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: banner.style == 'glass'
+                  ? Border.all(
+                      color: Colors.white.withValues(alpha: 0.26 + t * 0.22),
+                      width: 1.3,
+                    )
+                  : null,
+              boxShadow: [
+                BoxShadow(
+                  color: banner.colors.last.withValues(alpha: 0.28 + t * 0.14),
+                  blurRadius: 16 + t * 6,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Stack(
-          children: [
-            if (banner.style == 'aurora' || banner.style == 'orbs') ...[
-              Positioned(
-                top: -28,
-                left: -18,
-                child: Container(
-                  width: 110,
-                  height: 110,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.14),
-                  ),
+            child: Stack(
+              children: [
+                KaraBannerFxLayer(
+                  style: banner.style,
+                  progress: _anim.value,
+                  c1: banner.colors.first,
+                  c2: banner.colors.last,
                 ),
-              ),
-              Positioned(
-                bottom: -36,
-                right: 26,
-                child: Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.09),
-                  ),
-                ),
-              ),
-            ] else if (banner.style == 'spotlight') ...[
-              Positioned(
-                left: -20,
-                top: -30,
-                bottom: -30,
-                width: 140,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      colors: [Colors.white.withValues(alpha: 0.24), Colors.transparent],
-                    ),
-                  ),
-                ),
-              ),
-            ] else if (banner.style == 'diagonal') ...[
-              Positioned(
-                right: -40,
-                top: -40,
-                child: Transform.rotate(
-                  angle: 0.55,
-                  child: Container(
-                    width: 160,
-                    height: 36,
-                    color: Colors.white.withValues(alpha: 0.12),
-                  ),
-                ),
-              ),
-            ],
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (banner.badge.trim().isNotEmpty) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.22),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              banner.badge.trim(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: 'Shabnam',
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                        ],
-                        Text(
-                          banner.title,
+                child!,
+              ],
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (banner.badge.trim().isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          banner.badge.trim(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w900,
+                            fontFamily: 'Shabnam',
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          banner.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 5),
+                    ],
+                    Text(
+                      banner.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      banner.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                        fontSize: 11.5,
+                        color: Colors.white.withValues(alpha: 0.88),
+                      ),
+                    ),
+                    if (showCta) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          banner.cta,
                           style: TextStyle(
                             fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
                             fontSize: 11.5,
-                            color: Colors.white.withValues(alpha: 0.88),
+                            fontWeight: FontWeight.w800,
+                            color: banner.colors.first,
                           ),
                         ),
-                        if (showCta) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              banner.cta,
-                              style: TextStyle(
-                                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                                color: banner.colors.first,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: banner.style == 'glass' ? 0.24 : 0.16),
-                      borderRadius: BorderRadius.circular(18),
-                      border: banner.style == 'glass'
-                          ? Border.all(color: Colors.white.withValues(alpha: 0.35))
-                          : null,
-                    ),
-                    child: Icon(banner.icon, color: Colors.white, size: 32),
-                  ),
-                ],
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              AnimatedBuilder(
+                animation: _anim,
+                builder: (context, iconChild) {
+                  final f = Curves.easeInOutSine.transform(_anim.value);
+                  return Transform.translate(
+                    offset: Offset(0, -3 + f * 6),
+                    child: iconChild,
+                  );
+                },
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: banner.style == 'glass' ? 0.24 : 0.16),
+                    borderRadius: BorderRadius.circular(18),
+                    border: banner.style == 'glass'
+                        ? Border.all(color: Colors.white.withValues(alpha: 0.35))
+                        : null,
+                  ),
+                  child: Icon(banner.icon, color: Colors.white, size: 32),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
