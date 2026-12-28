@@ -348,11 +348,15 @@ class KaraApiClient {
     String? receiptFilename,
     String? note,
     String? cardNumber,
+    int? planId,
+    String? vpnUsername,
   }) async =>
       _postMultipart('/api/wallet/card-receipt', {
         'amount': '$amount',
         if (note != null && note.isNotEmpty) 'note': note,
         if (cardNumber != null && cardNumber.isNotEmpty) 'card_number': cardNumber,
+        if (planId != null && planId > 0) 'plan_id': '$planId',
+        if (vpnUsername != null && vpnUsername.isNotEmpty) 'vpn_username': vpnUsername,
       }, [
         if (receiptBytes != null)
           {'field': 'receipt', 'bytes': receiptBytes, 'filename': receiptFilename ?? 'receipt.jpg'}

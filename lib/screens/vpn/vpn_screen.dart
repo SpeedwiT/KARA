@@ -1537,12 +1537,15 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
           final note = 'خرید پلن ${widget.plan['name']}'
               '${customUser.isNotEmpty ? ' | نام‌کاربری: $customUser' : ''}'
               '${_noteCtrl.text.trim().isNotEmpty ? ' | پیگیری: ${_noteCtrl.text.trim()}' : ''}';
+          final planId = int.tryParse('${widget.plan['id']}') ?? 0;
           await app.api.submitCardReceipt(
             amount: remaining,
             receiptBytes: _receiptBytes,
             receiptFilename: _receiptName,
             note: note,
             cardNumber: cardNum,
+            planId: planId > 0 ? planId : null,
+            vpnUsername: customUser.isNotEmpty ? customUser : null,
           );
           if (!mounted) return;
           final c = KaraColors.of(context);
@@ -1756,28 +1759,126 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('خرید پلن ${plan['name']}', style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-              GestureDetector(onTap: () => Navigator.pop(context), child: Icon(Icons.close_rounded, color: c.textSecondary, size: 22)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('ترافیک ${faDigits('${plan['traffic'] ?? ''}')} • ${faFormatInt(num.tryParse('${plan['days'] ?? 0}') ?? 0)} روزه', style: TextStyle(color: c.textPrimary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                Text('$priceText تومان', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-              ],
+          // Drag handle
+          Center(
+            child: Container(
+              width: 44,
+              height: 4.5,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)),
             ),
           ),
+          // Luxury Dark Header Card with Plan Details
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: color.withValues(alpha: 0.4), width: 1.2),
+              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.2), blurRadius: 16, offset: const Offset(0, 6))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.72)]),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: const Icon(Icons.shield_rounded, color: Colors.white, size: 22),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'خرید پلن ${plan['name']}',
+                            style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900, fontFamily: 'Shabnam'),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'تحویل خودکار و رمزنگاری پرسرعت کارا',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 10.5, fontFamily: 'Shabnam'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(context),
+                      borderRadius: BorderRadius.circular(99),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), shape: BoxShape.circle),
+                        child: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.data_usage_rounded, size: 13, color: color),
+                                const SizedBox(width: 4),
+                                Text(faDigits('${plan['traffic'] ?? 'نامحدود'}'), style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700, fontFamily: 'Shabnam')),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.schedule_rounded, size: 13, color: Color(0xFF38BDF8)),
+                                const SizedBox(width: 4),
+                                Text('${faFormatInt(num.tryParse('${plan['days'] ?? 0}') ?? 0)} روزه', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700, fontFamily: 'Shabnam')),
+                              ],
+                            ),
+                          ),
+                          if ('${plan['protocol'] ?? ''}'.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+                              child: Text('${plan['protocol']}'.toUpperCase(), style: const TextStyle(color: Color(0xFFFACC15), fontSize: 10, fontWeight: FontWeight.w900, fontFamily: 'Poppins')),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('$priceText', style: const TextStyle(color: Color(0xFFFACC15), fontSize: 17, fontWeight: FontWeight.w900, fontFamily: 'Shabnam')),
+                        const Text('تومان', style: TextStyle(color: Colors.white70, fontSize: 10, fontFamily: 'Shabnam')),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ).animate().fadeIn(duration: 220.ms).slideY(begin: 0.06, end: 0),
           const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
               color: c.surface,
               borderRadius: BorderRadius.circular(14),
@@ -1939,7 +2040,11 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  '${_cards.first['bank'] ?? 'کارت بانکی'} — ${_cards.first['holder'] ?? _cards.first['owner'] ?? ''}',
+                                  () {
+                                    final b = '${_cards.first['bank'] ?? 'کارت بانکی'}'.trim();
+                                    final h = '${_cards.first['holder'] ?? _cards.first['owner'] ?? ''}'.trim();
+                                    return h.isNotEmpty ? '$b — $h' : b;
+                                  }(),
                                   style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
                                   overflow: TextOverflow.ellipsis,
                                 ),

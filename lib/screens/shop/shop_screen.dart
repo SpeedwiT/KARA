@@ -76,16 +76,19 @@ class _ShopScreenState extends State<ShopScreen> {
     final app = context.read<AppProvider>();
     setState(() => _loading = true);
     try {
-      final catsRes = await app.api.getShopCategories();
-      final cats = ((catsRes['items'] as List?) ?? const [])
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+      List<Map<String, dynamic>> cats = [];
+      try {
+        final catsRes = await app.api.getShopCategories();
+        cats = ((catsRes['items'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      } catch (_) {}
 
       final allProducts = <Map<String, dynamic>>[];
       for (final cat in cats.take(6)) {
-        final cid = cat['id'] as int?;
-        if (cid == null) continue;
+        final cid = int.tryParse('${cat['id'] ?? ''}');
+        if (cid == null || cid <= 0) continue;
         try {
           final pr = await app.api.getShopProducts(cid);
           final items = ((pr['items'] as List?) ?? const [])

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
@@ -8,12 +9,11 @@ import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 
-/// نرخ‌های زنده بازار: دلار، طلا، ارز و رمزارز.
-///
-/// All quotes come from the server (`/api/rates`), which pulls live data from
-/// CoinGecko, a gold price API and an open FX API, then converts everything to
-/// Toman using the bot's own USD rate. That way the app and the Telegram bot
-/// always show the same numbers.
+/// نرخ‌های زنده صرافی کارا:
+/// - نوار هدر زنده با نرخ پایه دلار
+/// - ماشین‌حساب هوشمند دوطرفه تبدیل ارز ↔ تومان (با دکمه جابه‌جایی و انتخاب ارز)
+/// - لوگوهای واقعی ارزها (پرچم کشورهای فیات + آیکون رسمی رمزارزها + نشان طلا/نقره)
+/// - تب‌های فیلتر و جستجوی سریع
 class RatesScreen extends StatefulWidget {
   const RatesScreen({super.key});
 
@@ -27,6 +27,14 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
   String? _error;
   Timer? _liveTimer;
 
+  String _segment = 'all'; // all | forex | gold | crypto
+  final _searchCtrl = TextEditingController();
+  final _calcCtrl = TextEditingController(text: '100');
+  final _scrollCtrl = ScrollController();
+
+  bool _tomanToAsset = false; // false: asset -> toman, true: toman -> asset
+  String _selectedCode = 'USD';
+
   late final AnimationController _refreshCtrl = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
@@ -36,7 +44,7 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
   void initState() {
     super.initState();
     _load();
-    _liveTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+    _liveTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       if (mounted && !_loading) _load(silent: true);
     });
   }
@@ -45,6 +53,9 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
   void dispose() {
     _liveTimer?.cancel();
     _refreshCtrl.dispose();
+    _searchCtrl.dispose();
+    _calcCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
@@ -59,7 +70,7 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
         _loading = false;
       });
       if (!silent) _refreshCtrl.forward(from: 0);
-    } catch (e) {
+    } catch (_) {
       if (!mounted || silent) return;
       setState(() {
         _error = 'دریافت نرخ‌ها ممکن نشد. اتصال اینترنت را بررسی کنید.';
@@ -68,551 +79,636 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
     }
   }
 
+  List<Map<String, dynamic>> _list(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  double _toDouble(dynamic v) {
+    if (v is num) return v.toDouble();
+    final s = '$v'
+        .replaceAll('۰', '0').replaceAll('۱', '1').replaceAll('۲', '2').replaceAll('۳', '3').replaceAll('۴', '4')
+        .replaceAll('۵', '5').replaceAll('۶', '6').replaceAll('۷', '7').replaceAll('۸', '8').replaceAll('۹', '9')
+        .replaceAll(',', '')
+        .replaceAll('،', '')
+        .trim();
+    return double.tryParse(s) ?? 0;
+  }
+
+  double _priceTomanOf(Map<String, dynamic> item) {
+    for (final k in const ['price_toman', 'toman', 'price', 'rate']) {
+      final d = _toDouble(item[k]);
+      if (d > 0) return d;
+    }
+    return 0;
+  }
+
+  List<Map<String, dynamic>> _allAssets() {
+    final d = _data ?? const {};
+    final list = <Map<String, dynamic>>[];
+    final usd = _toDouble(d['usd_rate']);
+    if (usd > 0) {
+      list.add({
+        'code': 'USD',
+        'symbol': 'USD',
+        'name': 'دلار آمریکا',
+        'price_toman': usd,
+        'change_24h': 0.0,
+        '_group': 'forex',
+      });
+    }
+    for (final m in _list(d['forex'])) {
+      final code = '${m['code'] ?? m['symbol'] ?? ''}'.toUpperCase();
+      if (code == 'USD' && usd > 0) continue;
+      list.add({...m, 'code': code, '_group': 'forex'});
+    }
+    for (final m in _list(d['gold'])) {
+      list.add({...m, 'code': '${m['code'] ?? m['symbol'] ?? m['name'] ?? 'GOLD'}'.toUpperCase(), '_group': 'gold'});
+    }
+    for (final m in _list(d['crypto'])) {
+      list.add({...m, 'code': '${m['symbol'] ?? m['code'] ?? ''}'.toUpperCase(), '_group': 'crypto'});
+    }
+    return list;
+  }
+
+  Future<void> _openAssetPicker(List<Map<String, dynamic>> assets) async {
+    final c = KaraColors.of(context);
+    final qCtrl = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final q = qCtrl.text.trim().toLowerCase();
+          final filtered = q.isEmpty
+              ? assets
+              : assets.where((a) {
+                  final name = '${a['name'] ?? a['title'] ?? ''}'.toLowerCase();
+                  final code = '${a['code'] ?? a['symbol'] ?? ''}'.toLowerCase();
+                  return name.contains(q) || code.contains(q);
+                }).toList();
+          return Container(
+            height: MediaQuery.of(ctx).size.height * 0.72,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border.all(color: c.cardBorder),
+            ),
+            child: Column(
+              children: [
+                Container(width: 44, height: 4.5, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99))),
+                const SizedBox(height: 12),
+                Text('انتخاب ارز برای محاسبه', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: qCtrl,
+                  onChanged: (_) => setS(() {}),
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, color: c.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'جستجو نام یا نماد (مثلاً USD, BTC, یورو)...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    filled: true,
+                    fillColor: c.card,
+                    isDense: true,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: ListView.separated(
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    itemBuilder: (_, i) {
+                      final a = filtered[i];
+                      final code = '${a['code'] ?? a['symbol'] ?? ''}';
+                      final name = '${a['name'] ?? a['title'] ?? code}';
+                      final group = '${a['_group'] ?? 'forex'}';
+                      final price = _priceTomanOf(a);
+                      final sel = code == _selectedCode;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedCode = code);
+                          Navigator.pop(ctx);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: sel ? const Color(0xFFFF6B00).withValues(alpha: 0.1) : c.card,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: sel ? const Color(0xFFFF6B00) : c.cardBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              _CurrencyLogo(code: code, group: group, name: name, size: 38),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(name, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                                    Text(code, style: TextStyle(fontFamily: 'Poppins', fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                                  ],
+                                ),
+                              ),
+                              Text('${faFormatInt(price.round())} ت', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    qCtrl.dispose();
+  }
+
+  String _formatCalcOutput(double val) {
+    if (val <= 0) return '۰';
+    if (_tomanToAsset) {
+      if (val >= 100) return faFormatInt(val.round());
+      final s = val >= 1 ? val.toStringAsFixed(4) : val.toStringAsFixed(6);
+      return faDigits(s.replaceFirst(RegExp(r'\.?0+$'), ''));
+    }
+    return '${faFormatInt(val.round())} تومان';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    final assets = _allAssets();
+    final selected = assets.firstWhere(
+      (a) => '${a['code']}' == _selectedCode,
+      orElse: () => assets.isNotEmpty ? assets.first : {'code': 'USD', 'name': 'دلار آمریکا', 'price_toman': 0, '_group': 'forex'},
+    );
+    final unitPrice = _priceTomanOf(selected);
+    final inputVal = _toDouble(_calcCtrl.text);
+    final resultVal = unitPrice <= 0
+        ? 0.0
+        : (_tomanToAsset ? (inputVal / unitPrice) : (inputVal * unitPrice));
+
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final visible = assets.where((a) {
+      if (_segment != 'all' && a['_group'] != _segment) return false;
+      if (q.isEmpty) return true;
+      return '${a['name'] ?? ''}'.toLowerCase().contains(q) || '${a['code'] ?? ''}'.toLowerCase().contains(q);
+    }).toList();
+
+    final usdRate = _toDouble(_data?['usd_rate']);
+    final updated = '${_data?['updated_jalali'] ?? ''}';
+
     return Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        title: const Text('نرخ‌های ارز', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
+        title: const Text('صرافی و نرخ زنده ارز', style: TextStyle(fontFamily: 'Shabnam', fontSize: 16, fontWeight: FontWeight.w900)),
         actions: [
           IconButton(
             tooltip: 'به‌روزرسانی',
             onPressed: _loading ? null : _load,
-            icon: RotationTransition(
-              turns: _refreshCtrl,
-              child: Icon(Icons.refresh_rounded, color: c.primary),
-            ),
+            icon: RotationTransition(turns: _refreshCtrl, child: const Icon(Icons.refresh_rounded, color: Color(0xFFFF6B00))),
           ),
-          const SizedBox(width: 4),
         ],
       ),
       body: _loading
-          ? _LoadingView()
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF6B00)))
           : _error != null
-              ? ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    KaraErrorBanner(message: _error!, onRetry: _load),
-                    const SizedBox(height: 16),
-                    KaraEmpty(
-                      icon: Icons.wifi_off_rounded,
-                      title: 'نرخ‌ها در دسترس نیست',
-                      message: 'پس از برقراری ارتباط با سرور، نرخ‌های زنده نمایش داده می‌شوند.',
-                      action: KaraGhostButton(label: 'تلاش دوباره', icon: Icons.refresh_rounded, onPressed: _load),
-                    ),
-                  ],
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: KaraErrorBanner(message: _error!, onRetry: _load),
+                  ),
                 )
               : RefreshIndicator(
+                  color: const Color(0xFFFF6B00),
                   onRefresh: _load,
-                  color: c.primary,
-                  backgroundColor: c.card,
-                  child: _RatesBody(data: _data ?? const {}),
-                ),
-    );
-  }
-}
+                  child: ListView(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 34),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      // Dark luxury Exchange Header + Live USD Hero
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 20, offset: const Offset(0, 8))],
+                        ),
+                        child: Row(
+                          children: [
+                            const _CurrencyLogo(code: 'USD', group: 'forex', name: 'دلار آمریکا', size: 50),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
+                                      ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).fade(begin: 0.4, end: 1, duration: 900.ms),
+                                      const SizedBox(width: 5),
+                                      const Text('زنده · دلار آمریکا (نرخ پایه)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF6EE7B7))),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${faFormatInt(usdRate.round())} تومان',
+                                    style: const TextStyle(fontFamily: 'Shabnam', fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white),
+                                  ),
+                                  if (updated.isNotEmpty)
+                                    Text('آخرین بروزرسانی: ${faDigits(updated)}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, color: Colors.white.withValues(alpha: 0.65))),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.06, end: 0),
 
-class _RatesBody extends StatelessWidget {
-  final Map<String, dynamic> data;
-  const _RatesBody({required this.data});
+                      const SizedBox(height: 14),
 
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    final usdRate = data['usd_rate'];
-    final crypto = _list(data['crypto']);
-    final gold = _list(data['gold']);
-    final forex = _list(data['forex']);
-    final updated = (data['updated_jalali'] ?? '').toString();
+                      // Smart Two-Way Exchange Calculator
+                      Container(
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          color: c.card,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.35), width: 1.3),
+                          boxShadow: [BoxShadow(color: const Color(0xFFFF6B00).withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 6))],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.calculate_rounded, color: Color(0xFFFF6B00), size: 20),
+                                const SizedBox(width: 6),
+                                Text('ماشین‌حساب تبدیل لحظه‌ای', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                                const Spacer(),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(10),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _tomanToAsset = !_tomanToAsset);
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFF6B00).withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.swap_vert_rounded, size: 16, color: Color(0xFFFF6B00)),
+                                        SizedBox(width: 3),
+                                        Text('معکوس', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFFF6B00))),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            // Selected asset picker + amount input
+                            Row(
+                              children: [
+                                GestureDetector(
+                                  onTap: () => _openAssetPicker(assets),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                    decoration: BoxDecoration(
+                                      color: c.surface,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: c.cardBorder),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _CurrencyLogo(code: '${selected['code']}', group: '${selected['_group']}', name: '${selected['name']}', size: 28),
+                                        const SizedBox(width: 6),
+                                        Text('${selected['code']}', style: TextStyle(fontFamily: 'Poppins', fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                                        Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: c.textSecondary),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _calcCtrl,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    textDirection: TextDirection.ltr,
+                                    onChanged: (_) => setState(() {}),
+                                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                                    decoration: InputDecoration(
+                                      hintText: _tomanToAsset ? 'مبلغ به تومان' : 'مقدار ${selected['code']}',
+                                      hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, color: c.textSecondary),
+                                      filled: true,
+                                      fillColor: c.surface,
+                                      isDense: true,
+                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            // Quick amount pills
+                            Wrap(
+                              spacing: 6,
+                              children: (_tomanToAsset ? const ['1000000', '5000000', '10000000', '50000000'] : const ['1', '10', '100', '1000'])
+                                  .map((amt) => ActionChip(
+                                        visualDensity: VisualDensity.compact,
+                                        backgroundColor: c.surface,
+                                        side: BorderSide(color: c.cardBorder),
+                                        label: Text(
+                                          _tomanToAsset ? '${faFormatInt(int.parse(amt) ~/ 1000000)} م.ت' : faFormatInt(int.parse(amt)),
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+                                        ),
+                                        onPressed: () => setState(() => _calcCtrl.text = amt),
+                                      ))
+                                  .toList(),
+                            ),
+                            const SizedBox(height: 10),
+                            // Converted live result box
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          _tomanToAsset ? 'معادل به ${selected['name']}' : 'معادل به تومان',
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: Colors.white.withValues(alpha: 0.7)),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          _tomanToAsset ? '${_formatCalcOutput(resultVal)} ${selected['code']}' : _formatCalcOutput(resultVal),
+                                          style: const TextStyle(fontFamily: 'Shabnam', fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFFACC15)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () {
+                                      Clipboard.setData(ClipboardData(text: _formatCalcOutput(resultVal)));
+                                      karaToast(context, 'مبلغ تبدیل‌شده کپی شد.');
+                                    },
+                                    icon: const Icon(Icons.copy_rounded, color: Colors.white70, size: 20),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ).animate(delay: 60.ms).fadeIn(duration: 240.ms).slideY(begin: 0.06, end: 0),
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        if (usdRate != null && '$usdRate'.isNotEmpty && '$usdRate' != '0')
-          _UsdHero(
-            rate: usdRate,
-            updated: updated,
-          ).animate().fadeIn(duration: 420.ms).slideY(begin: 0.08, end: 0),
-        if (forex.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          KaraSectionTitle(
-            title: 'ارزهای خارجی',
-            subtitle: 'نرخ خرید ارز در بازار ایران',
-            icon: Icons.currency_exchange_rounded,
-          ),
-          _RateGrid(items: forex, accent: const Color(0xFF3B82F6), delay: 0),
-        ],
-        if (gold.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          KaraSectionTitle(
-            title: 'طلا و نقره',
-            subtitle: 'قیمت هر گرم طلای ۱۸ عیار و هر اونس نقره',
-            icon: Icons.workspace_premium_rounded,
-          ),
-          _RateGrid(items: gold, accent: const Color(0xFFFFB800), delay: 60),
-        ],
-        if (crypto.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          KaraSectionTitle(
-            title: 'رمزارزها',
-            subtitle: 'قیمت لحظه‌ای بر پایه دلار آزاد',
-            icon: Icons.currency_bitcoin_rounded,
-          ),
-          _RateGrid(items: crypto, accent: const Color(0xFF8B5CF6), delay: 120),
-        ],
-        if (crypto.isEmpty && gold.isEmpty && forex.isEmpty)
-          const KaraEmpty(
-            icon: Icons.cloud_off_rounded,
-            title: 'نرخی در دسترس نیست',
-            message: 'در حال حاضر سرویس‌های نرخ‌دهی پاسخ نمی‌دهند. لطفاً کمی بعد دوباره تلاش کنید.',
-          ),
-        const SizedBox(height: 24),
-        Center(
-          child: Text(
-            'منبع داده: سرور کارا — نرخ‌ها هر بار با بازار به‌روز می‌شوند.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-          ),
-        ),
-      ],
-    );
-  }
-}
+                      const SizedBox(height: 14),
 
-class _UsdHero extends StatelessWidget {
-  final Object? rate;
-  final String updated;
-  const _UsdHero({required this.rate, required this.updated});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    final usdVal = num.tryParse('$rate') ?? 0;
-    return KaraCard(
-      glowing: true,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.circle, size: 7, color: Color(0xFF10B981)),
-                SizedBox(width: 5),
-                Text('زنده · به‌روزرسانی خودکار', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            width: 58,
-            height: 58,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF10B981), Color(0xFF059669)],
-              ),
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF34D399).withValues(alpha: 0.65), width: 1.8),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.35),
-                  blurRadius: 18,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-            child: const Icon(Icons.attach_money_rounded, size: 30, color: Colors.white),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'دلار آمریکا',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'نرخ پایه محاسبه همه ارزها',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-          ),
-          const SizedBox(height: 14),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  faFormatInt(usdVal),
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 36,
-                    fontWeight: FontWeight.w900,
-                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'تومان',
-                  style: TextStyle(color: c.textSecondary, fontSize: 14, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                ),
-              ],
-            ),
-          ),
-          if (updated.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.schedule_rounded, size: 13, color: c.textSecondary),
-                const SizedBox(width: 5),
-                Text(
-                  'آخرین به‌روزرسانی: ${faDigits(updated)}',
-                  style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _RateGrid extends StatelessWidget {
-  final List<Map<String, dynamic>> items;
-  final Color accent;
-  final int delay;
-  const _RateGrid({required this.items, required this.accent, this.delay = 0});
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 1.62,
-      ),
-      itemCount: items.length,
-      itemBuilder: (context, i) => _RateTile(
-        item: items[i],
-        accent: accent,
-      )
-          .animate(delay: (delay + i * 45).ms)
-          .fadeIn(duration: 380.ms)
-          .slideY(begin: 0.10, end: 0, curve: Curves.easeOutCubic),
-    );
-  }
-}
-
-Color _currencyColor(String symbol, Color fallback) {
-  switch (symbol.toUpperCase()) {
-    case 'BTC':
-    case 'BCH':
-      return const Color(0xFFF7931A);
-    case 'ETH':
-      return const Color(0xFF627EEA);
-    case 'USDT':
-    case 'USDC':
-      return const Color(0xFF26A17B);
-    case 'SOL':
-      return const Color(0xFF9945FF);
-    case 'DOGE':
-      return const Color(0xFFC2A633);
-    case 'XMR':
-      return const Color(0xFFFF6600);
-    case 'XRP':
-      return const Color(0xFF00AAE4);
-    case 'TRX':
-      return const Color(0xFFEF0027);
-    case 'TON':
-      return const Color(0xFF0098EA);
-    case 'BNB':
-      return const Color(0xFFF3BA2F);
-    case 'LTC':
-      return const Color(0xFF345D9D);
-    case 'XAU':
-    case 'GOLD':
-    case 'SEKKE':
-    case 'EMAMI':
-      return const Color(0xFFF59E0B);
-    case 'XAG':
-    case 'SILVER':
-      return const Color(0xFF94A3B8);
-    default:
-      return fallback;
-  }
-}
-
-String _currencyLogo(String symbol) {
-  final s = symbol.toUpperCase();
-  const map = <String, String>{
-    'USD': 'USD',
-    'EUR': 'EUR',
-    'GBP': 'GBP',
-    'AED': 'AED',
-    'TRY': 'TRY',
-    'CAD': 'CAD',
-    'CHF': 'CHF',
-    'JPY': 'JPY',
-    'CNY': 'CNY',
-    'RUB': 'RUB',
-    'AUD': 'AUD',
-    'SAR': 'SAR',
-    'KWD': 'KWD',
-    'QAR': 'QAR',
-    'OMR': 'OMR',
-    'IQD': 'IQD',
-    'AFN': 'AFN',
-    'INR': 'INR',
-    'PKR': 'PKR',
-    'GEL': 'GEL',
-    'AZN': 'AZN',
-    'AMD': 'AMD',
-    'SEK': 'SEK',
-    'NOK': 'NOK',
-    'BTC': 'BTC',
-    'ETH': 'ETH',
-    'USDT': 'USDT',
-    'USDC': 'USDC',
-    'TRX': 'TRX',
-    'TON': 'TON',
-    'BNB': 'BNB',
-    'SOL': 'SOL',
-    'XMR': 'XMR',
-    'XRP': 'XRP',
-    'DOGE': 'DOGE',
-    'ADA': 'ADA',
-    'LTC': 'LTC',
-    'BCH': 'BCH',
-    'AVAX': 'AVAX',
-    'LINK': 'LINK',
-    'DOT': 'DOT',
-    'MATIC': 'MATIC',
-    'SHIB': 'SHIB',
-    'XAU': '18K',
-    'GOLD': '18K',
-    'GERAM18': '18K',
-    'SEKKE': 'COIN',
-    'EMAMI': 'COIN',
-    'BAHAR': 'COIN',
-    'NIM': 'COIN',
-    'ROB': 'COIN',
-    'OUNCE': 'OZ',
-    'XAG': 'AG',
-    'SILVER': 'AG',
-    'XPT': 'PT',
-    'XPD': 'PD',
-  };
-  if (map.containsKey(s)) return map[s]!;
-  return s.length >= 3 ? s.substring(0, 3) : (s.isNotEmpty ? s : 'FX');
-}
-
-IconData? _currencyIcon(String symbol) {
-  switch (symbol.toUpperCase()) {
-    case 'USD':
-    case 'USDC':
-      return Icons.attach_money_rounded;
-    case 'EUR':
-      return Icons.euro_rounded;
-    case 'GBP':
-      return Icons.currency_pound_rounded;
-    case 'TRY':
-      return Icons.currency_lira_rounded;
-    case 'JPY':
-    case 'CNY':
-      return Icons.currency_yen_rounded;
-    case 'RUB':
-      return Icons.currency_ruble_rounded;
-    case 'BTC':
-    case 'BCH':
-      return Icons.currency_bitcoin_rounded;
-    case 'TON':
-    case 'XAU':
-    case 'GOLD':
-      return Icons.diamond_rounded;
-    default:
-      return null;
-  }
-}
-
-class _RateTile extends StatelessWidget {
-  final Map<String, dynamic> item;
-  final Color accent;
-  const _RateTile({required this.item, required this.accent});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    final price = num.tryParse('${item['price'] ?? 0}') ?? 0;
-    final change = (item['change'] as num?)?.toDouble() ?? 0;
-    final up = change >= 0;
-    final sym = '${item['symbol'] ?? ''}';
-    final logo = _currencyLogo(sym);
-    final badgeColor = _currencyColor(sym, accent);
-
-    return KaraCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      badgeColor.withValues(alpha: 0.30),
-                      badgeColor.withValues(alpha: 0.12),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: badgeColor.withValues(alpha: 0.55), width: 1.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: badgeColor.withValues(alpha: 0.22),
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-                child: _currencyIcon(sym) != null
-                    ? Icon(_currencyIcon(sym), size: 20, color: badgeColor)
-                    : Text(
-                        logo,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontFamily: '',
-                          fontSize: logo.length >= 4 ? 9 : 10.5,
-                          color: badgeColor,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.2,
+                      // Search + Category filter pills
+                      TextField(
+                        controller: _searchCtrl,
+                        onChanged: (_) => setState(() {}),
+                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, color: c.textPrimary),
+                        decoration: InputDecoration(
+                          hintText: 'جستجوی سریع ارز، طلا یا رمزارز...',
+                          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFFF6B00), size: 20),
+                          filled: true,
+                          fillColor: c.card,
+                          isDense: true,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
                         ),
                       ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      sym,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 36,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            _segChip('all', 'همه بازارها'),
+                            _segChip('forex', 'ارزهای خارجی'),
+                            _segChip('gold', 'طلا و نقره'),
+                            _segChip('crypto', 'رمزارزها'),
+                          ],
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${item['name'] ?? ''}',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+
+                      // Exchange list rows with REAL currency logos
+                      ...visible.asMap().entries.map((entry) {
+                        final idx = entry.key;
+                        final item = entry.value;
+                        final code = '${item['code'] ?? ''}';
+                        final name = '${item['name'] ?? item['title'] ?? code}';
+                        final group = '${item['_group'] ?? 'forex'}';
+                        final price = _priceTomanOf(item);
+                        final chg = _toDouble(item['change_24h'] ?? item['change'] ?? 0);
+                        final isPos = chg >= 0;
+                        final isSel = code == _selectedCode;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _selectedCode = code);
+                            _scrollCtrl.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                            decoration: BoxDecoration(
+                              color: isSel ? const Color(0xFFFF6B00).withValues(alpha: 0.08) : c.card,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: isSel ? const Color(0xFFFF6B00) : c.cardBorder, width: isSel ? 1.4 : 1),
+                            ),
+                            child: Row(
+                              children: [
+                                _CurrencyLogo(code: code, group: group, name: name, size: 42),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(name, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                                      Text(code, style: TextStyle(fontFamily: 'Poppins', fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                                    ],
+                                  ),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text('${faFormatInt(price.round())} تومان', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                                    const SizedBox(height: 2),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                      decoration: BoxDecoration(
+                                        color: (isPos ? const Color(0xFF10B981) : const Color(0xFFEF4444)).withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        '${isPos ? '▲' : '▼'} ${faDigits(chg.abs().toStringAsFixed(2))}٪',
+                                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, fontWeight: FontWeight.w800, color: isPos ? const Color(0xFF059669) : const Color(0xFFDC2626)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ).animate(delay: Duration(milliseconds: (idx * 22).clamp(0, 220))).fadeIn(duration: 200.ms);
+                      }),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Text(
-              karaDigits(karaMoney(price)),
-              style: TextStyle(
-                color: c.textPrimary,
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              Icon(
-                up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                size: 14,
-                color: up ? c.success : c.danger,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                faDigits('${up ? '+' : ''}${change.toStringAsFixed(2)}٪'),
-                style: TextStyle(
-                  color: up ? c.success : c.danger,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'تومان',
-                style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              ),
-            ],
-          ),
-        ],
+    );
+  }
+
+  Widget _segChip(String id, String label) {
+    final c = KaraColors.of(context);
+    final sel = _segment == id;
+    return Padding(
+      padding: const EdgeInsets.only(left: 7),
+      child: ChoiceChip(
+        selected: sel,
+        selectedColor: const Color(0xFF0F172A),
+        backgroundColor: c.card,
+        side: BorderSide(color: sel ? const Color(0xFF0F172A) : c.cardBorder),
+        label: Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w800, color: sel ? Colors.white : c.textSecondary)),
+        onSelected: (_) => setState(() => _segment = id),
       ),
     );
   }
 }
 
-class _LoadingView extends StatelessWidget {
+/// Real authentic logos for Fiat currencies (country flags), Crypto (official CoinCap icons), and Gold/Silver!
+class _CurrencyLogo extends StatelessWidget {
+  final String code;
+  final String group;
+  final String name;
+  final double size;
+
+  const _CurrencyLogo({
+    required this.code,
+    required this.group,
+    required this.name,
+    this.size = 40,
+  });
+
+  static const _fiatFlags = <String, String>{
+    'USD': 'us',
+    'EUR': 'eu',
+    'GBP': 'gb',
+    'TRY': 'tr',
+    'AED': 'ae',
+    'CNY': 'cn',
+    'CAD': 'ca',
+    'CHF': 'ch',
+    'JPY': 'jp',
+    'AUD': 'au',
+    'SAR': 'sa',
+    'IQD': 'iq',
+    'INR': 'in',
+    'RUB': 'ru',
+    'QAR': 'qa',
+    'KWD': 'kw',
+    'OMR': 'om',
+    'AZN': 'az',
+    'GEL': 'ge',
+    'AMD': 'am',
+  };
+
   @override
   Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const KaraSkeleton(height: 130, radius: 20),
-        const SizedBox(height: 22),
-        for (var i = 0; i < 4; i++) ...[
-          const KaraSkeleton(height: 96, radius: 20),
-          const SizedBox(height: 12),
-        ],
-        const SizedBox(height: 8),
-        Center(
-          child: CircularProgressIndicator(color: c.primary),
+    final upper = code.toUpperCase().trim();
+    if (group == 'gold' || upper.contains('GOLD') || upper.contains('XAU') || name.contains('طلا') || name.contains('سکه')) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [Color(0xFFFDE047), Color(0xFFD97706)]),
+          shape: BoxShape.circle,
         ),
-      ],
+        child: Icon(Icons.workspace_premium_rounded, color: Colors.white, size: size * 0.56),
+      );
+    }
+    if (upper.contains('SILVER') || upper.contains('XAG') || name.contains('نقره')) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [Color(0xFFE2E8F0), Color(0xFF64748B)]),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(Icons.diamond_rounded, color: Colors.white, size: size * 0.54),
+      );
+    }
+
+    String? url;
+    if (group == 'crypto') {
+      url = 'https://assets.coincap.io/assets/icons/${upper.toLowerCase()}@2x.png';
+    } else if (_fiatFlags.containsKey(upper)) {
+      url = 'https://flagcdn.com/w80/${_fiatFlags[upper]}.png';
+    }
+
+    final fallback = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: group == 'crypto'
+              ? const [Color(0xFF6366F1), Color(0xFF8B5CF6)]
+              : const [Color(0xFF0EA5E9), Color(0xFF2563EB)],
+        ),
+        shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: Text(
+          upper.isNotEmpty ? upper.substring(0, upper.length > 3 ? 3 : upper.length) : '¤',
+          style: TextStyle(color: Colors.white, fontSize: size * 0.28, fontWeight: FontWeight.w900, fontFamily: 'Poppins'),
+        ),
+      ),
+    );
+
+    if (url == null) return fallback;
+    return ClipOval(
+      child: Container(
+        width: size,
+        height: size,
+        color: Colors.white,
+        child: Image.network(
+          url,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback,
+        ),
+      ),
     );
   }
-}
-
-List<Map<String, dynamic>> _list(Object? raw) {
-  if (raw is! List) return const [];
-  return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
 }

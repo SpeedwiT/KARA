@@ -125,12 +125,11 @@ class KaraRootShell extends StatefulWidget {
 }
 
 class _KaraRootShellState extends State<KaraRootShell> {
-  static const _tabs = [
-    _Tab(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'خانه'),
-    _Tab(icon: Icons.shield_outlined, activeIcon: Icons.shield_rounded, label: 'قندشکن'),
-    _Tab(icon: Icons.account_balance_wallet_outlined, activeIcon: Icons.account_balance_wallet_rounded, label: 'کیف‌پول'),
-    _Tab(icon: Icons.storefront_outlined, activeIcon: Icons.storefront_rounded, label: 'آگهی‌ها'),
-    _Tab(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'پروفایل'),
+  /// The visible bottom navigation items (mapped to real _screens indices).
+  static const _visibleTabs = [
+    (index: 0, icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'خانه'),
+    (index: 2, icon: Icons.account_balance_wallet_outlined, activeIcon: Icons.account_balance_wallet_rounded, label: 'کیف‌پول'),
+    (index: 4, icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'پروفایل'),
   ];
 
   final _screens = const [
@@ -220,13 +219,11 @@ class _KaraRootShellState extends State<KaraRootShell> {
             ],
           ),
           child: Row(
-            children: List.generate(_tabs.length, (i) {
-              final t = _tabs[i];
+            children: _visibleTabs.map((t) {
+              final i = t.index;
               final isSelected = index == i;
-              final icon = (i == 1 && !app.vpnEnabled)
-                  ? (isSelected ? Icons.inventory_2_rounded : Icons.inventory_2_outlined)
-                  : (isSelected ? t.activeIcon : t.icon);
-              final label = (i == 1 && !app.vpnEnabled) ? 'سرویس‌ها' : t.label;
+              final icon = isSelected ? t.activeIcon : t.icon;
+              final label = t.label;
 
               return Expanded(
                 child: GestureDetector(
@@ -298,7 +295,7 @@ class _KaraRootShellState extends State<KaraRootShell> {
                   ),
                 ),
               );
-            }),
+            }).toList(),
           ),
         ),
       ),

@@ -408,35 +408,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final tiles = <_ServiceTileData>[
       _ServiceTileData(
-        label: 'آگهی‌ها',
-        icon: Icons.storefront_rounded,
-        color: const Color(0xFFF59E0B),
-        onTap: () => _goTab(3),
-      ),
-      _ServiceTileData(
-        label: 'رزرو اقامت',
-        icon: Icons.hotel_rounded,
-        color: const Color(0xFF8B5CF6),
-        onTap: () => _openRoute('/stay'),
+        label: app.vpnEnabled ? 'قندشکن' : 'سرویس من',
+        icon: app.vpnEnabled ? Icons.shield_rounded : Icons.inventory_2_rounded,
+        color: const Color(0xFF3B82F6),
+        customLogo: KaraModuleLogo.vpn(size: 46, showBorderGlow: true),
+        onTap: () => _goTab(1),
       ),
       _ServiceTileData(
         label: 'مولتی‌مدیا',
         icon: Icons.movie_creation_rounded,
         color: const Color(0xFFE11D48),
         badge: 'جدید',
+        customLogo: KaraModuleLogo.media(size: 46, showBorderGlow: true),
         onTap: () => _openRoute('/media'),
       ),
       _ServiceTileData(
         label: 'نرخ ارز',
         icon: Icons.currency_exchange_rounded,
         color: const Color(0xFFFBBF24),
+        customLogo: KaraModuleLogo.rates(size: 46, showBorderGlow: true),
         onTap: () => _openRoute('/rates'),
-      ),
-      _ServiceTileData(
-        label: 'کارا پی',
-        icon: Icons.shopping_bag_rounded,
-        color: const Color(0xFFFF6B00),
-        onTap: () => _openRoute('/shop'),
       ),
     ];
 
@@ -552,34 +543,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
-              // ---- Two Quick-Action Pills ----
+              // ---- Two 3D Quick-Action Cards (Wallet & My Services) ----
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                   child: Row(
                     children: [
                       Expanded(
                         child: _QuickPill(
-                          label: balance != null ? '$balance ت' : '۰ ت',
+                          title: 'کیف پول کارا',
+                          label: balance != null ? '$balance تومان' : '۰ تومان',
                           icon: Icons.account_balance_wallet_rounded,
-                          iconColor: const Color(0xFFFF6B00),
-                          bg: tileBg,
-                          textColor: c.textPrimary,
-                          borderColor: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                          gradStart: const Color(0xFFFF8A3D),
+                          gradEnd: const Color(0xFFEA580C),
                           onTap: () => _goTab(2),
-                        ),
+                        ).animate().fadeIn(duration: 240.ms).slideX(begin: 0.08, end: 0, curve: Curves.easeOutCubic),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: _QuickPill(
-                          label: 'سرویس من',
-                          icon: Icons.shield_rounded,
-                          iconColor: const Color(0xFF3B82F6),
-                          bg: tileBg,
-                          textColor: c.textPrimary,
-                          borderColor: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                          title: 'مدیریت خدمات',
+                          label: app.vpnEnabled ? 'سرویس من' : 'سرویس‌های من',
+                          icon: app.vpnEnabled ? Icons.shield_rounded : Icons.inventory_2_rounded,
+                          gradStart: const Color(0xFF0F172A),
+                          gradEnd: const Color(0xFF1D4ED8),
                           onTap: () => _goTab(1),
-                        ),
+                        ).animate(delay: 70.ms).fadeIn(duration: 240.ms).slideX(begin: -0.08, end: 0, curve: Curves.easeOutCubic),
                       ),
                     ],
                   ),
@@ -598,7 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
 
-              // ---- Promo Banner Carousel ----
+              // ---- Upgraded Promo Banner Carousel (parallax depth + glowing pill dots + Admin CRUD button) ----
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
@@ -607,40 +596,88 @@ class _HomeScreenState extends State<HomeScreen> {
                       final visBanners = _visibleBanners(context.watch<AppProvider>().vpnEnabled);
                       final safeIdx = visBanners.isEmpty ? 0 : _bannerIndex.clamp(0, visBanners.length - 1);
                       return SizedBox(
-                        height: 128,
+                        height: 142,
                         child: Stack(
                           alignment: Alignment.bottomCenter,
                           children: [
                             PageView.builder(
                               controller: _bannerCtrl,
                               itemCount: visBanners.length,
+                              physics: const BouncingScrollPhysics(),
                               onPageChanged: (i) => setState(() => _bannerIndex = i),
-                              itemBuilder: (context, i) => _BannerCard(
-                                banner: visBanners[i],
-                                onTap: () => _handleBanner(visBanners[i]),
-                              ),
+                              itemBuilder: (context, i) {
+                                final isCurrent = i == safeIdx;
+                                return AnimatedScale(
+                                  scale: isCurrent ? 1.0 : 0.94,
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeOutCubic,
+                                  child: AnimatedOpacity(
+                                    opacity: isCurrent ? 1.0 : 0.72,
+                                    duration: const Duration(milliseconds: 280),
+                                    child: _BannerCard(
+                                      banner: visBanners[i],
+                                      onTap: () => _handleBanner(visBanners[i]),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                             Positioned(
                               bottom: 10,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: List.generate(
-                                  visBanners.length,
-                                  (i) => AnimatedContainer(
-                                    duration: const Duration(milliseconds: 220),
-                                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                                    width: safeIdx == i ? 18 : 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: safeIdx == i
-                                          ? Colors.white
-                                          : Colors.white.withValues(alpha: 0.45),
-                                      borderRadius: BorderRadius.circular(99),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.24),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: List.generate(
+                                    visBanners.length,
+                                    (i) => AnimatedContainer(
+                                      duration: const Duration(milliseconds: 280),
+                                      curve: Curves.easeOutBack,
+                                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                                      width: safeIdx == i ? 22 : 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: safeIdx == i
+                                            ? Colors.white
+                                            : Colors.white.withValues(alpha: 0.45),
+                                        borderRadius: BorderRadius.circular(99),
+                                        boxShadow: safeIdx == i
+                                            ? [BoxShadow(color: Colors.white.withValues(alpha: 0.65), blurRadius: 6)]
+                                            : const [],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
+                            if (app.isAdmin)
+                              Positioned(
+                                top: 8,
+                                left: 8,
+                                child: GestureDetector(
+                                  onTap: () => Navigator.of(context).pushNamed('/my-shop'),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.42),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.tune_rounded, size: 13, color: Colors.white),
+                                        SizedBox(width: 4),
+                                        Text('مدیریت بنرها', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       );
@@ -747,7 +784,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 title: 'آگهی‌ها',
                                 subtitle: 'خرید و فروش',
                                 accent: const Color(0xFFF59E0B),
-                                icon: Icons.storefront_rounded,
+                                customIcon: KaraModuleLogo.ads(size: 40, showBorderGlow: true),
                                 isDark: isDark,
                                 onTap: () => _goTab(3),
                               ).animate(delay: 100.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
@@ -758,7 +795,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 title: 'اقامتگاه',
                                 subtitle: 'رزرو آنلاین',
                                 accent: const Color(0xFF8B5CF6),
-                                icon: Icons.villa_rounded,
+                                customIcon: KaraModuleLogo.stay(size: 40, showBorderGlow: true),
                                 isDark: isDark,
                                 onTap: () => _openRoute('/stay'),
                               ).animate(delay: 160.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
@@ -870,70 +907,129 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _QuickPill extends StatelessWidget {
+  final String title;
   final String label;
   final IconData icon;
-  final Color iconColor;
-  final Color bg;
-  final Color textColor;
-  final Color borderColor;
+  final Color gradStart;
+  final Color gradEnd;
   final VoidCallback onTap;
 
   const _QuickPill({
+    required this.title,
     required this.label,
     required this.icon,
-    required this.iconColor,
-    required this.bg,
-    required this.textColor,
-    required this.borderColor,
+    required this.gradStart,
+    required this.gradEnd,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(24),
+      color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          height: 68,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: borderColor),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 18, color: iconColor),
+            gradient: LinearGradient(
+              colors: [gradStart, gradEnd],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.24),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: gradEnd.withValues(alpha: 0.38),
+                blurRadius: 16,
+                offset: const Offset(0, 7),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
-                    ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.14),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              // Subtle top-left 3D sheen highlight
+              Positioned(
+                top: -20,
+                left: -14,
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.10),
                   ),
                 ),
               ),
-              Icon(Icons.chevron_left_rounded, size: 18, color: textColor.withValues(alpha: 0.55)),
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.20),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                    ),
+                    child: Icon(icon, size: 21, color: Colors.white),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Shabnam',
+                            fontSize: 9.8,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.80),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: 'Shabnam',
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.chevron_left_rounded, size: 15, color: Colors.white),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -1056,6 +1152,7 @@ class _ServiceTileData {
   final Color color;
   final String? badge;
   final bool isAccent;
+  final Widget? customLogo;
   final VoidCallback onTap;
 
   const _ServiceTileData({
@@ -1064,6 +1161,7 @@ class _ServiceTileData {
     required this.color,
     this.badge,
     this.isAccent = false,
+    this.customLogo,
     required this.onTap,
   });
 }
@@ -1112,26 +1210,27 @@ class _SquircleTile extends StatelessWidget {
                         ],
                 ),
                 child: Center(
-                  child: Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [data.color, data.color.withValues(alpha: 0.72)],
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                      ),
-                      borderRadius: BorderRadius.circular(15),
-                      boxShadow: [
-                        BoxShadow(
-                          color: data.color.withValues(alpha: isDark ? 0.38 : 0.32),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
+                  child: data.customLogo ??
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [data.color, data.color.withValues(alpha: 0.72)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(15),
+                          boxShadow: [
+                            BoxShadow(
+                              color: data.color.withValues(alpha: isDark ? 0.38 : 0.32),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: Icon(data.icon, color: Colors.white, size: 24),
-                  ),
+                        child: Icon(data.icon, color: Colors.white, size: 24),
+                      ),
                 ),
               ),
               if (data.badge != null)
