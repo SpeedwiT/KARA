@@ -449,7 +449,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
                       // Quick back to main app home
                       InkWell(
                         borderRadius: BorderRadius.circular(12),
-                        onTap: () => context.read<AppProvider>().setTab(0),
+                        onTap: () => context.read<AppProvider>().goTab(0),
                         child: Container(
                           width: 40,
                           height: 40,
