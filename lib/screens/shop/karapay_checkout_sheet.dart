@@ -604,7 +604,15 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
                           textDirection: TextDirection.ltr,
                           style: TextStyle(fontFamily: 'monospace', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary, letterSpacing: 1),
                         ),
-                        Text('${_cards.first['holder'] ?? _cards.first['owner'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                        Text(
+                          () {
+                            final b = '${_cards.first['bank_name'] ?? _cards.first['bank'] ?? ''}'.trim();
+                            final h = '${_cards.first['holder_name'] ?? _cards.first['holder'] ?? _cards.first['owner'] ?? ''}'.trim();
+                            if (b.isNotEmpty && h.isNotEmpty) return '$b — $h';
+                            return h.isNotEmpty ? h : b;
+                          }(),
+                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary),
+                        ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: _uploading ? null : _pickReceipt,

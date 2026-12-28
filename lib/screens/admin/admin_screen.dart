@@ -418,7 +418,7 @@ class _AdminShellState extends State<_AdminShell> {
   }
 
   static const _drawerIndices = <int>[0, 17, 7, 12, 13, 8, 9, 10];
-  static const _homeIndices = <int>[1, 2, 16, 15, 3, 4, 6, 11, 14];
+  static const _homeIndices = <int>[1, 2, 16, 15, 3, 4, 6, 11, 14, 18];
 
   static const _tabList = <_AdminTab>[
     _AdminTab('داشبورد مدیریت', Icons.dashboard_rounded),
@@ -439,6 +439,7 @@ class _AdminShellState extends State<_AdminShell> {
     _AdminTab('بخش مالی', Icons.account_balance_rounded),
     _AdminTab('سفارش‌ها', Icons.inventory_2_rounded),
     _AdminTab('رهگیری کد پیگیری', Icons.track_changes_rounded),
+    _AdminTab('بنرهای صفحه اصلی', Icons.view_carousel_rounded),
   ];
 
   static const _tileColors = <Color>[
@@ -460,6 +461,7 @@ class _AdminShellState extends State<_AdminShell> {
     Color(0xFF10B981),
     Color(0xFF0EA5E9),
     Color(0xFF8B5CF6),
+    Color(0xFFF43F5E),
   ];
 
   Widget _currentBody() {
@@ -498,6 +500,8 @@ class _AdminShellState extends State<_AdminShell> {
         return const _OrdersTab();
       case 17:
         return const _TrackingTab();
+      case 18:
+        return const _HomeBannersAdminTab();
       default:
         return _AdminDashboardHome(
           tabs: _tabList,
@@ -7886,16 +7890,53 @@ class _PaymentsTabState extends State<_PaymentsTab> {
                                                   style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary),
                                                 ),
                                               ),
-                                              if (userKaraId.isNotEmpty)
-                                                Directionality(
-                                                  textDirection: TextDirection.ltr,
+                                              Directionality(
+                                                textDirection: TextDirection.ltr,
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: c.primary.withValues(alpha: 0.14),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
                                                   child: Text(
-                                                    userKaraId,
-                                                    style: TextStyle(fontFamily: 'Poppins', fontSize: 10.5, fontWeight: FontWeight.w700, color: c.primary),
+                                                    userKaraId.isNotEmpty ? userKaraId : 'KARA-${p['user_id'] ?? ''}',
+                                                    style: TextStyle(fontFamily: 'Poppins', fontSize: 10, fontWeight: FontWeight.w800, color: c.primary),
                                                   ),
                                                 ),
+                                              ),
                                             ],
                                           ),
+                                          if ('${p['code'] ?? ''}'.trim().isNotEmpty) ...[
+                                            const SizedBox(height: 6),
+                                            Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.55)),
+                                            const SizedBox(height: 6),
+                                            Row(
+                                              children: [
+                                                Icon(Icons.confirmation_number_outlined, size: 13.5, color: const Color(0xFF38BDF8)),
+                                                const SizedBox(width: 6),
+                                                Text('کد پیگیری رسید', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary)),
+                                                const Spacer(),
+                                                GestureDetector(
+                                                  onTap: () {
+                                                    Clipboard.setData(ClipboardData(text: '${p['code'] ?? ''}'));
+                                                    karaToast(context, 'کد پیگیری کپی شد.');
+                                                  },
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFF38BDF8).withValues(alpha: 0.14),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: Text(
+                                                      '${p['code'] ?? ''}',
+                                                      textDirection: TextDirection.ltr,
+                                                      style: const TextStyle(fontFamily: 'monospace', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF38BDF8)),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
                                         ],
                                         if (cardFormatted.isNotEmpty) ...[
                                           if (userName.isNotEmpty) ...[
@@ -13543,5 +13584,802 @@ class _AiRouterPanelState extends State<_AiRouterPanel> {
         ),
       ],
     ).animate().fadeIn(duration: 280.ms).slideY(begin: 0.04, end: 0);
+  }
+}
+
+
+// =============================================================================
+// بنرهای صفحه اصلی — مستقل و کاملاً جدا از بنرهای کارا پی
+// =============================================================================
+
+Color _hbParseHex(String? raw, Color fallback) {
+  final s = (raw ?? '').replaceAll('#', '').trim();
+  if (s.length == 6) {
+    final v = int.tryParse('FF$s', radix: 16);
+    if (v != null) return Color(v);
+  } else if (s.length == 8) {
+    final v = int.tryParse(s, radix: 16);
+    if (v != null) return Color(v);
+  }
+  return fallback;
+}
+
+IconData _hbIcon(String? key) {
+  switch ((key ?? '').toLowerCase()) {
+    case 'play':
+    case 'media':
+      return Icons.play_circle_fill_rounded;
+    case 'store':
+    case 'ads':
+      return Icons.storefront_rounded;
+    case 'villa':
+    case 'stay':
+      return Icons.villa_rounded;
+    case 'pay':
+    case 'shop':
+      return Icons.shopping_bag_rounded;
+    case 'rates':
+      return Icons.currency_exchange_rounded;
+    case 'sparkles':
+      return Icons.auto_awesome_rounded;
+    case 'percent':
+      return Icons.local_offer_rounded;
+    case 'gift':
+      return Icons.card_giftcard_rounded;
+    case 'shield':
+      return Icons.shield_rounded;
+    default:
+      return Icons.rocket_launch_rounded;
+  }
+}
+
+const _hbPresets = <({String name, String c1, String c2})>[
+  (name: 'بنفش کارا', c1: '#4C1D95', c2: '#7C3AED'),
+  (name: 'نارنجی انرژی', c1: '#B45309', c2: '#FF6B00'),
+  (name: 'زمردی مدرن', c1: '#0F766E', c2: '#14B8A6'),
+  (name: 'اقیانوسی', c1: '#1E3A8A', c2: '#0EA5E9'),
+  (name: 'صورتی لوکس', c1: '#831843', c2: '#EC4899'),
+  (name: 'مشکی طلایی', c1: '#0F172A', c2: '#D97706'),
+];
+
+const _hbIconChoices = <({String key, String label, IconData icon})>[
+  (key: 'rocket', label: 'موشک', icon: Icons.rocket_launch_rounded),
+  (key: 'play', label: 'مدیا', icon: Icons.play_circle_fill_rounded),
+  (key: 'store', label: 'آگهی', icon: Icons.storefront_rounded),
+  (key: 'villa', label: 'اقامتگاه', icon: Icons.villa_rounded),
+  (key: 'pay', label: 'کارا پی', icon: Icons.shopping_bag_rounded),
+  (key: 'rates', label: 'نرخ ارز', icon: Icons.currency_exchange_rounded),
+  (key: 'sparkles', label: 'ویژه', icon: Icons.auto_awesome_rounded),
+  (key: 'percent', label: 'تخفیف', icon: Icons.local_offer_rounded),
+  (key: 'gift', label: 'هدیه', icon: Icons.card_giftcard_rounded),
+  (key: 'shield', label: 'امنیت', icon: Icons.shield_rounded),
+];
+
+const _hbTargets = <({String label, String type, String target})>[
+  (label: 'قندشکن', type: 'tab', target: '1'),
+  (label: 'کیف پول', type: 'tab', target: '2'),
+  (label: 'آگهی‌ها', type: 'tab', target: '3'),
+  (label: 'مولتی‌مدیا', type: 'route', target: '/media'),
+  (label: 'اقامتگاه‌ها', type: 'route', target: '/stays'),
+  (label: 'کارا پی', type: 'route', target: '/shop'),
+  (label: 'نرخ ارز', type: 'route', target: '/rates'),
+];
+
+class _HomeBannersAdminTab extends StatefulWidget {
+  const _HomeBannersAdminTab();
+
+  @override
+  State<_HomeBannersAdminTab> createState() => _HomeBannersAdminTabState();
+}
+
+class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
+  bool _loading = true;
+  bool _enabled = true;
+  bool _toggling = false;
+  List<Map<String, dynamic>> _items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/admin/home/banners');
+      if (!mounted) return;
+      final raw = (res['items'] as List?) ?? const [];
+      setState(() {
+        _enabled = res['enabled'] != false;
+        _items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      });
+    } catch (e) {
+      if (mounted) karaToast(context, 'خطا در دریافت بنرها: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _toggleSection(bool v) async {
+    setState(() {
+      _enabled = v;
+      _toggling = true;
+    });
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/home/banners/settings', {'enabled': v});
+      if (!mounted) return;
+      karaToast(context, v ? 'نمایش بنرهای صفحه اصلی فعال شد.' : 'بخش بنرهای صفحه اصلی خاموش شد.');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _enabled = !v);
+        karaToast(context, 'خطا: $e', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _toggling = false);
+    }
+  }
+
+  Future<void> _toggleItem(Map<String, dynamic> item, bool active) async {
+    final copy = Map<String, dynamic>.from(item);
+    copy['active'] = active;
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/home/banners', copy);
+      await _load();
+    } catch (e) {
+      if (mounted) karaToast(context, 'خطا در تغییر وضعیت: $e', error: true);
+    }
+  }
+
+  Future<void> _moveItem(int idx, int delta) async {
+    final newIdx = idx + delta;
+    if (newIdx < 0 || newIdx >= _items.length) return;
+    final list = List<Map<String, dynamic>>.from(_items);
+    final moved = list.removeAt(idx);
+    list.insert(newIdx, moved);
+    setState(() => _items = list);
+    try {
+      final api = context.read<AppProvider>().api;
+      for (int i = 0; i < list.length; i++) {
+        final copy = Map<String, dynamic>.from(list[i]);
+        copy['sort_order'] = i;
+        await api.post('/api/admin/home/banners', copy);
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) karaToast(context, 'خطا در مرتب‌سازی: $e', error: true);
+    }
+  }
+
+  Future<void> _deleteItem(Map<String, dynamic> item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF141B2D),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('حذف بنر صفحه اصلی', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+        content: Text('آیا از حذف بنر «${item['title']}» مطمئن هستید؟', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 12.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/home/banners/${item['id']}/delete', {});
+      if (mounted) karaToast(context, 'بنر حذف شد.');
+      await _load();
+    } catch (e) {
+      if (mounted) karaToast(context, 'خطا در حذف: $e', error: true);
+    }
+  }
+
+  Future<void> _openEditor([Map<String, dynamic>? item]) async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _HomeBannerEditorSheet(initial: item, nextSort: _items.length),
+    );
+    if (saved == true) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeCount = _items.where((e) => e['active'] != false).length;
+    final offCount = _items.length - activeCount;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      color: const Color(0xFFF43F5E),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+        children: [
+          // Hero Master Switch Card
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: _enabled
+                    ? const [Color(0xFF881337), Color(0xFFE11D48)]
+                    : const [Color(0xFF1E293B), Color(0xFF0F172A)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: _enabled ? const Color(0xFFFB7185).withValues(alpha: 0.45) : Colors.white.withValues(alpha: 0.08),
+              ),
+              boxShadow: _enabled
+                  ? [BoxShadow(color: const Color(0xFFE11D48).withValues(alpha: 0.35), blurRadius: 22, offset: const Offset(0, 8))]
+                  : const [],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(Icons.view_carousel_rounded, color: Colors.white, size: 25),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'بنرهای صفحه اصلی',
+                            style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _enabled ? 'فعال و در حال نمایش برای کاربران' : 'خاموش — از صفحه اصلی پنهان است',
+                            style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.85), fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _toggling
+                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Switch(
+                            value: _enabled,
+                            activeColor: Colors.white,
+                            activeTrackColor: const Color(0xFF10B981),
+                            inactiveThumbColor: Colors.white70,
+                            inactiveTrackColor: Colors.black38,
+                            onChanged: _toggleSection,
+                          ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _hbKpi('کل بنرها', '${_items.length}', Colors.white),
+                    const SizedBox(width: 8),
+                    _hbKpi('فعال', '$activeCount', const Color(0xFF86EFAC)),
+                    const SizedBox(width: 8),
+                    _hbKpi('خاموش', '$offCount', const Color(0xFFFCA5A5)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Add Banner Button
+          GestureDetector(
+            onTap: () => _openEditor(),
+            child: Container(
+              height: 50,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFFFF6B00), Color(0xFFF43F5E)]),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [BoxShadow(color: const Color(0xFFF43F5E).withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 5))],
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_circle_rounded, color: Colors.white, size: 20),
+                  SizedBox(width: 8),
+                  Text('افزودن بنر جدید صفحه اصلی', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Notice banner
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.25)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.info_outline_rounded, color: Color(0xFF38BDF8), size: 18),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'این بنرها کاملاً مستقل از بنرهای فروشگاه کارا پی هستند و فقط در صفحه اصلی اپ نمایش داده می‌شوند.',
+                    style: TextStyle(fontFamily: 'Shabnam', color: Color(0xFFBAE6FD), fontSize: 10.5, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(40),
+              child: Center(child: CircularProgressIndicator(color: Color(0xFFF43F5E))),
+            )
+          else if (_items.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: const Color(0xFF141B2D),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+              ),
+              child: const Column(
+                children: [
+                  Icon(Icons.view_carousel_outlined, color: Colors.white38, size: 42),
+                  SizedBox(height: 10),
+                  Text('هنوز بنر اختصاصی ثبت نشده', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                  SizedBox(height: 4),
+                  Text(
+                    'تا زمانی که بنر جدید اضافه نکنید، بنرهای پیش‌فرض نمایش داده می‌شوند.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            )
+          else
+            ...List.generate(_items.length, (i) {
+              final b = _items[i];
+              final c1 = _hbParseHex(b['color']?.toString(), const Color(0xFF7C3AED));
+              final c2 = _hbParseHex(b['color2']?.toString(), const Color(0xFF2563EB));
+              final isActive = b['active'] != false;
+              return AnimatedOpacity(
+                opacity: isActive ? 1.0 : 0.55,
+                duration: const Duration(milliseconds: 220),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF141B2D),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                  ),
+                  child: Column(
+                    children: [
+                      // Live preview
+                      Container(
+                        height: 110,
+                        margin: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: [c1, c2], begin: Alignment.topRight, end: Alignment.bottomLeft),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if ('${b['badge'] ?? ''}'.trim().isNotEmpty) ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(99)),
+                                      child: Text('${b['badge']}', style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  Text('${b['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 2),
+                                  Text('${b['subtitle'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.85), fontSize: 10.5)),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                                    child: Text('${b['cta'] ?? 'مشاهده'}', style: TextStyle(fontFamily: 'Shabnam', color: c1, fontSize: 10, fontWeight: FontWeight.w800)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(14)),
+                              child: Icon(_hbIcon(b['icon']?.toString()), color: Colors.white, size: 26),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Controls bar
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'بالاتر',
+                              onPressed: i > 0 ? () => _moveItem(i, -1) : null,
+                              icon: Icon(Icons.keyboard_arrow_up_rounded, color: i > 0 ? Colors.white70 : Colors.white24),
+                            ),
+                            IconButton(
+                              tooltip: 'پایین‌تر',
+                              onPressed: i < _items.length - 1 ? () => _moveItem(i, 1) : null,
+                              icon: Icon(Icons.keyboard_arrow_down_rounded, color: i < _items.length - 1 ? Colors.white70 : Colors.white24),
+                            ),
+                            const Spacer(),
+                            Switch(
+                              value: isActive,
+                              activeColor: const Color(0xFF10B981),
+                              onChanged: (v) => _toggleItem(b, v),
+                            ),
+                            IconButton(
+                              tooltip: 'ویرایش',
+                              onPressed: () => _openEditor(b),
+                              icon: const Icon(Icons.edit_rounded, color: Color(0xFF38BDF8), size: 20),
+                            ),
+                            IconButton(
+                              tooltip: 'حذف',
+                              onPressed: () => _deleteItem(b),
+                              icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 20),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _hbKpi(String label, String value, Color valueColor) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.22),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Text(value, style: TextStyle(fontFamily: 'Poppins', color: valueColor, fontSize: 16, fontWeight: FontWeight.w900)),
+            Text(label, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 10)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeBannerEditorSheet extends StatefulWidget {
+  final Map<String, dynamic>? initial;
+  final int nextSort;
+
+  const _HomeBannerEditorSheet({this.initial, required this.nextSort});
+
+  @override
+  State<_HomeBannerEditorSheet> createState() => _HomeBannerEditorSheetState();
+}
+
+class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> {
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _subCtrl;
+  late final TextEditingController _badgeCtrl;
+  late final TextEditingController _ctaCtrl;
+  late String _c1;
+  late String _c2;
+  late String _iconKey;
+  late String _actionType;
+  late String _actionTarget;
+  late bool _active;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final b = widget.initial;
+    _titleCtrl = TextEditingController(text: '${b?['title'] ?? ''}');
+    _subCtrl = TextEditingController(text: '${b?['subtitle'] ?? ''}');
+    _badgeCtrl = TextEditingController(text: '${b?['badge'] ?? ''}');
+    _ctaCtrl = TextEditingController(text: '${b?['cta'] ?? 'مشاهده'}');
+    _c1 = '${b?['color'] ?? '#4C1D95'}';
+    _c2 = '${b?['color2'] ?? '#7C3AED'}';
+    _iconKey = '${b?['icon'] ?? 'rocket'}';
+    _actionType = '${b?['action_type'] ?? 'route'}';
+    _actionTarget = '${b?['action_target'] ?? '/shop'}';
+    _active = b?['active'] != false;
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _subCtrl.dispose();
+    _badgeCtrl.dispose();
+    _ctaCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final title = _titleCtrl.text.trim();
+    if (title.isEmpty) {
+      karaToast(context, 'عنوان بنر الزامی است.', error: true);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await context.read<AppProvider>().api.post('/api/admin/home/banners', {
+        if (widget.initial?['id'] != null) 'id': widget.initial!['id'],
+        'title': title,
+        'subtitle': _subCtrl.text.trim(),
+        'badge': _badgeCtrl.text.trim(),
+        'cta': _ctaCtrl.text.trim().isEmpty ? 'مشاهده' : _ctaCtrl.text.trim(),
+        'color': _c1,
+        'color2': _c2,
+        'icon': _iconKey,
+        'action_type': _actionType,
+        'action_target': _actionTarget,
+        'active': _active,
+        'sort_order': widget.initial?['sort_order'] ?? widget.nextSort,
+      });
+      if (!mounted) return;
+      karaToast(context, widget.initial == null ? 'بنر صفحه اصلی اضافه شد.' : 'بنر ویرایش شد.');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) karaToast(context, 'خطا در ذخیره: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c1 = _hbParseHex(_c1, const Color(0xFF4C1D95));
+    final c2 = _hbParseHex(_c2, const Color(0xFF7C3AED));
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+      padding: EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.of(context).viewInsets.bottom + 20),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0F172A),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99))),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              widget.initial == null ? 'ساخت بنر جدید صفحه اصلی' : 'ویرایش بنر صفحه اصلی',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 14),
+
+            // Live Preview
+            Container(
+              height: 124,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [c1, c2], begin: Alignment.topRight, end: Alignment.bottomLeft),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (_badgeCtrl.text.trim().isNotEmpty) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(99)),
+                            child: Text(_badgeCtrl.text.trim(), style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        Text(
+                          _titleCtrl.text.trim().isEmpty ? 'عنوان بنر شما' : _titleCtrl.text.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _subCtrl.text.trim().isEmpty ? 'توضیح کوتاه زیر عنوان بنر' : _subCtrl.text.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.85), fontSize: 11),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                          child: Text(
+                            _ctaCtrl.text.trim().isEmpty ? 'مشاهده' : _ctaCtrl.text.trim(),
+                            style: TextStyle(fontFamily: 'Shabnam', color: c1, fontSize: 10.5, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
+                    child: Icon(_hbIcon(_iconKey), color: Colors.white, size: 28),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            _hbField(_titleCtrl, 'عنوان بنر *'),
+            const SizedBox(height: 10),
+            _hbField(_subCtrl, 'زیرعنوان (توضیح کوتاه)'),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: _hbField(_badgeCtrl, 'برچسب (اختیاری)')),
+                const SizedBox(width: 10),
+                Expanded(child: _hbField(_ctaCtrl, 'متن دکمه')),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            const Text('تم رنگی گرادیانت', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _hbPresets.map((p) {
+                final sel = _c1.toUpperCase() == p.c1 && _c2.toUpperCase() == p.c2;
+                return GestureDetector(
+                  onTap: () => setState(() {
+                    _c1 = p.c1;
+                    _c2 = p.c2;
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [_hbParseHex(p.c1, Colors.purple), _hbParseHex(p.c2, Colors.blue)]),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: sel ? Colors.white : Colors.transparent, width: 2),
+                    ),
+                    child: Text(p.name, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
+
+            const Text('آیکون بنر', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _hbIconChoices.map((ic) {
+                final sel = _iconKey == ic.key;
+                return GestureDetector(
+                  onTap: () => setState(() => _iconKey = ic.key),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: sel ? const Color(0xFFF43F5E) : const Color(0xFF1E293B),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: sel ? Colors.white : Colors.white12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(ic.icon, color: Colors.white, size: 15),
+                        const SizedBox(width: 4),
+                        Text(ic.label, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10)),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
+
+            const Text('مقصد کلیک روی بنر', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _hbTargets.map((t) {
+                final sel = _actionType == t.type && _actionTarget == t.target;
+                return GestureDetector(
+                  onTap: () => setState(() {
+                    _actionType = t.type;
+                    _actionTarget = t.target;
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: sel ? const Color(0xFF0EA5E9) : const Color(0xFF1E293B),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: sel ? Colors.white : Colors.white12),
+                    ),
+                    child: Text(t.label, style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('فعال و قابل نمایش', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+              value: _active,
+              activeColor: const Color(0xFF10B981),
+              onChanged: (v) => setState(() => _active = v),
+            ),
+            const SizedBox(height: 8),
+
+            ElevatedButton(
+              onPressed: _saving ? null : _save,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFF43F5E),
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              child: _saving
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text(
+                      widget.initial == null ? 'ثبت و انتشار بنر' : 'ذخیره تغییرات',
+                      style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _hbField(TextEditingController ctrl, String label) {
+    return TextField(
+      controller: ctrl,
+      onChanged: (_) => setState(() {}),
+      style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.5),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11.5),
+        filled: true,
+        fillColor: const Color(0xFF1E293B),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      ),
+    );
   }
 }

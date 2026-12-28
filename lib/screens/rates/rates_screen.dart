@@ -643,71 +643,90 @@ class _CurrencyLogo extends StatelessWidget {
     'AMD': 'am',
   };
 
+  static const _trustWalletChains = <String, String>{
+    'TON': 'ton',
+    'BTC': 'bitcoin',
+    'ETH': 'ethereum',
+    'USDT': 'ethereum',
+    'BNB': 'binance',
+    'SOL': 'solana',
+    'XRP': 'ripple',
+    'DOGE': 'doge',
+    'ADA': 'cardano',
+    'TRX': 'tron',
+    'LTC': 'litecoin',
+    'XMR': 'monero',
+    'DOT': 'polkadot',
+    'AVAX': 'avalanchec',
+    'MATIC': 'polygon',
+    'BCH': 'bitcoincash',
+    'NEAR': 'near',
+    'ATOM': 'cosmos',
+  };
+
   @override
   Widget build(BuildContext context) {
     final upper = code.toUpperCase().trim();
-    if (group == 'gold' || upper.contains('GOLD') || upper.contains('XAU') || name.contains('طلا') || name.contains('سکه')) {
-      return Container(
-        width: size,
-        height: size,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [Color(0xFFFDE047), Color(0xFFD97706)]),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(Icons.workspace_premium_rounded, color: Colors.white, size: size * 0.56),
-      );
-    }
-    if (upper.contains('SILVER') || upper.contains('XAG') || name.contains('نقره')) {
-      return Container(
-        width: size,
-        height: size,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [Color(0xFFE2E8F0), Color(0xFF64748B)]),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(Icons.diamond_rounded, color: Colors.white, size: size * 0.54),
-      );
-    }
 
     String? url;
-    if (group == 'crypto') {
-      url = 'https://assets.coincap.io/assets/icons/${upper.toLowerCase()}@2x.png';
-    } else if (_fiatFlags.containsKey(upper)) {
+    String? fallbackUrl;
+
+    // 1. Silver (checked before gold since backend groups silver under `gold`)
+    if (upper.contains('SILVER') || upper.contains('XAG') || name.contains('نقره')) {
+      url = 'https://img.icons8.com/fluency/96/silver-bars.png';
+    }
+    // 2. Gold & Coins
+    else if (group == 'gold' ||
+        upper.contains('GOLD') ||
+        upper.contains('XAU') ||
+        name.contains('طلا') ||
+        name.contains('سکه')) {
+      url = 'https://img.icons8.com/fluency/96/gold-bars.png';
+    }
+    // 3. Crypto (real coin logo only)
+    else if (group == 'crypto') {
+      if (upper == 'TON') {
+        url = 'https://cdn.jsdelivr.net/gh/trustwallet/assets@master/blockchains/ton/info/logo.png';
+      } else {
+        url = 'https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/${upper.toLowerCase()}.png';
+        final tw = _trustWalletChains[upper];
+        if (tw != null) {
+          fallbackUrl = 'https://cdn.jsdelivr.net/gh/trustwallet/assets@master/blockchains/$tw/info/logo.png';
+        }
+      }
+    }
+    // 4. Fiat flags
+    else if (_fiatFlags.containsKey(upper)) {
       url = 'https://flagcdn.com/w80/${_fiatFlags[upper]}.png';
     }
 
-    final fallback = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: group == 'crypto'
-              ? const [Color(0xFF6366F1), Color(0xFF8B5CF6)]
-              : const [Color(0xFF0EA5E9), Color(0xFF2563EB)],
-        ),
-        shape: BoxShape.circle,
-      ),
-      child: Center(
-        child: Text(
-          upper.isNotEmpty ? upper.substring(0, upper.length > 3 ? 3 : upper.length) : '¤',
-          style: TextStyle(color: Colors.white, fontSize: size * 0.28, fontWeight: FontWeight.w900, fontFamily: 'Poppins'),
-        ),
-      ),
-    );
+    if (url == null) {
+      return SizedBox(width: size, height: size);
+    }
 
-    if (url == null) return fallback;
+    final isMetal = url.contains('icons8.com');
+    Widget buildImg(String src, {String? next}) {
+      return Image.network(
+        src,
+        width: size,
+        height: size,
+        fit: isMetal ? BoxFit.contain : BoxFit.cover,
+        errorBuilder: (_, __, ___) {
+          if (next != null) {
+            return buildImg(next);
+          }
+          return SizedBox(width: size, height: size);
+        },
+      );
+    }
+
     return ClipOval(
       child: Container(
         width: size,
         height: size,
-        color: Colors.white,
-        child: Image.network(
-          url,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => fallback,
-        ),
+        padding: isMetal ? EdgeInsets.all(size * 0.08) : EdgeInsets.zero,
+        color: group == 'crypto' || isMetal ? Colors.transparent : Colors.white,
+        child: buildImg(url, next: fallbackUrl),
       ),
     );
   }

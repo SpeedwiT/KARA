@@ -23,6 +23,8 @@ class VpnScreen extends StatefulWidget {
 class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
   List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _services = [];
+  Set<String> _knownServiceIds = {};
+  bool _servicesInitialized = false;
   Map<String, dynamic>? _subscription;
   bool _loading = true;
   bool _vpnEnabled = true;
@@ -96,6 +98,19 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       if (mounted) {
         final enabled = data['vpn_enabled'] != false;
         context.read<AppProvider>().setVpnEnabled(enabled);
+        final newIds = svcs.map((e) => '${e['id'] ?? e['service_id'] ?? e['username'] ?? ''}').where((s) => s.isNotEmpty).toSet();
+        Map<String, dynamic>? newlyAdded;
+        if (_servicesInitialized && silent) {
+          for (final s in svcs) {
+            final sid = '${s['id'] ?? s['service_id'] ?? s['username'] ?? ''}';
+            if (sid.isNotEmpty && !_knownServiceIds.contains(sid)) {
+              newlyAdded = s;
+              break;
+            }
+          }
+        }
+        _knownServiceIds = newIds;
+        if (svcs.isNotEmpty || !silent) _servicesInitialized = true;
         setState(() {
           _vpnEnabled = enabled;
           _plans = List<Map<String, dynamic>>.from(data['plans'] ?? []);
@@ -104,6 +119,9 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
           if (!_vpnEnabled) _tab = 1;
           _loading = false;
         });
+        if (newlyAdded != null && mounted) {
+          _showNewServiceCelebration(newlyAdded);
+        }
       }
     } catch (_) {
       if (mounted && !silent) {
@@ -156,6 +174,72 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
         ),
       );
     }
+  }
+
+  void _showNewServiceCelebration(Map<String, dynamic> svc) {
+    final c = KaraColors.of(context);
+    final title = '${svc['title'] ?? svc['plan_name'] ?? 'سرویس جدید'}';
+    final username = '${svc['username'] ?? ''}'.trim();
+    HapticFeedback.heavyImpact();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.45), width: 1.5),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.28), blurRadius: 26, offset: const Offset(0, 8)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 68,
+                height: 68,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: [Color(0xFF10B981), Color(0xFF059669)]),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.verified_user_rounded, color: Colors.white, size: 36),
+              ).animate().scale(begin: const Offset(0.5, 0.5), end: const Offset(1, 1), curve: Curves.easeOutBack),
+              const SizedBox(height: 14),
+              Text(
+                'خرید تأیید و سرویس شما فعال شد!',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Shabnam', fontSize: 16, fontWeight: FontWeight.w900, color: c.textPrimary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'پرداخت شما توسط مدیریت تأیید شد و سرویس «$title»${username.isNotEmpty ? ' ($username)' : ''} هم‌اکنون به لیست سرویس‌های شما اضافه شد.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, height: 1.65, color: c.textSecondary),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  setState(() => _tab = 1);
+                },
+                icon: const Icon(Icons.shield_rounded, size: 18),
+                label: const Text('مشاهده سرویس‌های من', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF10B981),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+            ],
+          ),
+        ).animate().fadeIn(duration: 240.ms).scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1), curve: Curves.easeOutBack),
+      ),
+    );
   }
 
   void karaToastLike(String message) {
@@ -1410,6 +1494,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
   String? _error;
   final _usernameCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
+  final _payerCardCtrl = TextEditingController();
 
   void _randomUsername() {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -1427,6 +1512,7 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
   void dispose() {
     _usernameCtrl.dispose();
     _noteCtrl.dispose();
+    _payerCardCtrl.dispose();
     super.dispose();
   }
 
@@ -1533,20 +1619,23 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
         try {
           final app = context.read<AppProvider>();
           final customUser = _usernameCtrl.text.trim();
-          final cardNum = _cards.isNotEmpty ? '${_cards.first['card_number'] ?? _cards.first['number'] ?? ''}' : '';
+          final payerCard = _payerCardCtrl.text
+              .replaceAllMapped(RegExp(r'[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x06F0}')
+              .replaceAll(RegExp(r'[^0-9]'), '');
           final note = 'خرید پلن ${widget.plan['name']}'
               '${customUser.isNotEmpty ? ' | نام‌کاربری: $customUser' : ''}'
               '${_noteCtrl.text.trim().isNotEmpty ? ' | پیگیری: ${_noteCtrl.text.trim()}' : ''}';
           final planId = int.tryParse('${widget.plan['id']}') ?? 0;
-          await app.api.submitCardReceipt(
+          final receiptRes = await app.api.submitCardReceipt(
             amount: remaining,
             receiptBytes: _receiptBytes,
             receiptFilename: _receiptName,
             note: note,
-            cardNumber: cardNum,
+            cardNumber: payerCard,
             planId: planId > 0 ? planId : null,
             vpnUsername: customUser.isNotEmpty ? customUser : null,
           );
+          final trackingCode = '${receiptRes['code'] ?? receiptRes['invoice_code'] ?? ''}'.trim();
           if (!mounted) return;
           final c = KaraColors.of(context);
           Navigator.of(context).pop();
@@ -1581,6 +1670,22 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                       textAlign: TextAlign.center,
                       style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, height: 1.65, color: c.textSecondary),
                     ),
+                    if (trackingCode.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF38BDF8).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.35)),
+                        ),
+                        child: Text(
+                          'کد پیگیری رسید: $trackingCode',
+                          textDirection: TextDirection.rtl,
+                          style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF0284C7)),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: () => Navigator.pop(ctx),
@@ -2041,9 +2146,12 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                               Expanded(
                                 child: Text(
                                   () {
-                                    final b = '${_cards.first['bank'] ?? 'کارت بانکی'}'.trim();
-                                    final h = '${_cards.first['holder'] ?? _cards.first['owner'] ?? ''}'.trim();
-                                    return h.isNotEmpty ? '$b — $h' : b;
+                                    final b = '${_cards.first['bank_name'] ?? _cards.first['bank'] ?? ''}'.trim();
+                                    final h = '${_cards.first['holder_name'] ?? _cards.first['holder'] ?? _cards.first['owner'] ?? ''}'.trim();
+                                    if (b.isNotEmpty && h.isNotEmpty) return '$b — $h';
+                                    if (h.isNotEmpty) return h;
+                                    if (b.isNotEmpty) return b;
+                                    return 'کارت بانکی';
                                   }(),
                                   style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
                                   overflow: TextOverflow.ellipsis,
@@ -2078,6 +2186,25 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                             ),
                           ),
                           const SizedBox(height: 12),
+                          TextField(
+                            controller: _payerCardCtrl,
+                            keyboardType: TextInputType.number,
+                            textDirection: TextDirection.ltr,
+                            textAlign: TextAlign.center,
+                            inputFormatters: [_CardDashFormatter()],
+                            style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 1),
+                            decoration: InputDecoration(
+                              hintText: 'شماره کارت واریزکننده (۱۶ رقم)',
+                              hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: Colors.white.withValues(alpha: 0.55)),
+                              prefixIcon: Icon(Icons.credit_card_outlined, size: 18, color: Colors.white.withValues(alpha: 0.7)),
+                              filled: true,
+                              fillColor: Colors.white.withValues(alpha: 0.08),
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.18))),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.18))),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           TextField(
                             controller: _noteCtrl,
                             style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12, color: Colors.white),
@@ -4314,5 +4441,23 @@ class _RenewServiceSheetState extends State<_RenewServiceSheet> {
         Text(value, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: bold ? 13 : 11.5, fontWeight: FontWeight.w800, color: valueColor ?? c.textPrimary)),
       ],
     );
+  }
+}
+
+
+class _CardDashFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text
+        .replaceAllMapped(RegExp(r'[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x06F0}')
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    final clipped = digits.length > 16 ? digits.substring(0, 16) : digits;
+    final buf = StringBuffer();
+    for (var i = 0; i < clipped.length; i++) {
+      if (i > 0 && i % 4 == 0) buf.write('-');
+      buf.write(clipped[i]);
+    }
+    final s = buf.toString();
+    return TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length));
   }
 }

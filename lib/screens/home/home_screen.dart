@@ -35,6 +35,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
   bool _showMore = false;
   int _bannerIndex = 0;
+  bool _homeBannersEnabled = true;
+  List<_PromoBanner> _remoteBanners = const [];
 
   static const _banners = [
     _PromoBanner(
@@ -66,14 +68,89 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  List<_PromoBanner> _visibleBanners(bool vpnEnabled) =>
-      _banners.where((b) => vpnEnabled || b.actionTarget != '1').toList();
+  static Color _parseHexColor(String? raw, Color fallback) {
+    final s = (raw ?? '').replaceAll('#', '').trim();
+    if (s.length == 6) {
+      final v = int.tryParse('FF$s', radix: 16);
+      if (v != null) return Color(v);
+    } else if (s.length == 8) {
+      final v = int.tryParse(s, radix: 16);
+      if (v != null) return Color(v);
+    }
+    return fallback;
+  }
+
+  static IconData _iconFromKey(String? key) {
+    switch ((key ?? '').toLowerCase()) {
+      case 'play':
+      case 'media':
+        return Icons.play_circle_fill_rounded;
+      case 'store':
+      case 'ads':
+        return Icons.storefront_rounded;
+      case 'villa':
+      case 'stay':
+        return Icons.villa_rounded;
+      case 'pay':
+      case 'shop':
+        return Icons.shopping_bag_rounded;
+      case 'rates':
+        return Icons.currency_exchange_rounded;
+      case 'sparkles':
+        return Icons.auto_awesome_rounded;
+      case 'percent':
+        return Icons.local_offer_rounded;
+      case 'gift':
+        return Icons.card_giftcard_rounded;
+      case 'shield':
+        return Icons.shield_rounded;
+      default:
+        return Icons.rocket_launch_rounded;
+    }
+  }
+
+  Future<void> _loadHomeBanners() async {
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/home/banners');
+      if (!mounted) return;
+      final enabled = res['enabled'] != false;
+      final raw = (res['items'] as List?) ?? const [];
+      final parsed = <_PromoBanner>[];
+      for (final item in raw) {
+        if (item is Map) {
+          final c1 = _parseHexColor(item['color']?.toString(), const Color(0xFF7C3AED));
+          final c2 = _parseHexColor(item['color2']?.toString(), const Color(0xFF2563EB));
+          parsed.add(_PromoBanner(
+            title: '${item['title'] ?? ''}',
+            subtitle: '${item['subtitle'] ?? ''}',
+            cta: '${item['cta'] ?? 'مشاهده'}',
+            badge: '${item['badge'] ?? ''}',
+            colors: [c1, c2],
+            icon: _iconFromKey(item['icon']?.toString()),
+            actionType: '${item['action_type'] ?? 'route'}',
+            actionTarget: '${item['action_target'] ?? '/shop'}',
+          ));
+        }
+      }
+      setState(() {
+        _homeBannersEnabled = enabled;
+        _remoteBanners = parsed;
+      });
+    } catch (_) {}
+  }
+
+  List<_PromoBanner> _visibleBanners(bool vpnEnabled) {
+    if (!_homeBannersEnabled) return const [];
+    final src = _remoteBanners.isNotEmpty ? _remoteBanners : _banners;
+    return src.where((b) => vpnEnabled || !(b.actionType == 'tab' && b.actionTarget == '1')).toList();
+  }
 
   @override
   void initState() {
     super.initState();
     _loadDashboard();
     _loadLicense();
+    _loadHomeBanners();
     _bannerTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted || !_bannerCtrl.hasClients) return;
       final list = _visibleBanners(context.read<AppProvider>().vpnEnabled);
@@ -587,104 +664,83 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
 
-              // ---- Upgraded Promo Banner Carousel (parallax depth + glowing pill dots + Admin CRUD button) ----
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+              // ---- Home Promo Banner Carousel (controlled solely from Admin Panel) ----
+              if (_homeBannersEnabled)
+                SliverToBoxAdapter(
                   child: Builder(
                     builder: (context) {
                       final visBanners = _visibleBanners(context.watch<AppProvider>().vpnEnabled);
-                      final safeIdx = visBanners.isEmpty ? 0 : _bannerIndex.clamp(0, visBanners.length - 1);
-                      return SizedBox(
-                        height: 142,
-                        child: Stack(
-                          alignment: Alignment.bottomCenter,
-                          children: [
-                            PageView.builder(
-                              controller: _bannerCtrl,
-                              itemCount: visBanners.length,
-                              physics: const BouncingScrollPhysics(),
-                              onPageChanged: (i) => setState(() => _bannerIndex = i),
-                              itemBuilder: (context, i) {
-                                final isCurrent = i == safeIdx;
-                                return AnimatedScale(
-                                  scale: isCurrent ? 1.0 : 0.94,
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeOutCubic,
-                                  child: AnimatedOpacity(
-                                    opacity: isCurrent ? 1.0 : 0.72,
-                                    duration: const Duration(milliseconds: 280),
-                                    child: _BannerCard(
-                                      banner: visBanners[i],
-                                      onTap: () => _handleBanner(visBanners[i]),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                            Positioned(
-                              bottom: 10,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.24),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: List.generate(
-                                    visBanners.length,
-                                    (i) => AnimatedContainer(
+                      if (visBanners.isEmpty) return const SizedBox.shrink();
+                      final safeIdx = _bannerIndex.clamp(0, visBanners.length - 1);
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                        child: SizedBox(
+                          height: 142,
+                          child: Stack(
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              PageView.builder(
+                                controller: _bannerCtrl,
+                                itemCount: visBanners.length,
+                                physics: const BouncingScrollPhysics(),
+                                onPageChanged: (i) => setState(() => _bannerIndex = i),
+                                itemBuilder: (context, i) {
+                                  final isCurrent = i == safeIdx;
+                                  return AnimatedScale(
+                                    scale: isCurrent ? 1.0 : 0.94,
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.easeOutCubic,
+                                    child: AnimatedOpacity(
+                                      opacity: isCurrent ? 1.0 : 0.72,
                                       duration: const Duration(milliseconds: 280),
-                                      curve: Curves.easeOutBack,
-                                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                                      width: safeIdx == i ? 22 : 6,
-                                      height: 6,
-                                      decoration: BoxDecoration(
-                                        color: safeIdx == i
-                                            ? Colors.white
-                                            : Colors.white.withValues(alpha: 0.45),
-                                        borderRadius: BorderRadius.circular(99),
-                                        boxShadow: safeIdx == i
-                                            ? [BoxShadow(color: Colors.white.withValues(alpha: 0.65), blurRadius: 6)]
-                                            : const [],
+                                      child: _BannerCard(
+                                        banner: visBanners[i],
+                                        onTap: () => _handleBanner(visBanners[i]),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              if (visBanners.length > 1)
+                                Positioned(
+                                  bottom: 10,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.24),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: List.generate(
+                                        visBanners.length,
+                                        (i) => AnimatedContainer(
+                                          duration: const Duration(milliseconds: 280),
+                                          curve: Curves.easeOutBack,
+                                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                                          width: safeIdx == i ? 22 : 6,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            color: safeIdx == i
+                                                ? Colors.white
+                                                : Colors.white.withValues(alpha: 0.45),
+                                            borderRadius: BorderRadius.circular(99),
+                                            boxShadow: safeIdx == i
+                                                ? [BoxShadow(color: Colors.white.withValues(alpha: 0.65), blurRadius: 6)]
+                                                : const [],
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            if (app.isAdmin)
-                              Positioned(
-                                top: 8,
-                                left: 8,
-                                child: GestureDetector(
-                                  onTap: () => Navigator.of(context).pushNamed('/my-shop'),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.42),
-                                      borderRadius: BorderRadius.circular(99),
-                                      border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.tune_rounded, size: 13, color: Colors.white),
-                                        SizedBox(width: 4),
-                                        Text('مدیریت بنرها', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       );
                     },
                   ),
                 ),
-              ),
 
               // ---- 3-Column Squircle Grid ----
               SliverPadding(
@@ -1046,6 +1102,7 @@ class _PromoBanner {
   final IconData icon;
   final String actionType;
   final String actionTarget;
+  final String badge;
 
   const _PromoBanner({
     required this.title,
@@ -1055,6 +1112,7 @@ class _PromoBanner {
     required this.icon,
     required this.actionType,
     required this.actionTarget,
+    this.badge = '',
   });
 }
 
@@ -1084,6 +1142,27 @@ class _BannerCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                if (banner.badge.trim().isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      banner.badge.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Shabnam',
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                ],
                 Text(
                   banner.title,
                   maxLines: 1,
