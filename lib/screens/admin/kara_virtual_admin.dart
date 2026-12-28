@@ -236,7 +236,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                 child: const Icon(Icons.add_photo_alternate_rounded, color: Color(0xFFA78BFA), size: 22),
                               ),
                               const SizedBox(height: 8),
-                              const Text(
+                              Text(
                                 'انتخاب عکس محصول از گالری',
                                 style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12, fontWeight: FontWeight.w800),
                               ),
@@ -656,10 +656,10 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                       ),
                                     ),
                                     const SizedBox(height: 14),
-                                    const Row(
+                                    Row(
                                       children: [
-                                        Icon(Icons.assignment_ind_rounded, color: Color(0xFF38BDF8), size: 20),
-                                        SizedBox(width: 8),
+                                        const Icon(Icons.assignment_ind_rounded, color: Color(0xFF38BDF8), size: 20),
+                                        const SizedBox(width: 8),
                                         Text(
                                           'انتخاب نوع اطلاعات دریافتی از مشتری',
                                           style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 13.8, fontWeight: FontWeight.w900),
@@ -838,7 +838,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                                                 child: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
-                                                    const Text(
+                                                    Text(
                                                       'تکمیل این فیلد توسط مشتری الزامی باشد',
                                                       style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11.4, fontWeight: FontWeight.w800),
                                                     ),

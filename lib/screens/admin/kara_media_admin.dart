@@ -385,7 +385,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                                     if (rawUrl.isNotEmpty) {
                                       setS(() {
                                         urlCtrl.text = rawUrl;
-                                        if (detectedDur.isNotEmpty) durCtrl.text = detectedDur;
+                                        if (detectedDur.isNotEmpty) durationCtrl.text = detectedDur;
                                         uploadProgress = 1.0;
                                         pickedVideoSize = mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(totalBytes ~/ 1024)} KB';
                                         uploadError = '';
