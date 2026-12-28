@@ -607,7 +607,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('فروشگاه هوشمند کارا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                      const Text('فروشگاه کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w800, color: Colors.white)),
                       Text(
                         '${faFormatInt(_products.length)} محصول • ${faFormatInt(_categories.length)} دسته • ${faFormatInt(_banners.length)} بنر',
                         style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Colors.white70),
@@ -772,7 +772,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
               padding: EdgeInsets.only(top: 32),
               child: KaraEmpty(
                 icon: Icons.store_mall_directory_outlined,
-                title: 'فروشگاه کارا آماده ثبت محصول است',
+                title: 'کارا پی آماده ثبت محصول است',
                 message: 'تمام محصولات قدیمی ربات پاک‌سازی شدند. با دکمه «+ محصول» اولین محصول فروشگاه را اضافه کنید.',
               ),
             )

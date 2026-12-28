@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:http/http.dart' as http;
 import '../../services/location_service.dart';
@@ -127,39 +129,127 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
       ));
       _scheduleReverseGeocode(immediate: true);
       if (!silent) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('موقعیت دقیق شما روی نقشه مشخص شد.'),
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 2),
-          ),
+        _showLocNotice(
+          title: 'موقعیت دقیق شما پیدا شد',
+          body: _detectedCity.isNotEmpty
+              ? 'نقشه روی $_detectedCity${_detectedNeighborhood.isNotEmpty ? ' · $_detectedNeighborhood' : ''} تنظیم شد.'
+              : 'پین نقشه روی موقعیت فعلی شما قرار گرفت.',
+          isError: false,
         );
       }
       return;
     }
 
     if (!silent && res.message != null) {
-      final canOpenSettings = res.status == KaraLocationStatus.serviceDisabled ||
-          res.status == KaraLocationStatus.deniedForever;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(res.message!),
-          behavior: SnackBarBehavior.floating,
-          action: canOpenSettings
-              ? SnackBarAction(
-                  label: 'تنظیمات',
-                  onPressed: () {
-                    if (res.status == KaraLocationStatus.serviceDisabled) {
-                      KaraLocationService.instance.openLocationSettings();
-                    } else {
-                      KaraLocationService.instance.openAppSettings();
-                    }
-                  },
-                )
-              : null,
-        ),
+      final isInsecureWeb = kIsWeb &&
+          Uri.base.scheme != 'https' &&
+          Uri.base.host != 'localhost' &&
+          Uri.base.host != '127.0.0.1';
+      final canOpenSettings = !kIsWeb &&
+          (res.status == KaraLocationStatus.serviceDisabled ||
+              res.status == KaraLocationStatus.deniedForever);
+      _showLocNotice(
+        title: isInsecureWeb
+            ? 'محدودیت مرورگر در حالت HTTP'
+            : (res.status == KaraLocationStatus.serviceDisabled
+                ? 'مکان‌یاب گوشی خاموش است'
+                : 'نیاز به اجازه دسترسی مکان'),
+        body: isInsecureWeb
+            ? 'مرورگرها فقط روی HTTPS پنجره اجازه GPS را باز می‌کنند. در نسخه اپلیکیشن موبایل (APK) درخواست مجوز گوشی خودکار نمایش داده می‌شود.'
+            : res.message!,
+        isError: true,
+        actionLabel: canOpenSettings ? 'تنظیمات' : null,
+        onAction: canOpenSettings
+            ? () {
+                if (res.status == KaraLocationStatus.serviceDisabled) {
+                  KaraLocationService.instance.openLocationSettings();
+                } else {
+                  KaraLocationService.instance.openAppSettings();
+                }
+              }
+            : null,
       );
     }
+  }
+
+  void _showLocNotice({
+    required String title,
+    required String body,
+    required bool isError,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    if (!mounted) return;
+    HapticFeedback.lightImpact();
+    final accent = isError ? const Color(0xFFEF4444) : const Color(0xFF10B981);
+    final gradA = isError ? const Color(0xFF1E1B2E) : const Color(0xFF064E3B);
+    final gradB = isError ? const Color(0xFF3B1D2E) : const Color(0xFF065F46);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+        duration: const Duration(milliseconds: 4200),
+        content: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [gradA, gradB], begin: Alignment.topRight, end: Alignment.bottomLeft),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: accent.withValues(alpha: 0.55), width: 1.2),
+            boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.32), blurRadius: 18, offset: const Offset(0, 6))],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isError ? Icons.location_off_rounded : Icons.my_location_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ).animate().scale(begin: const Offset(0.85, 0.85), end: const Offset(1.05, 1.05), duration: 400.ms, curve: Curves.easeOutBack),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.8, fontWeight: FontWeight.w900, color: Colors.white)),
+                    const SizedBox(height: 2),
+                    Text(body, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.8, height: 1.5, color: Colors.white.withValues(alpha: 0.86))),
+                  ],
+                ),
+              ),
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    onAction();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+                    ),
+                    child: Text(actionLabel, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ).animate().fadeIn(duration: 220.ms).slideY(begin: 0.24, end: 0, curve: Curves.easeOutBack),
+      ),
+    );
   }
 
   @override

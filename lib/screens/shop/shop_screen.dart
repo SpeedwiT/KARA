@@ -1,14 +1,28 @@
+import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
+import '../../widgets/kara_pay_logo.dart';
+import '../stay/iran_locations.dart';
+import 'karapay_checkout_sheet.dart';
+import 'karapay_data.dart';
+import 'karapay_product_detail.dart';
 
-/// The app's own shop: the products the customer (the shop owner) registered themselves.
-///
-/// This is the independent selling path — it works with or without a bot license.
+/// Full Digikala-inspired **کارا پی** (KARA Pay) marketplace experience:
+/// - Floating glassmorphic pill bottom dock + detached blue-purple Support FAB
+/// - Home with live countdown «شگفت‌انگیز», search capsule, delivery city picker & shortcuts
+/// - Two-column accordion Categories
+/// - Shopping Cart + full Post/Tipax/Wallet/Card-to-Card Checkout
+/// - Support & FAQ tab
+/// - «کارا پی من» profile with live order status counters & seller shortcut
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key});
 
@@ -17,41 +31,101 @@ class ShopScreen extends StatefulWidget {
 }
 
 class _ShopScreenState extends State<ShopScreen> {
-  List<Map<String, dynamic>> _categories = [];
+  int _tab = 0; // 0: home, 1: categories, 2: cart, 3: support, 4: profile
+  int _catRailIdx = 0;
+  final Set<String> _expandedGroups = {};
+  final _searchCtrl = TextEditingController();
+  String _deliveryCity = 'تهران';
+
+  List<Map<String, dynamic>> _apiCategories = [];
   List<Map<String, dynamic>> _products = [];
-  Map<String, dynamic>? _orders;
-  int? _categoryId;
+  List<Map<String, dynamic>> _orders = [];
+  List<Map<String, dynamic>> _banners = [];
+  final List<KaraPayCartItem> _cart = [];
+
   bool _loading = true;
   String? _error;
+
+  Timer? _countdownTimer;
+  Duration _dealLeft = const Duration(hours: 11, minutes: 17, seconds: 18);
 
   @override
   void initState() {
     super.initState();
     _load();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_dealLeft.inSeconds > 0) {
+          _dealLeft -= const Duration(seconds: 1);
+        } else {
+          _dealLeft = const Duration(hours: 12);
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
     final app = context.read<AppProvider>();
     setState(() => _loading = true);
     try {
-      final cats = await app.api.getShopCategories();
-      final items = (cats['items'] as List?) ?? const [];
-      final categories = items.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      Map<String, dynamic> productsData = {'items': const []};
-      Map<String, dynamic> ordersData = {'items': const []};
-      if (categories.isNotEmpty) {
-        final cid = _categoryId ?? categories.first['id'] as int;
-        productsData = await app.api.getShopProducts(cid);
-        _categoryId = cid;
+      final catsRes = await app.api.getShopCategories();
+      final cats = ((catsRes['items'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      final allProducts = <Map<String, dynamic>>[];
+      for (final cat in cats.take(6)) {
+        final cid = cat['id'] as int?;
+        if (cid == null) continue;
+        try {
+          final pr = await app.api.getShopProducts(cid);
+          final items = ((pr['items'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e));
+          allProducts.addAll(items);
+        } catch (_) {}
       }
+
+      List<Map<String, dynamic>> banners = [];
+      try {
+        final bRes = await app.api.get('/api/shop/banners');
+        banners = ((bRes['items'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      } catch (_) {}
+
+      final mergedOrders = <Map<String, dynamic>>[];
       if (app.isLoggedIn) {
-        ordersData = await app.api.getMyShopOrders();
+        try {
+          final kp = await app.api.get('/api/shop/karapay-orders');
+          mergedOrders.addAll(
+            ((kp['items'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+          );
+        } catch (_) {}
+        try {
+          final legacy = await app.api.getMyShopOrders();
+          mergedOrders.addAll(
+            ((legacy['items'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+          );
+        } catch (_) {}
       }
+
       if (!mounted) return;
       setState(() {
-        _categories = categories;
-        _products = (productsData['items'] as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? [];
-        _orders = ordersData;
+        _apiCategories = cats;
+        _products = allProducts;
+        _banners = banners;
+        _orders = mergedOrders;
         _loading = false;
         _error = null;
       });
@@ -70,255 +144,1140 @@ class _ShopScreenState extends State<ShopScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    final orders = ((_orders?['items'] as List?) ?? const [])
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
+  String _imgUrl(String baseUrl, Map<String, dynamic> p) {
+    final specs = (p['specs'] is Map) ? p['specs'] as Map : const {};
+    final raw = '${specs['image'] ?? p['image'] ?? ''}'.trim();
+    if (raw.isEmpty) return '';
+    if (raw.startsWith('http')) return raw;
+    return raw.startsWith('/') ? '$baseUrl$raw' : '$baseUrl/$raw';
+  }
 
-    return Scaffold(
-      backgroundColor: c.bg,
-      appBar: AppBar(
-        backgroundColor: c.bg,
-        elevation: 0,
-        centerTitle: true,
-        title: const Text('فروشگاه کارا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16)),
+  void _addToCart(Map<String, dynamic> p, {String variant = ''}) {
+    final baseUrl = context.read<AppProvider>().api.baseUrl;
+    final id = int.tryParse('${p['id'] ?? 0}') ?? 0;
+    final price = int.tryParse('${p['price'] ?? 0}') ?? 0;
+    final orig = int.tryParse('${p['original_price'] ?? 0}') ?? 0;
+    final idx = _cart.indexWhere((e) => e.id == id && e.variant == variant);
+    setState(() {
+      if (idx >= 0) {
+        _cart[idx].qty++;
+      } else {
+        _cart.add(KaraPayCartItem(
+          id: id,
+          title: '${p['title'] ?? 'محصول'}',
+          price: price,
+          originalPrice: orig > price ? orig : (price * 1.12).round(),
+          image: _imgUrl(baseUrl, p),
+          variant: variant,
+        ));
+      }
+    });
+    HapticFeedback.lightImpact();
+    karaToast(context, '«${p['title']}» به سبد خرید اضافه شد.');
+  }
+
+  int get _cartCount => _cart.fold(0, (s, e) => s + e.qty);
+
+  void _openProduct(Map<String, dynamic> p) {
+    final baseUrl = context.read<AppProvider>().api.baseUrl;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => KaraPayProductDetailScreen(
+          product: p,
+          baseUrl: baseUrl,
+          onAddToCart: (variant) => _addToCart(p, variant: variant),
+        ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Colors.white24))
-          : (_error != null)
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: KaraErrorBanner(message: _error!, onRetry: _load),
-                )
-              : RefreshIndicator(
-                  color: c.primary,
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                    children: [
-                      if (_categories.isNotEmpty) ...[
-                        KaraSectionTitle(title: 'دسته‌بندی‌ها', icon: Icons.category_rounded),
-                        SizedBox(
-                          height: 40,
-                          child: ListView(
-                            scrollDirection: Axis.horizontal,
-                            children: _categories.map((cat) {
-                              final id = cat['id'] as int?;
-                              return Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: KaraChip(
-                                  label: '${cat['title'] ?? ''}',
-                                  color: c.primary,
-                                  filled: _categoryId == id,
-                                  onTap: () {
-                                    setState(() => _categoryId = id);
-                                    _load();
-                                  },
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      KaraSectionTitle(title: 'محصولات', icon: Icons.storefront_rounded),
-                      if (_products.isEmpty)
-                        const KaraEmpty(
-                          icon: Icons.shopping_bag_outlined,
-                          title: 'محصولی برای فروش نیست',
-                          message: 'به‌زودی محصولات این فروشگاه اضافه می‌شود.',
-                        )
-                      else
-                        ..._products.map((p) => _ProductTile(product: p)),
-                      if (orders.isNotEmpty) ...[
-                        const SizedBox(height: 20),
-                        KaraSectionTitle(title: 'سفارش‌های من', icon: Icons.receipt_long_rounded),
-                        ...orders.map((o) => _OrderTile(order: o)),
-                      ],
-                    ],
-                  ),
-                ),
     );
   }
-}
 
-class _ProductTile extends StatelessWidget {
-  final Map<String, dynamic> product;
-  const _ProductTile({required this.product});
+  Future<void> _pickDeliveryCity() async {
+    final c = KaraColors.of(context);
+    final provs = kIranProvincesCities.keys.toList()..sort();
+    String selProv = '';
+    final search = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final q = search.text.trim();
+          final list = selProv.isEmpty
+              ? provs.where((p) => q.isEmpty || p.contains(q)).toList()
+              : (kIranProvincesCities[selProv] ?? const <String>[]).where((ct) => q.isEmpty || ct.contains(q)).toList();
+          return Container(
+            height: MediaQuery.of(ctx).size.height * 0.72,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(26))),
+            child: Column(
+              children: [
+                Container(width: 42, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99))),
+                const SizedBox(height: 12),
+                Text(
+                  selProv.isEmpty ? 'انتخاب شهر تحویل' : 'شهرهای استان $selProv',
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: search,
+                  onChanged: (_) => setS(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'جستجو...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    filled: true,
+                    fillColor: c.card,
+                    isDense: true,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: list.length,
+                    itemBuilder: (_, i) {
+                      final it = list[i];
+                      return ListTile(
+                        title: Text(it, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                        trailing: Icon(Icons.chevron_left_rounded, color: c.textSecondary),
+                        onTap: () {
+                          if (selProv.isEmpty) {
+                            setS(() { selProv = it; search.clear(); });
+                          } else {
+                            setState(() => _deliveryCity = it);
+                            Navigator.pop(ctx);
+                          }
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    search.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final price = product['price'];
-    final stock = product['stock'];
-
-    return KaraCard(
-      margin: const EdgeInsets.only(bottom: 10),
-      onTap: () => _buy(context),
-      child: Row(
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: Stack(
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: c.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.sell_rounded, color: Color(0xFFFF8A3D), size: 22),
+          SafeArea(
+            bottom: false,
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF6B00)))
+                : (_error != null)
+                    ? Padding(padding: const EdgeInsets.all(16), child: KaraErrorBanner(message: _error!, onRetry: _load))
+                    : AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        child: _tab == 0
+                            ? _buildHome(c)
+                            : (_tab == 1
+                                ? _buildCategories(c)
+                                : (_tab == 2
+                                    ? _buildCart(c)
+                                    : (_tab == 3 ? _buildSupport(c) : _buildProfile(c)))),
+                      ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${product['title'] ?? ''}',
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                  ),
-                ),
-                if ('${product['description'] ?? ''}'.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      '${product['description']}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+          // Floating Digikala-style pill bottom dock + detached blue-purple Support FAB
+          Positioned(
+            left: 14,
+            right: 14,
+            bottom: 12,
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  // Glassmorphic pill dock (5 tabs)
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(32),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                        child: Container(
+                          height: 62,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: c.isDark
+                                ? const Color(0xFF181C24).withValues(alpha: 0.90)
+                                : Colors.white.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(32),
+                            border: Border.all(
+                              color: c.isDark
+                                  ? Colors.white.withValues(alpha: 0.12)
+                                  : Colors.black.withValues(alpha: 0.06),
+                            ),
+                            boxShadow: [
+                              BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 24, offset: const Offset(0, 8)),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: [
+                              _dockItem(0, Icons.home_outlined, Icons.home_rounded, 'خانه'),
+                              _dockItem(1, Icons.grid_view_outlined, Icons.grid_view_rounded, 'دسته'),
+                              _dockItem(2, Icons.shopping_cart_outlined, Icons.shopping_cart_rounded, 'سبد', badge: _cartCount),
+                              _dockItem(3, Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'پشتیبانی'),
+                              _dockItem(4, Icons.person_outline_rounded, Icons.person_rounded, 'پروفایل'),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                const SizedBox(height: 4),
-                Text(
-                  '${price is int ? karaMoney(price) : 0} تومان'
-                  '${stock == null ? '' : ' • موجودی: $stock'}',
-                  style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  const SizedBox(width: 10),
+                  // Detached gradient blue-purple Support FAB (exact Digikala look!)
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      setState(() => _tab = 3);
+                    },
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF4F46E5), Color(0xFF6366F1), Color(0xFF3B82F6)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(color: const Color(0xFF4F46E5).withValues(alpha: 0.45), blurRadius: 16, offset: const Offset(0, 6)),
+                        ],
+                      ),
+                      child: const Icon(Icons.headset_mic_rounded, color: Colors.white, size: 25),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dockItem(int idx, IconData icon, IconData activeIcon, String label, {int badge = 0}) {
+    final c = KaraColors.of(context);
+    final sel = _tab == idx;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _tab = idx);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: sel ? (c.isDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFF1F5F9)) : Colors.transparent,
+          shape: BoxShape.circle,
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            AnimatedScale(
+              duration: const Duration(milliseconds: 200),
+              scale: sel ? 1.12 : 1.0,
+              child: Icon(sel ? activeIcon : icon, size: 23, color: sel ? (c.isDark ? Colors.white : const Color(0xFF0F172A)) : c.textSecondary),
+            ),
+            if (badge > 0)
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+                  child: Text(faFormatInt(badge), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================== TAB 0: HOME
+  Widget _buildHome(KaraColors c) {
+    final baseUrl = context.read<AppProvider>().api.baseUrl;
+    final q = _searchCtrl.text.trim();
+    final shown = q.isEmpty
+        ? _products
+        : _products.where((p) => '${p['title'] ?? ''}'.contains(q) || '${p['description'] ?? ''}'.contains(q)).toList();
+
+    final hh = _dealLeft.inHours.toString().padLeft(2, '0');
+    final mm = (_dealLeft.inMinutes % 60).toString().padLeft(2, '0');
+    final ss = (_dealLeft.inSeconds % 60).toString().padLeft(2, '0');
+
+    return RefreshIndicator(
+      color: const Color(0xFFFF6B00),
+      onRefresh: _load,
+      child: ListView(
+        key: const ValueKey('kp_home'),
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 108),
+        children: [
+          // Top quick switcher strip (exact Digikala look!)
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.pop(context),
+                  child: Container(
+                    width: 40,
+                    height: 36,
+                    margin: const EdgeInsets.only(left: 8),
+                    decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(11), border: Border.all(color: c.cardBorder)),
+                    child: Icon(Icons.apps_rounded, color: c.textPrimary, size: 20),
+                  ),
+                ),
+                _topPill('کارا پی', true, const Color(0xFFE11D48)),
+                _topPill('پیشنهاد ویژه', false, const Color(0xFFFF6B00)),
+                _topPill('ارسال سریع', false, const Color(0xFF0EA5E9)),
+                _topPill('پرفروش‌ترین‌ها', false, const Color(0xFF10B981)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Capsule Search bar with Kara Pay logo + bell
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: c.cardBorder),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3))],
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.search_rounded, color: c.textSecondary, size: 21),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _searchCtrl,
+                            onChanged: (_) => setState(() {}),
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, color: c.textPrimary),
+                            decoration: InputDecoration(
+                              hintText: 'جستجو در کارا پی...',
+                              hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textSecondary),
+                              border: InputBorder.none,
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const KaraPayLogo(size: 28, showBorderGlow: false),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  borderRadius: BorderRadius.circular(99),
+                  onTap: () => Navigator.of(context).pushNamed('/notifications'),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle, border: Border.all(color: c.cardBorder)),
+                    child: Icon(Icons.notifications_outlined, color: c.textPrimary, size: 21),
+                  ),
                 ),
               ],
             ),
           ),
-          Icon(Icons.chevron_left_rounded, color: c.textSecondary, size: 20),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _buy(BuildContext context) async {
-    final app = context.read<AppProvider>();
-    if (!app.isLoggedIn) {
-      karaToast(context, 'برای خرید وارد حساب شوید.', error: true);
-      return;
-    }
-    final id = int.tryParse('${product['id']}') ?? 0;
-    String? input;
-    try {
-      final detail = await app.api.getShopProduct(id);
-      final prompt = '${detail['input_prompt'] ?? ''}';
-      if (prompt.isNotEmpty) {
-        input = await _askInput(context, prompt);
-        if (input == null) return;
-      }
-      final result = await app.api.buyShopProduct(id, customerInput: input);
-      if (!context.mounted) return;
-      karaToast(context, '${result['message'] ?? 'سفارش ثبت شد.'}');
-    } on KaraApiException catch (e) {
-      if (context.mounted) karaToast(context, e.message, error: true);
-    } catch (_) {
-      if (context.mounted) karaToast(context, 'خرید ناموفق بود.', error: true);
-    }
-  }
-
-  Future<String?> _askInput(BuildContext context, String prompt) async {
-    final ctrl = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: KaraColors.of(ctx).card,
-        title: const Text('اطلاعات خریدار', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15)),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          style: TextStyle(color: KaraColors.of(ctx).textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-          decoration: InputDecoration(
-            hintText: prompt,
-            hintStyle: TextStyle(color: KaraColors.of(ctx).textSecondary, fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-            filled: true,
-            fillColor: KaraColors.of(ctx).bg,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('انصراف', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('ادامه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    return result;
-  }
-}
-
-class _OrderTile extends StatelessWidget {
-  final Map<String, dynamic> order;
-  const _OrderTile({required this.order});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KaraColors.of(context);
-    final status = '${order['status'] ?? ''}';
-    final delivery = '${order['delivery'] ?? ''}';
-    final tone = status == 'active' ? c.success : (status == 'cancelled' ? c.danger : c.primary);
-
-    return KaraCard(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '#${order['id']} • ${order['title'] ?? ''}',
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                  ),
+          const SizedBox(height: 10),
+          // Delivery city selector bar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: InkWell(
+              onTap: _pickDeliveryCity,
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 17, color: Color(0xFFFF6B00)),
+                    const SizedBox(width: 4),
+                    Text('تحویل به $_deliveryCity', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: c.textSecondary),
+                  ],
                 ),
               ),
-              KaraChip(label: status, color: tone, filled: true),
-            ],
+            ),
           ),
-          if (delivery.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: SelectableText(
-                delivery,
-                style: TextStyle(color: c.textPrimary, fontSize: 12, height: 1.8, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+          const SizedBox(height: 12),
+          // Quick shortcut circular icons row
+          SizedBox(
+            height: 92,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                _circleShortcut('ارسال سریع', Icons.bolt_rounded, const Color(0xFFFACC15), Colors.black87, () => setState(() => _tab = 1)),
+                _circleShortcut('شگفت‌انگیز', Icons.local_fire_department_rounded, const Color(0xFFE11D48), Colors.white, () {}),
+                _circleShortcut('پست پیشتاز', Icons.local_post_office_rounded, const Color(0xFF0EA5E9), Colors.white, () {}),
+                _circleShortcut('تیپاکس', Icons.local_shipping_rounded, const Color(0xFFFF6B00), Colors.white, () {}),
+                _circleShortcut('ضمانت اصالت', Icons.verified_rounded, const Color(0xFF10B981), Colors.white, () {}),
+                _circleShortcut('فروشنده شو', Icons.storefront_rounded, const Color(0xFF6366F1), Colors.white, () => Navigator.of(context).pushNamed('/my-shop')),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Amazing Deals (شگفت‌انگیز کارا پی) red-crimson banner with live countdown
+          Container(
+            padding: const EdgeInsets.fromLTRB(0, 14, 0, 16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFE11D48), Color(0xFFF43F5E), Color(0xFFFF6B00)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+            ),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.percent_rounded, color: Colors.white, size: 22),
+                      const SizedBox(width: 6),
+                      const Text('شگفت‌انگیز کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
+                      const Spacer(),
+                      _timerBox(faDigits(hh)),
+                      const Text(' : ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                      _timerBox(faDigits(mm)),
+                      const Text(' : ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                      _timerBox(faDigits(ss)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (shown.isEmpty)
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(18)),
+                    child: const Text(
+                      'به‌زودی پیشنهادهای شگفت‌انگیز در این بخش قرار می‌گیرد.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 222,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      itemCount: shown.length.clamp(0, 10),
+                      itemBuilder: (_, i) => _dealCard(c, baseUrl, shown[i]),
+                    ),
+                  ),
+              ],
+            ),
+          ).animate().fadeIn(duration: 240.ms),
+          const SizedBox(height: 16),
+          // All Products Grid
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Text('همه محصولات کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                const Spacer(),
+                Text('${faFormatInt(shown.length)} کالا', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (shown.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: KaraEmpty(
+                icon: Icons.shopping_bag_outlined,
+                title: 'محصولی ثبت نشده است',
+                message: 'از بخش «مدیریت فروشگاه» در تب پروفایل اولین محصول کارا پی را اضافه کنید.',
               ),
             )
           else
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'در انتظار تحویل فروشنده',
-                style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.72,
               ),
+              itemCount: shown.length,
+              itemBuilder: (_, i) => _productGridCard(c, baseUrl, shown[i]),
             ),
+          if (_banners.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text('پیشنهادهای ویژه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: c.textPrimary)),
+            ),
+          ],
         ],
       ),
     );
   }
+
+  Widget _topPill(String label, bool active, Color color) => Container(
+        margin: const EdgeInsets.only(left: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: active ? color : KaraColors.of(context).surface,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: active ? color : KaraColors.of(context).cardBorder),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontFamilyFallback: const ['Shabnam'],
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: active ? Colors.white : KaraColors.of(context).textPrimary,
+            ),
+          ),
+        ),
+      );
+
+  Widget _circleShortcut(String label, IconData icon, Color bg, Color fg, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 72,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: bg,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: bg.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
+                ),
+                child: Icon(icon, color: fg, size: 26),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: KaraColors.of(context).textPrimary),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _timerBox(String v) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+        child: Text(v, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFFE11D48))),
+      );
+
+  Widget _dealCard(KaraColors c, String baseUrl, Map<String, dynamic> p) {
+    final img = _imgUrl(baseUrl, p);
+    final price = int.tryParse('${p['price'] ?? 0}') ?? 0;
+    final orig = (price * 1.15).round();
+    return GestureDetector(
+      onTap: () => _openProduct(p),
+      child: Container(
+        width: 152,
+        margin: const EdgeInsets.only(left: 10),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Center(
+                child: img.isNotEmpty
+                    ? Image.network(img, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag_rounded, size: 46, color: Color(0xFFFF6B00)))
+                    : const Icon(Icons.shopping_bag_rounded, size: 46, color: Color(0xFFFF6B00)),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text('${p['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(color: const Color(0xFFE11D48), borderRadius: BorderRadius.circular(99)),
+                  child: const Text('۱۳٪', style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w900)),
+                ),
+                const Spacer(),
+                Text(faFormatInt(orig), style: const TextStyle(decoration: TextDecoration.lineThrough, fontSize: 10, color: Color(0xFF94A3B8))),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text('${faFormatInt(price)} تومان', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _productGridCard(KaraColors c, String baseUrl, Map<String, dynamic> p) {
+    final img = _imgUrl(baseUrl, p);
+    final price = int.tryParse('${p['price'] ?? 0}') ?? 0;
+    return GestureDetector(
+      onTap: () => _openProduct(p),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: c.cardBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                child: img.isNotEmpty
+                    ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(img, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag_rounded, size: 42, color: Color(0xFFFF6B00))))
+                    : const Icon(Icons.shopping_bag_rounded, size: 42, color: Color(0xFFFF6B00)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('${p['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary)),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${faFormatInt(price)} ت', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.2, fontWeight: FontWeight.w900, color: Color(0xFFFF6B00))),
+                ),
+                GestureDetector(
+                  onTap: () => _addToCart(p),
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: const BoxDecoration(color: Color(0xFFFF6B00), shape: BoxShape.circle),
+                    child: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================== TAB 1: CATEGORIES
+  Widget _buildCategories(KaraColors c) {
+    final activeNode = kKaraPayCategoryTree[_catRailIdx.clamp(0, kKaraPayCategoryTree.length - 1)];
+    return Column(
+      key: const ValueKey('kp_cats'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(99), border: Border.all(color: c.cardBorder)),
+            child: Row(
+              children: [
+                Icon(Icons.search_rounded, color: c.textSecondary, size: 20),
+                const SizedBox(width: 8),
+                Text('جستجو در دسته‌بندی‌های کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textSecondary)),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: Row(
+            children: [
+              // Right vertical rail (in RTL, first child is right!)
+              Container(
+                width: 96,
+                color: c.surface,
+                child: ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 100),
+                  itemCount: kKaraPayCategoryTree.length,
+                  itemBuilder: (_, i) {
+                    final node = kKaraPayCategoryTree[i];
+                    final sel = i == _catRailIdx;
+                    return GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _catRailIdx = i);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+                        decoration: BoxDecoration(
+                          color: sel ? c.bg : c.surface,
+                          border: Border(right: BorderSide(color: sel ? node.color : Colors.transparent, width: 3)),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(node.icon, size: 22, color: sel ? node.color : c.textSecondary),
+                            const SizedBox(height: 5),
+                            Text(
+                              node.label,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.2, fontWeight: sel ? FontWeight.w900 : FontWeight.w600, color: sel ? node.color : c.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              // Left accordion panel
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 110),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text('همه محصولات ${activeNode.label} ‹', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: activeNode.color)),
+                    ),
+                    ...activeNode.groups.map((g) {
+                      final title = '${g['title']}';
+                      final key = '${activeNode.key}:$title';
+                      final open = _expandedGroups.contains(key) || activeNode.groups.first == g;
+                      final items = (g['items'] as List).map((e) => '$e').toList();
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
+                        child: Column(
+                          children: [
+                            ListTile(
+                              dense: true,
+                              title: Text(title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                              trailing: Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: c.textSecondary),
+                              onTap: () {
+                                setState(() {
+                                  if (_expandedGroups.contains(key)) {
+                                    _expandedGroups.remove(key);
+                                  } else {
+                                    _expandedGroups.add(key);
+                                  }
+                                });
+                              },
+                            ),
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 220),
+                              child: !open
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                                      child: Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: items.map((it) => ActionChip(
+                                              label: Text(it, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.8, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                              backgroundColor: c.surface,
+                                              side: BorderSide(color: c.cardBorder),
+                                              onPressed: () {
+                                                _searchCtrl.text = it;
+                                                setState(() => _tab = 0);
+                                              },
+                                            )).toList(),
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    if (_apiCategories.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text('دسته‌های ثبت‌شده فروشگاه (${faFormatInt(_apiCategories.length)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ============================================================== TAB 2: CART
+  Widget _buildCart(KaraColors c) {
+    final subtotal = _cart.fold(0, (s, e) => s + e.lineTotal);
+    final savings = _cart.fold(0, (s, e) => s + e.lineDiscount);
+    return Column(
+      key: const ValueKey('kp_cart'),
+      children: [
+        AppBar(
+          backgroundColor: c.surface,
+          automaticallyImplyLeading: false,
+          centerTitle: true,
+          title: Text('سبد خرید (${faFormatInt(_cartCount)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+        ),
+        Expanded(
+          child: _cart.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 90,
+                        height: 90,
+                        decoration: BoxDecoration(color: const Color(0xFFFF6B00).withValues(alpha: 0.12), shape: BoxShape.circle),
+                        child: const Icon(Icons.shopping_cart_outlined, size: 46, color: Color(0xFFFF6B00)),
+                      ).animate().scale(begin: const Offset(0.85, 0.85), end: const Offset(1, 1), curve: Curves.easeOutBack),
+                      const SizedBox(height: 14),
+                      Text('سبد خرید شما خالی است!', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                      const SizedBox(height: 6),
+                      Text('برای مشاهده محصولات شگفت‌انگیز به صفحه خانه بروید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),
+                      const SizedBox(height: 16),
+                      OutlinedButton(
+                        onPressed: () => setState(() => _tab = 0),
+                        style: OutlinedButton.styleFrom(side: const BorderSide(color: Color(0xFFFF6B00)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        child: const Text('بازگشت به فروشگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w800, color: Color(0xFFFF6B00))),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 120),
+                  children: [
+                    ..._cart.asMap().entries.map((entry) {
+                      final i = entry.key;
+                      final it = entry.value;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                              child: it.image.isNotEmpty
+                                  ? Image.network(it.image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag_rounded, color: Color(0xFFFF6B00)))
+                                  : const Icon(Icons.shopping_bag_rounded, color: Color(0xFFFF6B00)),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                                  if (it.variant.isNotEmpty) Text(it.variant, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
+                                  const SizedBox(height: 6),
+                                  Text('${faFormatInt(it.lineTotal)} تومان', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFFF6B00))),
+                                ],
+                              ),
+                            ),
+                            Column(
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.add_circle_rounded, color: Color(0xFFFF6B00)),
+                                  onPressed: () => setState(() => it.qty++),
+                                ),
+                                Text(faFormatInt(it.qty), style: TextStyle(fontWeight: FontWeight.w900, color: c.textPrimary)),
+                                IconButton(
+                                  icon: Icon(it.qty > 1 ? Icons.remove_circle_outline_rounded : Icons.delete_outline_rounded, color: c.danger),
+                                  onPressed: () => setState(() {
+                                    if (it.qty > 1) {
+                                      it.qty--;
+                                    } else {
+                                      _cart.removeAt(i);
+                                    }
+                                  }),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
+                      child: Column(
+                        children: [
+                          if (savings > 0)
+                            Row(
+                              children: [
+                                Text('سود شما از این خرید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),
+                                const Spacer(),
+                                Text('${faFormatInt(savings)} تومان', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF10B981))),
+                              ],
+                            ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Text('جمع سبد خرید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                              const Spacer(),
+                              Text('${faFormatInt(subtotal)} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          FilledButton.icon(
+                            onPressed: () async {
+                              final ok = await Navigator.of(context).push<bool>(
+                                MaterialPageRoute(
+                                  builder: (_) => KaraPayCheckoutScreen(
+                                    items: List<KaraPayCartItem>.from(_cart),
+                                    onSuccess: () => setState(() => _cart.clear()),
+                                  ),
+                                ),
+                              );
+                              if (ok == true && mounted) {
+                                _load();
+                                setState(() => _tab = 4);
+                              }
+                            },
+                            icon: const Icon(Icons.local_shipping_rounded, size: 20),
+                            label: const Text('ادامه و انتخاب پست / تیپاکس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900)),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFFF6B00),
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  // ============================================================== TAB 3: SUPPORT & FAQ
+  Widget _buildSupport(KaraColors c) => ListView(
+        key: const ValueKey('kp_support'),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+        children: [
+          Row(
+            children: [
+              const KaraPayLogo(size: 36, showBorderGlow: false),
+              const SizedBox(width: 10),
+              Text('پشتیبانی کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 17, fontWeight: FontWeight.w900, color: c.textPrimary)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF3B82F6)]),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.headset_mic_rounded, color: Colors.white, size: 32),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('برای کدام سفارش نیاز به راهنمایی دارید؟', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w900, color: Colors.white)),
+                      const SizedBox(height: 3),
+                      Text('روی دکمه زیر بزنید تا مستقیماً با پشتیبانی در ارتباط باشید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.8, color: Colors.white.withValues(alpha: 0.85))),
+                    ],
+                  ),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pushNamed('/tickets'),
+                  style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF4F46E5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
+                  child: const Text('تیکت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text('پرسش‌های متداول', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+          const SizedBox(height: 10),
+          ...kKaraPayFaqs.map((faq) => Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
+                child: ExpansionTile(
+                  shape: const Border(),
+                  title: Text(faq['q']!, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.8, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  children: [
+                    Text(faq['a']!, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, height: 1.7, color: c.textSecondary)),
+                  ],
+                ),
+              )),
+        ],
+      );
+
+  // ============================================================== TAB 4: PROFILE
+  Widget _buildProfile(KaraColors c) {
+    final app = context.watch<AppProvider>();
+    final preparing = _orders.where((o) => const {'preparing', 'pending_review', 'pending', 'paid'}.contains('${o['status']}')).length;
+    final shipped = _orders.where((o) => '${o['status']}' == 'shipped').length;
+    final delivered = _orders.where((o) => const {'delivered', 'active', 'completed'}.contains('${o['status']}')).length;
+    final cancelled = _orders.where((o) => const {'cancelled', 'rejected', 'returned'}.contains('${o['status']}')).length;
+
+    return ListView(
+      key: const ValueKey('kp_profile'),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+      children: [
+        // User info header
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.cardBorder)),
+          child: Row(
+            children: [
+              const KaraPayLogo(size: 52, showBorderGlow: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(app.displayName, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                    Text(app.phone ?? 'کاربر کارا پی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(context).pushNamed('/notifications'),
+                icon: Icon(Icons.notifications_outlined, color: c.textPrimary),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Order status counters (exact Digikala look!)
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.cardBorder)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('سفارش‌های من', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _orderStatTile('جاری', preparing, Icons.inventory_2_rounded, const Color(0xFF0EA5E9)),
+                  _orderStatTile('ارسال‌شده', shipped, Icons.local_shipping_rounded, const Color(0xFFFF6B00)),
+                  _orderStatTile('تحویل‌شده', delivered, Icons.check_circle_rounded, const Color(0xFF10B981)),
+                  _orderStatTile('لغو/مرجوعی', cancelled, Icons.cancel_rounded, const Color(0xFFEF4444)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Recent Orders list with tracking code
+        if (_orders.isNotEmpty) ...[
+          Text('آخرین سفارش‌ها', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+          const SizedBox(height: 8),
+          ..._orders.take(10).map((o) => Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text('${o['code'] ?? '#${o['id']}'}', style: const TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFFF6B00))),
+                        const Spacer(),
+                        Text('${faFormatInt(int.tryParse('${o['total'] ?? o['price'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text('${o['shipping_label'] ?? o['title'] ?? 'سفارش کارا پی'}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                    if ('${o['tracking_code'] ?? ''}'.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text('کد رهگیری پست/تیپاکس: ${o['tracking_code']}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+                    ],
+                  ],
+                ),
+              )),
+          const SizedBox(height: 6),
+        ],
+        // Quick menu rows
+        Container(
+          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.cardBorder)),
+          child: Column(
+            children: [
+              _menuRow(c, Icons.storefront_rounded, 'مدیریت فروشگاه کارا پی (ثبت محصول)', const Color(0xFFFF6B00), () => Navigator.of(context).pushNamed('/my-shop')),
+              Divider(height: 1, color: c.cardBorder),
+              _menuRow(c, Icons.account_balance_wallet_rounded, 'کیف پول و شارژ اعتبار', const Color(0xFF10B981), () {
+                Navigator.pop(context);
+                context.read<AppProvider>().goTab(2);
+              }),
+              Divider(height: 1, color: c.cardBorder),
+              _menuRow(c, Icons.support_agent_rounded, 'پشتیبانی و پیگیری مرسوله', const Color(0xFF4F46E5), () => setState(() => _tab = 3)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _orderStatTile(String label, int count, IconData icon, Color color) => Column(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+                child: Icon(icon, color: color, size: 24),
+              ),
+              if (count > 0)
+                Positioned(
+                  top: -5,
+                  left: -5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(99)),
+                    child: Text(faFormatInt(count), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: KaraColors.of(context).textPrimary)),
+        ],
+      );
+
+  Widget _menuRow(KaraColors c, IconData icon, String title, Color color, VoidCallback onTap) => ListTile(
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
+          child: Icon(icon, color: color, size: 20),
+        ),
+        title: Text(title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+        trailing: Icon(Icons.chevron_left_rounded, color: c.textSecondary),
+        onTap: onTap,
+      );
 }

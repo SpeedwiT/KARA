@@ -1434,11 +1434,16 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
     try {
       final res = await context.read<AppProvider>().api.get('/api/wallet');
       final raw = (res['methods'] as List?)?.map((e) => '$e'.toLowerCase()).toList() ?? [];
+      final cards = (res['cards'] as List?) ?? const [];
+      if (cards.isNotEmpty && !raw.contains('card') && !raw.contains('card_to_card')) {
+        raw.add('card');
+      }
       final bal = int.tryParse('${res['balance'] ?? 0}') ?? 0;
       const meta = <String, Map<String, dynamic>>{
         'zarinpal': {'name': 'زرین‌پال', 'icon': Icons.account_balance_rounded, 'color': Color(0xFFD97706)},
         'cubepay': {'name': 'کیوبی‌پی', 'icon': Icons.credit_card_rounded, 'color': Color(0xFF06B6D4)},
         'card': {'name': 'کارت به کارت', 'icon': Icons.payments_rounded, 'color': Color(0xFF10B981)},
+        'card_to_card': {'name': 'کارت به کارت', 'icon': Icons.payments_rounded, 'color': Color(0xFF10B981)},
         'nowpayments': {'name': 'ارز دیجیتال خودکار', 'icon': Icons.currency_bitcoin_rounded, 'color': Color(0xFFF59E0B)},
         'crypto': {'name': 'ارز دیجیتال خودکار', 'icon': Icons.currency_bitcoin_rounded, 'color': Color(0xFFF59E0B)},
         'cafebazaar': {'name': 'کافه بازار', 'icon': Icons.storefront_rounded, 'color': Color(0xFF16A34A)},
@@ -1447,7 +1452,9 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
       final list = <Map<String, dynamic>>[];
       final seen = <String>{};
       for (final m in raw) {
-        final key = m == 'crypto' ? 'nowpayments' : m;
+        final key = m == 'crypto'
+            ? 'nowpayments'
+            : (m == 'card_to_card' ? 'card' : m);
         if (seen.contains(key) || !meta.containsKey(m)) continue;
         seen.add(key);
         list.add({'id': key, ...meta[m]!});

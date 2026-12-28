@@ -438,9 +438,9 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: () => _openRoute('/rates'),
       ),
       _ServiceTileData(
-        label: 'فروشگاه',
-        icon: Icons.local_mall_rounded,
-        color: const Color(0xFFEC4899),
+        label: 'کارا پی',
+        icon: Icons.shopping_bag_rounded,
+        color: const Color(0xFFFF6B00),
         onTap: () => _openRoute('/shop'),
       ),
     ];
