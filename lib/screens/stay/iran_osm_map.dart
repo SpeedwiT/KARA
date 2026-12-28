@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:http/http.dart' as http;
+import '../../services/location_service.dart';
 import 'iran_locations.dart';
 
 class IranPickedLocation {
@@ -52,6 +53,9 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
   bool _satellite = false;
   bool _dragging = false;
   bool _geocoding = false;
+  bool _locating = false;
+  double? _gpsLat;
+  double? _gpsLng;
   double _pinchScale = 1.0;
   double _lastScale = 1.0;
   Offset _lastFocal = Offset.zero;
@@ -65,10 +69,97 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
   @override
   void initState() {
     super.initState();
-    _lat = widget.initialLat.clamp(24.5, 40.0);
-    _lng = widget.initialLng.clamp(43.5, 63.5);
-    _zoom = widget.initialZoom.clamp(5, 18);
-    _scheduleReverseGeocode(immediate: true);
+    final locSvc = KaraLocationService.instance;
+    final isDefaultRamsar = (widget.initialLat - 36.9022).abs() < 0.001 &&
+        (widget.initialLng - 50.6584).abs() < 0.001;
+    if (isDefaultRamsar && locSvc.hasLocation) {
+      _lat = locSvc.lastLat!;
+      _lng = locSvc.lastLng!;
+      _gpsLat = locSvc.lastLat;
+      _gpsLng = locSvc.lastLng;
+      _zoom = 15;
+      if (locSvc.lastProvince.isNotEmpty) _detectedProvince = locSvc.lastProvince;
+      if (locSvc.lastCity.isNotEmpty) _detectedCity = locSvc.lastCity;
+      _detectedNeighborhood = locSvc.lastNeighborhood;
+      _scheduleReverseGeocode(immediate: true);
+    } else {
+      _lat = widget.initialLat.clamp(-80.0, 80.0);
+      _lng = widget.initialLng.clamp(-180.0, 180.0);
+      _zoom = widget.initialZoom.clamp(5, 18);
+      if (locSvc.hasLocation) {
+        _gpsLat = locSvc.lastLat;
+        _gpsLng = locSvc.lastLng;
+      }
+      _scheduleReverseGeocode(immediate: true);
+      if (isDefaultRamsar) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _goToMyLocation(silent: true));
+      }
+    }
+  }
+
+  Future<void> _goToMyLocation({bool silent = false}) async {
+    if (_locating || !mounted) return;
+    setState(() => _locating = true);
+    final res = await KaraLocationService.instance.ensurePermissionAndFetch(
+      promptIfNeeded: true,
+      forceRefresh: !silent,
+    );
+    if (!mounted) return;
+    setState(() => _locating = false);
+
+    if (res.isOk) {
+      setState(() {
+        _gpsLat = res.lat;
+        _gpsLng = res.lng;
+        _lat = res.lat!;
+        _lng = res.lng!;
+        _zoom = 15;
+        if (res.province.isNotEmpty) _detectedProvince = res.province;
+        if (res.city.isNotEmpty) _detectedCity = res.city;
+        if (res.neighborhood.isNotEmpty) _detectedNeighborhood = res.neighborhood;
+      });
+      widget.onLocationChanged(IranPickedLocation(
+        lat: _lat,
+        lng: _lng,
+        province: _detectedProvince,
+        city: _detectedCity,
+        neighborhood: _detectedNeighborhood,
+      ));
+      _scheduleReverseGeocode(immediate: true);
+      if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('موقعیت دقیق شما روی نقشه مشخص شد.'),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!silent && res.message != null) {
+      final canOpenSettings = res.status == KaraLocationStatus.serviceDisabled ||
+          res.status == KaraLocationStatus.deniedForever;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res.message!),
+          behavior: SnackBarBehavior.floating,
+          action: canOpenSettings
+              ? SnackBarAction(
+                  label: 'تنظیمات',
+                  onPressed: () {
+                    if (res.status == KaraLocationStatus.serviceDisabled) {
+                      KaraLocationService.instance.openLocationSettings();
+                    } else {
+                      KaraLocationService.instance.openAppSettings();
+                    }
+                  },
+                )
+              : null,
+        ),
+      );
+    }
   }
 
   @override
@@ -94,8 +185,8 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
     final cx = _lonToWorldX(_lng, _zoom) - delta.dx;
     final cy = _latToWorldY(_lat, _zoom) - delta.dy;
     setState(() {
-      _lng = _worldXToLon(cx, _zoom).clamp(43.5, 63.5);
-      _lat = _worldYToLat(cy, _zoom).clamp(24.5, 40.0);
+      _lng = _worldXToLon(cx, _zoom).clamp(-180.0, 180.0);
+      _lat = _worldYToLat(cy, _zoom).clamp(-80.0, 80.0);
     });
   }
 
@@ -296,7 +387,46 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
                     children: [
                       Transform.scale(
                         scale: _pinchScale,
-                        child: Stack(children: tiles),
+                        child: Stack(
+                          children: [
+                            ...tiles,
+                            if (_gpsLat != null && _gpsLng != null)
+                              Positioned(
+                                left: _lonToWorldX(_gpsLng!, _zoom) - topLeftX - 16,
+                                top: _latToWorldY(_gpsLat!, _zoom) - topLeftY - 16,
+                                width: 32,
+                                height: 32,
+                                child: IgnorePointer(
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Container(
+                                        width: 30,
+                                        height: 30,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: const Color(0xFF2563EB).withValues(alpha: 0.22),
+                                        ),
+                                      )
+                                          .animate(onPlay: (c) => c.repeat())
+                                          .scale(begin: const Offset(0.7, 0.7), end: const Offset(1.35, 1.35), duration: 1400.ms)
+                                          .fadeOut(duration: 1400.ms),
+                                      Container(
+                                        width: 14,
+                                        height: 14,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: const Color(0xFF2563EB),
+                                          border: Border.all(color: Colors.white, width: 2.5),
+                                          boxShadow: [BoxShadow(color: const Color(0xFF2563EB).withValues(alpha: 0.55), blurRadius: 8)],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                       // Animated center red pin (lifts when dragging, bounces on drop)
                       Center(
@@ -354,14 +484,11 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
                               active: _satellite,
                             ),
                             const SizedBox(height: 6),
-                            _mapBtn(Icons.my_location_rounded, () {
-                              setState(() {
-                                _lat = 35.6892;
-                                _lng = 51.3890;
-                                _zoom = 11;
-                              });
-                              _scheduleReverseGeocode(immediate: true);
-                            }),
+                            _mapBtn(
+                              _locating ? Icons.hourglass_top_rounded : Icons.my_location_rounded,
+                              () => _goToMyLocation(silent: false),
+                              active: _gpsLat != null,
+                            ),
                           ],
                         ),
                       ),

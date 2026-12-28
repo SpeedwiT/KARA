@@ -29,6 +29,7 @@ dependencies:
 
   # UI
   url_launcher: ^6.3.0
+  geolocator: ^12.0.0
   package_info_plus: ^8.0.2
   cupertino_icons: ^1.0.8
   flutter_animate: ^4.5.0

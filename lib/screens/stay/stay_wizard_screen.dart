@@ -314,14 +314,18 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
       if (ownershipDoc) {
         final x = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1400, imageQuality: 80);
         if (x != null) {
-          final res = await api.uploadFile('/api/forms/upload', 'file', x.path);
+          final bytes = await x.readAsBytes();
+          final fname = x.name.isNotEmpty ? x.name : 'doc.jpg';
+          final res = await api.uploadBytes('/api/forms/upload', 'file', bytes, filename: fname);
           final url = '${res['url'] ?? ''}';
           if (url.isNotEmpty && mounted) setState(() => _ownershipDocUrl = url);
         }
       } else {
         final xs = await picker.pickMultiImage(maxWidth: 1400, imageQuality: 78);
         for (final x in xs.take(15 - _images.length)) {
-          final res = await api.uploadFile('/api/forms/upload', 'file', x.path);
+          final bytes = await x.readAsBytes();
+          final fname = x.name.isNotEmpty ? x.name : 'stay.jpg';
+          final res = await api.uploadBytes('/api/forms/upload', 'file', bytes, filename: fname);
           final url = '${res['url'] ?? ''}';
           if (url.isNotEmpty && mounted) setState(() => _images.add(url));
         }
@@ -528,13 +532,13 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
     setState(() => _submitting = true);
     try {
       final api = context.read<AppProvider>().api;
-      final basePrice = int.tryParse(_basePriceCtrl.text.replaceAll(',', '').trim()) ?? 0;
+      final basePrice = _parseFaInt(_basePriceCtrl.text);
       final seasonal = <String, dynamic>{};
       for (final s in kStaySeasons) {
         seasonal[s] = {
-          'mid': int.tryParse(_seasonCtrls[s]!['mid']!.text.replaceAll(',', '').trim()) ?? basePrice,
-          'wknd': int.tryParse(_seasonCtrls[s]!['wknd']!.text.replaceAll(',', '').trim()) ?? basePrice,
-          'peak': int.tryParse(_seasonCtrls[s]!['peak']!.text.replaceAll(',', '').trim()) ?? basePrice,
+          'mid': _parseFaInt(_seasonCtrls[s]!['mid']!.text, fallback: basePrice),
+          'wknd': _parseFaInt(_seasonCtrls[s]!['wknd']!.text, fallback: basePrice),
+          'peak': _parseFaInt(_seasonCtrls[s]!['peak']!.text, fallback: basePrice),
         };
       }
       final amenityNotes = <String, String>{};
@@ -577,7 +581,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           'check_in_to': _checkInTo,
           'check_in_24h': _checkInTo == 'نامحدود',
           'check_out_time': _checkOut,
-          'nowruz_rate': int.tryParse(_nowruzCtrl.text.replaceAll(',', '').trim()) ?? basePrice,
+          'nowruz_rate': _parseFaInt(_nowruzCtrl.text, fallback: basePrice),
           'seasonal_rates': seasonal,
           'discounts': {'mid_term_percent': _midTermDiscount, 'long_term_percent': _longTermDiscount},
           'safety_items': _safety.toList(),
@@ -934,7 +938,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
               ],
             ),
           ),
-          _selectTile('استان (۳۱ استان ایران)', _province, Icons.map_outlined, () {
+          _selectTile('استان', _province, Icons.map_outlined, () {
             _pickFromList(
               title: 'انتخاب استان',
               items: kIranProvinces,
@@ -1304,88 +1308,66 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
               ],
             ),
           ),
-          _chipPickerCard(
+          _modalSelectorCard(
             title: 'فضای اقامتگاه',
             subtitle: 'میزان دسترسی مهمان به کل فضا یا بخشی از آن',
             icon: Icons.roofing_rounded,
             color: const Color(0xFFF59E0B),
             items: kStaySpaceTypes,
+            itemSubtitles: const {
+              'دربست': 'کل فضای اقامتگاه منحصراً در اختیار مهمان است',
+              'نیمه دربست': 'بخش اصلی اختصاصی و حیاط یا ورودی مشترک',
+              'اتاق خصوصی': 'اتاق اختصاصی با برخی فضاهای عمومی مشترک',
+              'اتاق مشترک': 'اتاق اشتراکی مشابه هاستل یا اقامتگاه گروهی',
+            },
+            itemIcons: const {
+              'دربست': Icons.home_rounded,
+              'نیمه دربست': Icons.meeting_room_rounded,
+              'اتاق خصوصی': Icons.bed_rounded,
+              'اتاق مشترک': Icons.group_rounded,
+            },
             selected: _spaceType,
             onSelected: (v) => setState(() => _spaceType = v),
           ),
-          _card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(color: const Color(0xFF8B5CF6).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.villa_rounded, size: 20, color: Color(0xFF8B5CF6)),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('نوع اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
-                          Text(kindLabel.isEmpty ? 'از ۱۳ نوع اقامتگاه انتخاب کنید' : 'انتخاب‌شده: $kindLabel', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B))),
-                        ],
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () {
-                        final labels = kStayKinds.map((e) => e['label']!).toList();
-                        _pickFromList(
-                          title: 'انتخاب نوع اقامتگاه',
-                          items: labels,
-                          selected: kindLabel,
-                          onSelected: (lbl) {
-                            final found = kStayKinds.firstWhere((e) => e['label'] == lbl, orElse: () => kStayKinds.first);
-                            setState(() => _kind = found['key']!);
-                          },
-                        );
-                      },
-                      icon: const Icon(Icons.list_rounded, size: 17),
-                      label: const Text('همه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: kStayKinds.take(6).map((k) {
-                    final sel = _kind == k['key'];
-                    return GestureDetector(
-                      onTap: () => setState(() => _kind = k['key']!),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: sel ? const Color(0xFF8B5CF6) : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(color: sel ? const Color(0xFF8B5CF6) : const Color(0xFFCBD5E1)),
-                        ),
-                        child: Text(
-                          k['label']!,
-                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF334155)),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
+          _modalSelectorCard(
+            title: 'نوع اقامتگاه',
+            subtitle: 'از ۱۳ نوع اقامتگاه انتخاب کنید',
+            icon: Icons.villa_rounded,
+            color: const Color(0xFF8B5CF6),
+            items: kStayKinds.map((e) => e['label']!).toList(),
+            itemIcons: const {
+              'ویلایی': Icons.villa_rounded,
+              'آپارتمان': Icons.apartment_rounded,
+              'سوئیت': Icons.single_bed_rounded,
+              'خانه روستایی': Icons.cottage_rounded,
+              'کلبه': Icons.cabin_rounded,
+              'اقامتگاه بومگردی': Icons.eco_rounded,
+              'هتل آپارتمان': Icons.hotel_rounded,
+              'مهمان‌خانه': Icons.house_rounded,
+              'چادر / خیمه': Icons.holiday_village_rounded,
+              'هاستل': Icons.groups_rounded,
+            },
+            selected: kindLabel,
+            onSelected: (lbl) {
+              final found = kStayKinds.firstWhere((e) => e['label'] == lbl, orElse: () => kStayKinds.first);
+              setState(() => _kind = found['key']!);
+            },
           ),
-          _chipPickerCard(
+          _modalSelectorCard(
             title: 'منطقه اقامتگاه',
             subtitle: 'بافت و آب‌وهوای محیط اطراف اقامتگاه',
             icon: Icons.terrain_rounded,
             color: const Color(0xFF10B981),
             items: kStayRegions,
+            itemIcons: const {
+              'ساحلی': Icons.beach_access_rounded,
+              'جنگلی': Icons.forest_rounded,
+              'ییلاقی': Icons.landscape_rounded,
+              'بیابانی': Icons.wb_sunny_rounded,
+              'شهری': Icons.location_city_rounded,
+              'حومه شهر': Icons.home_work_rounded,
+              'روستایی': Icons.agriculture_rounded,
+            },
             selected: _region,
             onSelected: (v) => setState(() => _region = v),
           ),
@@ -2155,7 +2137,7 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
         ];
 
       case 11: // Step 12: Multi-night Discounts
-        final baseNum = int.tryParse(_basePriceCtrl.text.replaceAll(',', '').trim()) ?? 0;
+        final baseNum = _parseFaInt(_basePriceCtrl.text);
         return [
           Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -2442,12 +2424,24 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
               ],
             ),
           ),
-          _chipPickerCard(
+          _modalSelectorCard(
             title: 'نوع مدرک مالکیت',
             subtitle: 'ابتدا نوع مدرک خود را انتخاب کنید (اختیاری)',
             icon: Icons.badge_rounded,
             color: const Color(0xFFF59E0B),
             items: const ['سند مالکیت', 'قولنامه معتبر', 'اجاره‌نامه با حق واگذاری', 'وکالت‌نامه'],
+            itemIcons: const {
+              'سند مالکیت': Icons.verified_user_rounded,
+              'قولنامه معتبر': Icons.description_rounded,
+              'اجاره‌نامه با حق واگذاری': Icons.assignment_rounded,
+              'وکالت‌نامه': Icons.gavel_rounded,
+            },
+            itemSubtitles: const {
+              'سند مالکیت': 'سند رسمی تک‌برگ یا منگوله‌دار به نام مالک',
+              'قولنامه معتبر': 'مبایعه‌نامه یا قولنامه با کد رهگیری',
+              'اجاره‌نامه با حق واگذاری': 'اجاره‌نامه رسمی همراه با اجازه اجاره به غیر',
+              'وکالت‌نامه': 'وکالت‌نامه محضری معتبر از مالک',
+            },
             selected: _ownershipType,
             onSelected: (v) => setState(() => _ownershipType = _ownershipType == v ? '' : v),
           ),
@@ -2889,6 +2883,334 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
         ],
       );
 
+  Future<void> _showAnimatedOptionsSheet({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required List<String> items,
+    required String selected,
+    required ValueChanged<String> onSelected,
+    Map<String, String>? itemSubtitles,
+    Map<String, IconData>? itemIcons,
+  }) async {
+    final searchCtrl = TextEditingController();
+    final showSearch = items.length > 7;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final q = searchCtrl.text.trim();
+          final filtered = q.isEmpty ? items : items.where((e) => e.contains(q)).toList();
+          final maxH = MediaQuery.of(ctx).size.height * (showSearch ? 0.78 : 0.62);
+          return Container(
+            constraints: BoxConstraints(maxHeight: maxH),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 28, offset: Offset(0, -6))],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 44,
+                  height: 4.5,
+                  decoration: BoxDecoration(color: const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 14, 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(icon, color: color, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                            const SizedBox(height: 2),
+                            Text(subtitle, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Color(0xFF64748B))),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: const BoxDecoration(color: Color(0xFFF1F5F9), shape: BoxShape.circle),
+                          child: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF475569)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (showSearch)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: TextField(
+                      controller: searchCtrl,
+                      onChanged: (_) => setS(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'جستجو در گزینه‌ها...',
+                        hintStyle: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12.5, color: Color(0xFF94A3B8)),
+                        prefixIcon: Icon(Icons.search_rounded, color: color),
+                        filled: true,
+                        fillColor: const Color(0xFFF1F5F9),
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      ),
+                    ),
+                  ),
+                const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final it = filtered[i];
+                      final isSel = it == selected;
+                      final sub = itemSubtitles?[it];
+                      final itIcon = itemIcons?[it] ?? icon;
+                      return GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onSelected(it);
+                          Navigator.pop(ctx);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                          decoration: BoxDecoration(
+                            gradient: isSel
+                                ? LinearGradient(
+                                    colors: [color.withValues(alpha: 0.14), color.withValues(alpha: 0.04)],
+                                    begin: Alignment.topRight,
+                                    end: Alignment.bottomLeft,
+                                  )
+                                : null,
+                            color: isSel ? null : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isSel ? color : const Color(0xFFE2E8F0),
+                              width: isSel ? 1.6 : 1,
+                            ),
+                            boxShadow: isSel
+                                ? [BoxShadow(color: color.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4))]
+                                : const [],
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: isSel ? color : Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: isSel ? color : const Color(0xFFE2E8F0)),
+                                ),
+                                child: Icon(itIcon, size: 19, color: isSel ? Colors.white : color),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      it,
+                                      style: TextStyle(
+                                        fontFamily: 'Poppins',
+                                        fontFamilyFallback: const ['Shabnam'],
+                                        fontSize: 13.5,
+                                        fontWeight: isSel ? FontWeight.w900 : FontWeight.w700,
+                                        color: const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    if (sub != null && sub.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        sub,
+                                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B)),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              AnimatedScale(
+                                duration: const Duration(milliseconds: 220),
+                                scale: isSel ? 1.0 : 0.85,
+                                child: isSel
+                                    ? Icon(Icons.check_circle_rounded, color: color, size: 24)
+                                    : const Icon(Icons.radio_button_unchecked_rounded, color: Color(0xFFCBD5E1), size: 22),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                          .animate(delay: Duration(milliseconds: (i * 38).clamp(0, 280)))
+                          .fadeIn(duration: 240.ms)
+                          .slideY(begin: 0.14, end: 0, curve: Curves.easeOutCubic);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _modalSelectorCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required List<String> items,
+    required String selected,
+    required ValueChanged<String> onSelected,
+    Map<String, String>? itemSubtitles,
+    Map<String, IconData>? itemIcons,
+  }) {
+    final hasValue = selected.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            _showAnimatedOptionsSheet(
+              title: title,
+              subtitle: subtitle,
+              icon: icon,
+              color: color,
+              items: items,
+              selected: selected,
+              onSelected: onSelected,
+              itemSubtitles: itemSubtitles,
+              itemIcons: itemIcons,
+            );
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              gradient: hasValue
+                  ? LinearGradient(
+                      colors: [color.withValues(alpha: 0.08), Colors.white],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    )
+                  : null,
+              color: hasValue ? null : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: hasValue ? color.withValues(alpha: 0.55) : const Color(0xFFE2E8F0),
+                width: hasValue ? 1.5 : 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: hasValue ? color.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 260),
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: hasValue ? color : color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: hasValue
+                        ? [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))]
+                        : const [],
+                  ),
+                  child: Icon(
+                    hasValue ? (itemIcons?[selected] ?? icon) : icon,
+                    size: 22,
+                    color: hasValue ? Colors.white : color,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                      ),
+                      const SizedBox(height: 3),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        child: hasValue
+                            ? Row(
+                                key: ValueKey(selected),
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check_circle_rounded, size: 13.5, color: color),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      selected,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: color),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Text(
+                                subtitle,
+                                key: const ValueKey('empty'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF64748B)),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: hasValue ? color.withValues(alpha: 0.14) : const Color(0xFFF1F5F9),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: hasValue ? color : const Color(0xFF475569)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _chipPickerCard({
     required String title,
     required String subtitle,
@@ -3244,8 +3566,8 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           TextField(
             controller: ctrl,
             keyboardType: TextInputType.number,
-            textDirection: TextDirection.ltr,
-            textAlign: TextAlign.left,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.right,
             inputFormatters: [_StayThousandsFormatter()],
             style: const TextStyle(
               fontFamily: 'Poppins',
@@ -3253,21 +3575,47 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
               fontSize: 14.5,
               fontWeight: FontWeight.w800,
               color: Color(0xFF0F172A),
+              letterSpacing: 0.4,
             ),
             decoration: InputDecoration(
-              hintText: '0',
-              suffixText: 'تومان',
-              suffixStyle: const TextStyle(
+              hintText: 'مبلغ را وارد کنید',
+              hintStyle: const TextStyle(
                 fontFamily: 'Poppins',
                 fontFamilyFallback: ['Shabnam'],
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF64748B),
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF94A3B8),
               ),
+              suffixIcon: Container(
+                margin: const EdgeInsets.only(left: 8, top: 6, bottom: 6, right: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'تومان',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontFamilyFallback: ['Shabnam'],
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF475569),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              suffixIconConstraints: const BoxConstraints(minHeight: 32, minWidth: 56),
               filled: true,
               fillColor: const Color(0xFFF8FAFC),
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.6)),
@@ -3413,6 +3761,33 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
   }
 }
 
+int _parseFaInt(String raw, {int fallback = 0}) {
+  final ascii = raw
+      .replaceAll('۰', '0')
+      .replaceAll('۱', '1')
+      .replaceAll('۲', '2')
+      .replaceAll('۳', '3')
+      .replaceAll('۴', '4')
+      .replaceAll('۵', '5')
+      .replaceAll('۶', '6')
+      .replaceAll('۷', '7')
+      .replaceAll('۸', '8')
+      .replaceAll('۹', '9')
+      .replaceAll(RegExp(r'[^0-9]'), '');
+  if (ascii.isEmpty) return fallback;
+  return int.tryParse(ascii) ?? fallback;
+}
+
+String _toFaDigits(String s) {
+  const en = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  const fa = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+  var out = s;
+  for (var i = 0; i < 10; i++) {
+    out = out.replaceAll(en[i], fa[i]);
+  }
+  return out;
+}
+
 class _StayThousandsFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
@@ -3436,7 +3811,7 @@ class _StayThousandsFormatter extends TextInputFormatter {
       if (i > 0 && (normalized.length - i) % 3 == 0) buf.write(',');
       buf.write(normalized[i]);
     }
-    final formatted = buf.toString();
+    final formatted = _toFaDigits(buf.toString());
     return TextEditingValue(
       text: formatted,
       selection: TextSelection.collapsed(offset: formatted.length),

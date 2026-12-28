@@ -221,9 +221,28 @@ class KaraApiClient {
     return _decode(res);
   }
 
+  Future<Map<String, dynamic>> _put(String path, Map<String, dynamic> body) async {
+    final res = await http.put(
+      Uri.parse('$baseUrl$path'),
+      headers: _headersFor(path),
+      body: jsonEncode(body),
+    );
+    return _decode(res);
+  }
+
   Future<Map<String, dynamic>> uploadFile(String path, String field, String filePath) =>
       _postMultipart(path, const {}, [
         {'field': field, 'path': filePath},
+      ]);
+
+  Future<Map<String, dynamic>> uploadBytes(
+    String path,
+    String field,
+    List<int> bytes, {
+    String filename = 'image.jpg',
+  }) =>
+      _postMultipart(path, const {}, [
+        {'field': field, 'bytes': bytes, 'filename': filename},
       ]);
 
   Future<Map<String, dynamic>> _postMultipart(String path, Map<String, String> fields, List<Map<String, dynamic>> files) async {
@@ -363,6 +382,9 @@ class KaraApiClient {
 
   Future<Map<String, dynamic>> createClassified(Map<String, dynamic> data) async =>
       _post('/api/classifieds', data);
+
+  Future<Map<String, dynamic>> updateClassified(int id, Map<String, dynamic> data) async =>
+      _put('/api/classifieds/$id', data);
 
   Future<Map<String, dynamic>> createClassifiedPhotos(int adId, List<String> paths) async =>
       _postMultipart('/api/classifieds/$adId/photos', const {}, paths

@@ -269,6 +269,11 @@ class _DivarAdDetailScreenState extends State<DivarAdDetailScreen> {
   }
 
   void _openChat() {
+    final specs = (_ad['specs'] is Map) ? Map<String, dynamic>.from(_ad['specs'] as Map) : const <String, dynamic>{};
+    if (specs['chat_enabled'] == false) {
+      karaToast(context, 'چت برای این آگهی غیرفعال است. از طریق تماس تلفنی ارتباط بگیرید.', error: true);
+      return;
+    }
     final app = context.read<AppProvider>();
     if (!app.isLoggedIn || app.isGuest) {
       karaToast(context, 'برای چت با فروشنده ابتدا وارد حساب شوید.', error: true);

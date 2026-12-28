@@ -147,7 +147,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
                       ),
                     Expanded(
                       child: Text(
-                        selectedProv.isNotEmpty && q.isEmpty ? 'شهرهای استان $selectedProv' : 'انتخاب موقعیت مکانی (۳۱ استان)',
+                        selectedProv.isNotEmpty && q.isEmpty ? 'شهرهای استان $selectedProv' : 'انتخاب موقعیت مکانی',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
                       ),
@@ -161,7 +161,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
                   onChanged: (_) => setS(() {}),
                   style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, color: c.textPrimary),
                   decoration: InputDecoration(
-                    hintText: 'جستجو در ۳۱ استان و تمام شهرهای ایران...',
+                    hintText: 'جستجو در استان‌ها و شهرهای ایران...',
                     hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary),
                     prefixIcon: Icon(Icons.search_rounded, color: c.danger, size: 20),
                     suffixIcon: q.isNotEmpty
@@ -762,7 +762,24 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
                 )
               : ListView.builder(
                   itemCount: _myAds.length,
-                  itemBuilder: (_, i) => _DivarAdRowCard(ad: _myAds[i], baseUrl: baseUrl, showStatus: true, onTap: () => _openDetail(_myAds[i])),
+                  itemBuilder: (_, i) {
+                    final ad = _myAds[i];
+                    return _DivarAdRowCard(
+                      ad: ad,
+                      baseUrl: baseUrl,
+                      showStatus: true,
+                      onTap: () => _openDetail(ad),
+                      onEditRenew: () async {
+                        final ok = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(builder: (_) => DivarAdWizardScreen(existingAd: ad)),
+                        );
+                        if (ok == true && mounted) {
+                          _loadMyAds();
+                          _loadFeed();
+                        }
+                      },
+                    );
+                  },
                 ),
         ),
       ],
@@ -775,7 +792,14 @@ class _DivarAdRowCard extends StatelessWidget {
   final String baseUrl;
   final bool showStatus;
   final VoidCallback onTap;
-  const _DivarAdRowCard({required this.ad, required this.baseUrl, this.showStatus = false, required this.onTap});
+  final VoidCallback? onEditRenew;
+  const _DivarAdRowCard({
+    required this.ad,
+    required this.baseUrl,
+    this.showStatus = false,
+    required this.onTap,
+    this.onEditRenew,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -784,7 +808,20 @@ class _DivarAdRowCard extends StatelessWidget {
     final price = num.tryParse('${ad['price'] ?? 0}') ?? 0;
     final city = '${ad['city'] ?? ''}'.trim();
     final timeStr = relativeAdTime('${ad['created_at'] ?? ''}', '${ad['created_jalali'] ?? ''}');
-    final st = '${ad['status'] ?? 'approved'}';
+    final isExpired = ad['is_expired'] == true || '${ad['status'] ?? ''}' == 'expired';
+    final rawSt = '${ad['status'] ?? 'approved'}';
+    final st = (rawSt == 'approved' && isExpired) ? 'expired' : rawSt;
+    final daysLeft = int.tryParse('${ad['days_left'] ?? 0}') ?? 0;
+    final badgeColor = st == 'approved'
+        ? c.success
+        : (st == 'expired'
+            ? const Color(0xFF64748B)
+            : (st == 'rejected' ? c.danger : c.warning));
+    final badgeLabel = st == 'approved'
+        ? 'منتشرشده (${faFormatInt(daysLeft)} روز مانده)'
+        : (st == 'expired'
+            ? 'منقضی‌شده (حذف از اپ)'
+            : (st == 'rejected' ? 'ردشده' : 'در انتظار تأیید'));
 
     return InkWell(
       onTap: onTap,
@@ -809,17 +846,50 @@ class _DivarAdRowCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     if (showStatus)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: (st == 'approved' ? c.success : (st == 'rejected' ? c.danger : c.warning)).withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          st == 'approved' ? 'منتشرشده' : (st == 'rejected' ? 'ردشده' : 'در انتظار تأیید'),
-                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.5, fontWeight: FontWeight.w800, color: st == 'approved' ? c.success : (st == 'rejected' ? c.danger : c.warning)),
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: badgeColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                badgeLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.5, fontWeight: FontWeight.w800, color: badgeColor),
+                              ),
+                            ),
+                          ),
+                          if (onEditRenew != null) ...[
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: onEditRenew,
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: (st == 'expired' || st == 'rejected') ? c.primary : c.surface,
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: Border.all(color: (st == 'expired' || st == 'rejected') ? c.primary : c.cardBorder),
+                                ),
+                                child: Text(
+                                  (st == 'expired' || st == 'rejected') ? 'ویرایش و تمدید' : 'ویرایش',
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontFamilyFallback: const ['Shabnam'],
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: (st == 'expired' || st == 'rejected') ? Colors.white : c.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     Text(
                       formatAdPriceFa(price),

@@ -22,6 +22,7 @@ import 'screens/admin/admin_screen.dart';
 import 'screens/shop/shop_screen.dart';
 import 'screens/shop/my_shop_screen.dart';
 import 'screens/media/media_screen.dart';
+import 'services/location_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -143,6 +144,18 @@ class _KaraRootShellState extends State<KaraRootShell> {
   /// The tabs that a guest can open. The rest need an account, so they send the
   /// visitor to the sign-in screen when they are tapped.
   static const _guestTabs = {0, 1, 3};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 700), () {
+        if (mounted) {
+          KaraLocationService.instance.requestOnStartup();
+        }
+      });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

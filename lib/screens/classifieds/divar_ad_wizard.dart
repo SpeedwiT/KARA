@@ -7,11 +7,13 @@ import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
+import '../stay/iran_osm_map.dart';
 import 'divar_data.dart';
 import 'divar_map_picker.dart';
 
 class DivarAdWizardScreen extends StatefulWidget {
-  const DivarAdWizardScreen({super.key});
+  final Map<String, dynamic>? existingAd;
+  const DivarAdWizardScreen({super.key, this.existingAd});
 
   @override
   State<DivarAdWizardScreen> createState() => _DivarAdWizardScreenState();
@@ -34,6 +36,7 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
   bool _fixedPrice = false;
   bool _exchangeable = false;
   bool _hidePhone = false;
+  bool _enableChat = true;
   DivarLocationResult? _location;
 
   @override
@@ -42,6 +45,51 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
     final phone = context.read<AppProvider>().phone ?? '';
     if (phone.isNotEmpty && !phone.contains('@')) {
       _phoneCtrl.text = phone;
+    }
+    final ex = widget.existingAd;
+    if (ex != null) {
+      _titleCtrl.text = '${ex['title'] ?? ''}'.trim();
+      _descCtrl.text = '${ex['description'] ?? ''}'.trim();
+      final cat = '${ex['category'] ?? ''}'.trim();
+      if (cat.isNotEmpty) _category = cat;
+      final pr = int.tryParse('${ex['price'] ?? 0}') ?? 0;
+      if (pr > 0) _priceCtrl.text = faFormatInt(pr);
+      final ph = '${ex['contact_phone'] ?? ''}'.trim();
+      if (ph.isNotEmpty) _phoneCtrl.text = ph;
+      final imgs = ex['images'];
+      if (imgs is List) {
+        _images.addAll(imgs.map((e) => '$e').where((e) => e.trim().isNotEmpty));
+      }
+      final sp = (ex['specs'] is Map) ? Map<String, dynamic>.from(ex['specs'] as Map) : const <String, dynamic>{};
+      sp.forEach((k, v) {
+        if (v == null) return;
+        if (k == 'installment') {
+          _installment = v == true;
+        } else if (k == 'fixed_price') {
+          _fixedPrice = v == true;
+        } else if (k == 'exchangeable') {
+          _exchangeable = v == true;
+        } else if (k == 'hide_phone') {
+          _hidePhone = v == true;
+        } else if (k == 'chat_enabled') {
+          _enableChat = v != false;
+        } else if (!const {'lat', 'lng', 'loc_exact', 'expires_at', 'renew_count', 'renew_requested_at'}.contains(k)) {
+          _specValues[k] = '$v';
+        }
+      });
+      final city = '${ex['city'] ?? ''}'.trim();
+      final nb = '${ex['neighborhood'] ?? ''}'.trim();
+      final lat = double.tryParse('${sp['lat'] ?? ''}') ?? 36.9022;
+      final lng = double.tryParse('${sp['lng'] ?? ''}') ?? 50.6584;
+      if (city.isNotEmpty) {
+        _location = DivarLocationResult(
+          city: city,
+          neighborhood: nb,
+          lat: lat,
+          lng: lng,
+          exact: sp['loc_exact'] != false,
+        );
+      }
     }
   }
 
@@ -69,19 +117,32 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
       setState(() => _uploading = true);
       final api = context.read<AppProvider>().api;
       int added = 0;
-      for (final x in picked) {
+      String? lastErr;
+      for (final x in picked.take(10 - _images.length)) {
         try {
-          final res = await api.uploadFile('/api/forms/upload', 'file', x.path);
+          final bytes = await x.readAsBytes();
+          final rawName = x.name.trim();
+          final filename = rawName.contains('.') ? rawName : 'ad_${DateTime.now().millisecondsSinceEpoch}.jpg';
+          final res = await api.uploadBytes('/api/forms/upload', 'file', bytes, filename: filename);
           final url = '${res['url'] ?? ''}'.trim();
           if (url.isNotEmpty && mounted) {
             setState(() => _images.add(url));
             added++;
+          } else {
+            lastErr = 'پاسخ سرور برای آپلود نامعتبر بود.';
           }
-        } catch (_) {}
+        } catch (e) {
+          lastErr = 'آپلود تصویر ناموفق بود.';
+        }
       }
       if (mounted) {
         setState(() => _uploading = false);
-        if (added > 0) karaToast(context, '${faFormatInt(added)} تصویر اضافه شد.');
+        if (added > 0) {
+          HapticFeedback.lightImpact();
+          karaToast(context, '${faFormatInt(added)} تصویر با موفقیت آپلود شد.');
+        } else if (lastErr != null) {
+          karaToast(context, lastErr, error: true);
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -182,6 +243,194 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
     if (chosen != null) setState(() => _specValues[field.key] = chosen);
   }
 
+  Future<void> _openCategorySheet() async {
+    final c = KaraColors.of(context);
+    final searchCtrl = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final q = searchCtrl.text.trim();
+          final filtered = q.isEmpty
+              ? kDivarCategories
+              : kDivarCategories.where((cat) => cat.label.contains(q)).toList();
+          return Container(
+            height: MediaQuery.of(ctx).size.height * 0.78,
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 28, offset: Offset(0, -6))],
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 44,
+                  height: 4.5,
+                  decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 14, 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: c.danger.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(Icons.category_rounded, color: c.danger, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('انتخاب دسته‌بندی آگهی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                            const SizedBox(height: 2),
+                            Text('مشخصات تخصصی دقیق بر اساس انتخاب شما فعال می‌شود', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(color: c.card, shape: BoxShape.circle, border: Border.all(color: c.cardBorder)),
+                          child: Icon(Icons.close_rounded, size: 18, color: c.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: TextField(
+                    controller: searchCtrl,
+                    onChanged: (_) => setS(() {}),
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, color: c.textPrimary),
+                    decoration: InputDecoration(
+                      hintText: 'جستجو در دسته‌بندی‌ها...',
+                      hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary),
+                      prefixIcon: Icon(Icons.search_rounded, color: c.danger),
+                      filled: true,
+                      fillColor: c.card,
+                      isDense: true,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.danger, width: 1.4)),
+                    ),
+                  ),
+                ),
+                Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.7)),
+                Expanded(
+                  child: ListView.separated(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final cat = filtered[i];
+                      final sel = _category == cat.id;
+                      final specCount = divarSpecsForCategory(cat.id).length;
+                      return GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          if (_category != cat.id) {
+                            setState(() {
+                              _category = cat.id;
+                              _specValues.clear();
+                            });
+                          }
+                          Navigator.pop(ctx);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            gradient: sel
+                                ? LinearGradient(
+                                    colors: [cat.color.withValues(alpha: 0.16), cat.color.withValues(alpha: 0.05)],
+                                    begin: Alignment.topRight,
+                                    end: Alignment.bottomLeft,
+                                  )
+                                : null,
+                            color: sel ? null : c.card,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: sel ? cat.color : c.cardBorder,
+                              width: sel ? 1.6 : 1,
+                            ),
+                            boxShadow: sel
+                                ? [BoxShadow(color: cat.color.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4))]
+                                : const [],
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: sel ? cat.color : cat.color.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(13),
+                                  boxShadow: sel
+                                      ? [BoxShadow(color: cat.color.withValues(alpha: 0.32), blurRadius: 8, offset: const Offset(0, 3))]
+                                      : const [],
+                                ),
+                                child: Icon(cat.icon, size: 21, color: sel ? Colors.white : cat.color),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      cat.label,
+                                      style: TextStyle(
+                                        fontFamily: 'Poppins',
+                                        fontFamilyFallback: const ['Shabnam'],
+                                        fontSize: 13.5,
+                                        fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
+                                        color: c.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'شامل ${faFormatInt(specCount)} مشخصه تخصصی مرتبط',
+                                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                sel ? Icons.check_circle_rounded : Icons.chevron_left_rounded,
+                                size: sel ? 23 : 20,
+                                color: sel ? cat.color : c.textSecondary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                          .animate(delay: Duration(milliseconds: (i * 34).clamp(0, 260)))
+                          .fadeIn(duration: 220.ms)
+                          .slideY(begin: 0.12, end: 0, curve: Curves.easeOutCubic);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    searchCtrl.dispose();
+  }
+
   Future<void> _openMapPicker() async {
     final res = await Navigator.of(context).push<DivarLocationResult>(
       MaterialPageRoute(
@@ -195,21 +444,133 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
     if (res != null && mounted) setState(() => _location = res);
   }
 
+  void _showValidationAlert(String title, List<String> missing) {
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+        duration: const Duration(milliseconds: 3400),
+        content: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF7F1D1D), Color(0xFF991B1B)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFFCA5A5).withValues(alpha: 0.45), width: 1.2),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFF991B1B).withValues(alpha: 0.45), blurRadius: 20, offset: const Offset(0, 8)),
+            ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(Icons.error_outline_rounded, color: Color(0xFFFEE2E2), size: 22),
+              )
+                  .animate()
+                  .shake(hz: 3, duration: 420.ms),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontFamilyFallback: ['Shabnam'],
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: missing
+                          .map((m) => Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '• $m',
+                                  style: const TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontFamilyFallback: ['Shabnam'],
+                                    fontSize: 10.8,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFFEE2E2),
+                                  ),
+                                ),
+                              ))
+                          .toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ).animate().fadeIn(duration: 200.ms).slideY(begin: 0.25, end: 0, curve: Curves.easeOutBack),
+      ),
+    );
+  }
+
   void _next() {
     if (_step == 0) {
-      if (_titleCtrl.text.trim().length < 5) {
-        karaToast(context, 'عنوان آگهی را کامل‌تر بنویسید (حداقل ۵ حرف).', error: true);
+      final missing = <String>[];
+      if (_images.isEmpty) missing.add('حداقل یک تصویر آگهی');
+      if (_titleCtrl.text.trim().length < 5) missing.add('عنوان آگهی (حداقل ۵ حرف)');
+      if (_descCtrl.text.trim().isEmpty) missing.add('توضیحات آگهی');
+      if (missing.isNotEmpty) {
+        _showValidationAlert('لطفاً فیلدهای الزامی این مرحله را تکمیل کنید', missing);
         return;
       }
-      if (_descCtrl.text.trim().isEmpty) {
-        karaToast(context, 'توضیحات آگهی را وارد کنید.', error: true);
+    } else if (_step == 1) {
+      final fields = divarSpecsForCategory(_category);
+      final missing = fields
+          .where((f) => f.required && (_specValues[f.key]?.trim().isEmpty ?? true))
+          .map((f) => f.label)
+          .toList();
+      if (missing.isNotEmpty) {
+        _showValidationAlert('تکمیل مشخصات الزامی دسته الزامی است', missing);
         return;
       }
-    } else if (_step == 2 && _location == null) {
-      _openMapPicker();
-      return;
+    } else if (_step == 2) {
+      if (_location == null || _location!.city.trim().isEmpty) {
+        _showValidationAlert('انتخاب موقعیت الزامی است', const ['موقعیت آگهی روی نقشه']);
+        return;
+      }
+    } else if (_step == 3) {
+      final digits = _phoneCtrl.text
+          .replaceAllMapped(RegExp(r'[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x06F0}')
+          .replaceAll(RegExp(r'[^0-9]'), '');
+      if (!_hidePhone && digits.length < 10) {
+        _showValidationAlert(
+          'اطلاعات تماس کامل نیست',
+          const ['شماره تماس معتبر وارد کنید یا گزینه «فقط چت» را فعال کنید'],
+        );
+        return;
+      }
     }
     if (_step < 3) {
+      HapticFeedback.lightImpact();
       setState(() => _step++);
     } else {
       _submit();
@@ -230,11 +591,12 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
         'fixed_price': _fixedPrice,
         'exchangeable': _exchangeable,
         'hide_phone': _hidePhone,
+        'chat_enabled': _enableChat,
         if (_location != null) 'lat': _location!.lat,
         if (_location != null) 'lng': _location!.lng,
         if (_location != null) 'loc_exact': _location!.exact,
       };
-      await context.read<AppProvider>().api.createClassified({
+      final payload = {
         'title': _titleCtrl.text.trim(),
         'description': _descCtrl.text.trim(),
         'category': _category,
@@ -244,15 +606,113 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
         'contact_phone': _hidePhone ? '' : _phoneCtrl.text.trim(),
         'images': _images,
         'specs': specs,
-      });
+      };
+      final exId = int.tryParse('${widget.existingAd?['id'] ?? ''}');
+      final res = exId != null
+          ? await context.read<AppProvider>().api.updateClassified(exId, payload)
+          : await context.read<AppProvider>().api.createClassified(payload);
       if (!mounted) return;
-      karaToast(context, 'آگهی شما با موفقیت ثبت شد و پس از بررسی ادمین منتشر می‌شود.');
+      final adId = res['id'] ?? exId ?? (res['ad'] is Map ? (res['ad'] as Map)['id'] : null);
+      await _showSubmittedSuccessDialog(adId: adId, isRenew: exId != null);
+      if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      karaToast(context, 'ثبت آگهی ناموفق بود.', error: true);
+      final rawErr = e.toString().replaceFirst('Exception: ', '').trim();
+      final msg = (rawErr.isNotEmpty && rawErr.length < 140)
+          ? rawErr
+          : 'ثبت آگهی ناموفق بود. لطفاً اتصال و اطلاعات را بررسی کنید.';
+      _showValidationAlert('خطا در ثبت آگهی', [msg]);
     }
+  }
+
+  Future<void> _showSubmittedSuccessDialog({dynamic adId, bool isRenew = false}) async {
+    final c = KaraColors.of(context);
+    final catObj = divarCategoryById(_category);
+    HapticFeedback.heavyImpact();
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35), width: 1.4),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 30, offset: const Offset(0, 12)),
+              BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.16), blurRadius: 20, offset: const Offset(0, 4)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF059669)]),
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.4), blurRadius: 18, offset: const Offset(0, 6))],
+                ),
+                child: const Icon(Icons.check_rounded, color: Colors.white, size: 38),
+              ).animate().scale(begin: const Offset(0.5, 0.5), end: const Offset(1, 1), duration: 420.ms, curve: Curves.easeOutBack),
+              const SizedBox(height: 14),
+              Text(
+                isRenew ? 'درخواست ویرایش و تمدید آگهی ارسال شد' : 'آگهی شما برای مدیریت ارسال شد',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 16, fontWeight: FontWeight.w900, color: c.textPrimary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isRenew
+                    ? 'ویرایش‌ها و درخواست تمدید ۳۰ روزه شما برای مدیریت ارسال شد. پس از تأیید ادمین، آگهی مجدداً با مهلت ۳۰ روزه در اپ نمایش داده می‌شود و اعلان آن برای شما ارسال خواهد شد.'
+                    : 'جزئیات آگهی و مشخصات شما هم‌اکنون در پنل مدیریت ثبت شد. پس از بررسی و تأیید ادمین، آگهی بلافاصله با اعتبار ۳۰ روزه منتشر می‌شود و اعلان آن به‌صورت آنی برای شما ارسال خواهد شد.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.8, height: 1.65, color: c.textSecondary),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: Column(
+                  children: [
+                    _summaryRow(c, 'عنوان آگهی', _titleCtrl.text.trim()),
+                    _summaryRow(c, 'دسته‌بندی', catObj.label),
+                    if (_location != null && _location!.city.isNotEmpty)
+                      _summaryRow(c, 'موقعیت', '${_location!.city}${_location!.neighborhood.isNotEmpty ? ' · ${_location!.neighborhood}' : ''}'),
+                    if (adId != null)
+                      _summaryRow(c, 'کد پیگیری', '#${faFormatInt(int.tryParse('$adId') ?? 0)}'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF10B981),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: const Text(
+                  'متوجه شدم',
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+        ).animate().fadeIn(duration: 240.ms).scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1), curve: Curves.easeOutBack),
+      ),
+    );
   }
 
   @override
@@ -276,7 +736,16 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
           },
           icon: Icon(_step > 0 ? Icons.arrow_back_rounded : Icons.close_rounded, color: c.textPrimary),
         ),
-        title: Text(titles[_step], style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(titles[_step], style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+            Text(
+              'مرحله ${faFormatInt(_step + 1)} از ۴',
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.danger),
+            ),
+          ],
+        ),
         centerTitle: true,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
@@ -335,304 +804,1177 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
   }
 
   List<Widget> _buildStep0(KaraColors c, String baseUrl) {
+    final titleLen = _titleCtrl.text.trim().length;
+    final descLen = _descCtrl.text.trim().length;
+    final titleOk = titleLen >= 5;
+    final descOk = descLen >= 10;
+
     return [
-      Text('عکس آگهی *', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-      const SizedBox(height: 10),
-      SizedBox(
-        height: 104,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
+      // Dark smart intro banner
+      Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 16, offset: const Offset(0, 6))],
+        ),
+        child: Row(
           children: [
-            GestureDetector(
-              onTap: _uploading ? null : _pickPhotos,
-              child: Container(
-                width: 104,
-                height: 104,
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: c.danger.withValues(alpha: 0.45), width: 1.4),
-                ),
-                child: _uploading
-                    ? Center(child: CircularProgressIndicator(strokeWidth: 2.2, color: c.danger))
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_a_photo_outlined, size: 28, color: c.textSecondary),
-                          const SizedBox(height: 6),
-                          Text('افزودن عکس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
-                        ],
-                      ),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: c.danger.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.danger.withValues(alpha: 0.45)),
+              ),
+              child: Icon(Icons.auto_awesome_rounded, color: c.danger, size: 22)
+                  .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                  .scale(begin: const Offset(0.95, 0.95), end: const Offset(1.08, 1.08), duration: 1500.ms),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'آگهی حرفه‌ای و پربازدید بسازید',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Colors.white),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'تصاویر باکیفیت و عنوان واضح تا ۳ برابر بیشتر دیده می‌شوند.',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: Colors.white.withValues(alpha: 0.72)),
+                  ),
+                ],
               ),
             ),
-            ..._images.asMap().entries.map((e) => Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Image.network(resolveAdImageUrl(baseUrl, e.value), width: 104, height: 104, fit: BoxFit.cover),
-                      ),
-                      if (e.key == 0)
-                        Positioned(
-                          bottom: 5,
-                          right: 5,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: c.danger, borderRadius: BorderRadius.circular(6)),
-                            child: const Text('کاور', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9, color: Colors.white, fontWeight: FontWeight.w800)),
-                          ),
-                        ),
-                      Positioned(
-                        top: 5,
-                        left: 5,
-                        child: InkWell(
-                          onTap: () => setState(() => _images.removeAt(e.key)),
-                          child: Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                            child: const Icon(Icons.close_rounded, color: Colors.white, size: 13),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ).animate().scale(begin: const Offset(0.9, 0.9), end: const Offset(1, 1)),
-                )),
           ],
         ),
-      ),
-      const SizedBox(height: 22),
-      Text('عنوان آگهی *', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-      const SizedBox(height: 8),
-      TextField(
-        controller: _titleCtrl,
-        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, color: c.textPrimary),
-        decoration: InputDecoration(
-          hintText: 'عنوان آگهی خود را بنویسید',
-          filled: true,
-          fillColor: c.card,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+      ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      // Smart Photos Card
+      Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _images.isNotEmpty ? c.danger.withValues(alpha: 0.35) : c.cardBorder),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
         ),
-      ),
-      const SizedBox(height: 20),
-      Text('توضیحات آگهی *', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-      const SizedBox(height: 8),
-      TextField(
-        controller: _descCtrl,
-        maxLines: 5,
-        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, height: 1.65, color: c.textPrimary),
-        decoration: InputDecoration(
-          hintText: 'توضیحات مربوط به آگهی را بنویسید',
-          filled: true,
-          fillColor: c.card,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: c.danger.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(Icons.photo_library_rounded, size: 19, color: c.danger),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('تصاویر آگهی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                      Text('اولین عکس به‌عنوان کاور آگهی نمایش داده می‌شود', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10, color: c.textSecondary)),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _images.isNotEmpty ? c.danger.withValues(alpha: 0.12) : c.surface,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: _images.isNotEmpty ? c.danger.withValues(alpha: 0.3) : c.cardBorder),
+                  ),
+                  child: Text(
+                    '${faFormatInt(_images.length)} / ۱۰',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w800, color: _images.isNotEmpty ? c.danger : c.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 110,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                children: [
+                  GestureDetector(
+                    onTap: _uploading ? null : _pickPhotos,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      width: 110,
+                      height: 110,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [c.danger.withValues(alpha: 0.08), c.surface],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: c.danger.withValues(alpha: 0.55), width: 1.5),
+                      ),
+                      child: _uploading
+                          ? Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4, color: c.danger)),
+                                const SizedBox(height: 8),
+                                Text('در حال آپلود...', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10, fontWeight: FontWeight.w700, color: c.danger)),
+                              ],
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: c.danger.withValues(alpha: 0.14),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(Icons.add_a_photo_rounded, size: 21, color: c.danger),
+                                ),
+                                const SizedBox(height: 7),
+                                Text('انتخاب عکس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                              ],
+                            ),
+                    ),
+                  ),
+                  ..._images.asMap().entries.map((e) => Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Stack(
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: e.key == 0 ? c.danger : c.cardBorder, width: e.key == 0 ? 1.8 : 1),
+                                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8, offset: const Offset(0, 3))],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Image.network(
+                                  resolveAdImageUrl(baseUrl, e.value),
+                                  width: 110,
+                                  height: 110,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    width: 110,
+                                    height: 110,
+                                    color: c.surface,
+                                    child: Icon(Icons.broken_image_outlined, color: c.textSecondary),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (e.key == 0)
+                              Positioned(
+                                bottom: 6,
+                                right: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                  decoration: BoxDecoration(color: c.danger, borderRadius: BorderRadius.circular(8)),
+                                  child: const Text('کاور', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9.5, color: Colors.white, fontWeight: FontWeight.w800)),
+                                ),
+                              ),
+                            Positioned(
+                              top: 6,
+                              left: 6,
+                              child: InkWell(
+                                onTap: () => setState(() => _images.removeAt(e.key)),
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                                  child: const Icon(Icons.close_rounded, color: Colors.white, size: 13),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ).animate().scale(begin: const Offset(0.88, 0.88), end: const Offset(1, 1), curve: Curves.easeOutBack),
+                      )),
+                ],
+              ),
+            ),
+          ],
         ),
-      ),
+      ).animate(delay: 60.ms).fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      const SizedBox(height: 14),
+
+      // Smart Title Card
+      Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: titleOk ? const Color(0xFF10B981).withValues(alpha: 0.5) : c.cardBorder),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(color: const Color(0xFF3B82F6).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.title_rounded, size: 19, color: Color(0xFF3B82F6)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('عنوان آگهی *', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                ),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: titleOk
+                      ? const Icon(Icons.check_circle_rounded, key: ValueKey('ok'), size: 18, color: Color(0xFF10B981))
+                      : Text(
+                          '${faFormatInt(titleLen)} / ۷۰',
+                          key: const ValueKey('cnt'),
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textSecondary),
+                        ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _titleCtrl,
+              maxLength: 70,
+              onChanged: (_) => setState(() {}),
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary),
+              decoration: InputDecoration(
+                counterText: '',
+                hintText: 'مثلاً: آیفون ۱۵ پرو مکس ۲۵۶ گیگ در حد نو',
+                hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary.withValues(alpha: 0.7)),
+                filled: true,
+                fillColor: c.surface,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.danger, width: 1.5)),
+              ),
+            ),
+          ],
+        ),
+      ).animate(delay: 120.ms).fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      const SizedBox(height: 14),
+
+      // Smart Description Card
+      Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: descOk ? const Color(0xFF10B981).withValues(alpha: 0.5) : c.cardBorder),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(color: const Color(0xFF8B5CF6).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.description_rounded, size: 19, color: Color(0xFF8B5CF6)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('توضیحات آگهی *', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                ),
+                Text(
+                  '${faFormatInt(descLen)} کاراکتر',
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: descOk ? const Color(0xFF10B981) : c.textSecondary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _descCtrl,
+              maxLines: 5,
+              onChanged: (_) => setState(() {}),
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, height: 1.65, color: c.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'وضعیت کالا، ویژگی‌های مهم، دلیل فروش و شرایط معامله را شفاف بنویسید...',
+                hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary.withValues(alpha: 0.7)),
+                filled: true,
+                fillColor: c.surface,
+                contentPadding: const EdgeInsets.all(14),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.danger, width: 1.5)),
+              ),
+            ),
+          ],
+        ),
+      ).animate(delay: 180.ms).fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
     ];
   }
 
   List<Widget> _buildStep1(KaraColors c) {
     final fields = divarSpecsForCategory(_category);
+    final catObj = divarCategoryById(_category);
+    final filledCount = fields.where((f) => (_specValues[f.key]?.isNotEmpty ?? false)).length;
+    final isGoods = !const {'jobs', 'services', 'social'}.contains(_category);
+
     return [
-      Text('دسته‌بندی آگهی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: kDivarCategories.map((cat) {
-          final sel = _category == cat.id;
-          return GestureDetector(
-            onTap: () => setState(() => _category = cat.id),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      // Smart active category banner
+      Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 16, offset: const Offset(0, 6))],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
-                color: sel ? cat.color.withValues(alpha: 0.14) : c.card,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: sel ? cat.color : c.cardBorder, width: sel ? 1.4 : 1),
+                color: catObj.color.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: catObj.color.withValues(alpha: 0.5)),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Icon(catObj.icon, color: catObj.color, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(cat.icon, size: 16, color: sel ? cat.color : c.textSecondary),
-                  const SizedBox(width: 6),
-                  Text(cat.label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: sel ? FontWeight.w800 : FontWeight.w600, color: sel ? cat.color : c.textPrimary)),
+                  Text(
+                    'دسته فعال: ${catObj.label}',
+                    style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Colors.white),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'مشخصات اختصاصی بر اساس دسته انتخاب‌شده نمایش داده می‌شود',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: Colors.white.withValues(alpha: 0.72)),
+                  ),
                 ],
               ),
             ),
-          );
-        }).toList(),
-      ),
-      const SizedBox(height: 18),
-      Container(
-        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
-        child: Column(
-          children: [
-            for (var i = 0; i < fields.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
-              InkWell(
-                onTap: () => _openOptionSheet(fields[i]),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-                  child: Row(
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: catObj.color.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                '${faFormatInt(filledCount)}/${faFormatInt(fields.length)}',
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w900, color: catObj.color),
+              ),
+            ),
+          ],
+        ),
+      ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      // Sleek tappable category selector card (opens animated modal sheet)
+      Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            _openCategorySheet();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 240),
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [catObj.color.withValues(alpha: 0.10), c.card],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: catObj.color.withValues(alpha: 0.5), width: 1.5),
+              boxShadow: [BoxShadow(color: catObj.color.withValues(alpha: 0.12), blurRadius: 14, offset: const Offset(0, 5))],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: catObj.color,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [BoxShadow(color: catObj.color.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))],
+                  ),
+                  child: Icon(catObj.icon, size: 23, color: Colors.white),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text('دسته‌بندی آگهی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                      const SizedBox(height: 2),
                       Text(
-                        '${fields[i].label}${fields[i].required ? ' *' : ''}',
-                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w700, color: c.textPrimary),
+                        catObj.label,
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w900, color: c.textPrimary),
                       ),
-                      const Spacer(),
-                      Text(
-                        (_specValues[fields[i].key]?.isNotEmpty ?? false) ? _specValues[fields[i].key]! : 'انتخاب',
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontFamilyFallback: const ['Shabnam'],
-                          fontSize: 12.5,
-                          fontWeight: (_specValues[fields[i].key]?.isNotEmpty ?? false) ? FontWeight.w700 : FontWeight.w500,
-                          color: (_specValues[fields[i].key]?.isNotEmpty ?? false) ? c.danger : c.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(Icons.chevron_left_rounded, size: 18, color: c.textSecondary),
                     ],
                   ),
                 ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: catObj.color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('تغییر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: catObj.color)),
+                      const SizedBox(width: 2),
+                      Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: catObj.color),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ).animate(delay: 60.ms).fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      const SizedBox(height: 14),
+
+      // Category-specific specs card
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        child: Container(
+          key: ValueKey('specs_$_category'),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: c.cardBorder),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.tune_rounded, size: 18, color: catObj.color),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'جزئیات تخصصی ${catObj.label}',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary),
+                    ),
+                  ),
+                  Text(
+                    '${faFormatInt(fields.length)} مورد',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, fontWeight: FontWeight.w700, color: c.textSecondary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              for (var i = 0; i < fields.length; i++) ...[
+                if (i > 0) const SizedBox(height: 8),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _openOptionSheet(fields[i]);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: (_specValues[fields[i].key]?.isNotEmpty ?? false)
+                            ? catObj.color.withValues(alpha: 0.07)
+                            : c.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: (_specValues[fields[i].key]?.isNotEmpty ?? false)
+                              ? catObj.color.withValues(alpha: 0.45)
+                              : c.cardBorder,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            (_specValues[fields[i].key]?.isNotEmpty ?? false)
+                                ? Icons.check_circle_rounded
+                                : Icons.circle_outlined,
+                            size: 16,
+                            color: (_specValues[fields[i].key]?.isNotEmpty ?? false)
+                                ? catObj.color
+                                : c.textSecondary.withValues(alpha: 0.55),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              '${fields[i].label}${fields[i].required ? ' *' : ''}',
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              (_specValues[fields[i].key]?.isNotEmpty ?? false) ? _specValues[fields[i].key]! : 'انتخاب کنید',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontFamilyFallback: const ['Shabnam'],
+                                fontSize: 12,
+                                fontWeight: (_specValues[fields[i].key]?.isNotEmpty ?? false) ? FontWeight.w800 : FontWeight.w500,
+                                color: (_specValues[fields[i].key]?.isNotEmpty ?? false) ? catObj.color : c.textSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: (_specValues[fields[i].key]?.isNotEmpty ?? false) ? catObj.color : c.textSecondary),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+
+      if (isGoods) ...[
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: c.cardBorder),
+          ),
+          child: Column(
+            children: [
+              CheckboxListTile(
+                title: Text('امکان فروش به‌صورت قسطی هم وجود دارد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                value: _installment,
+                activeColor: catObj.color,
+                onChanged: (v) => setState(() => _installment = v ?? false),
+              ),
+              Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+              CheckboxListTile(
+                title: Text('قیمت مقطوع است', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                value: _fixedPrice,
+                activeColor: catObj.color,
+                onChanged: (v) => setState(() => _fixedPrice = v ?? false),
+              ),
+              Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
+              CheckboxListTile(
+                title: Text('مایل به معاوضه هستم', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w600, color: c.textPrimary)),
+                value: _exchangeable,
+                activeColor: catObj.color,
+                onChanged: (v) => setState(() => _exchangeable = v ?? false),
               ),
             ],
-          ],
+          ),
         ),
-      ),
-      const SizedBox(height: 14),
-      Container(
-        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
-        child: Column(
-          children: [
-            CheckboxListTile(
-              title: Text('امکان فروش به‌صورت قسطی هم وجود دارد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary)),
-              value: _installment,
-              activeColor: c.danger,
-              onChanged: (v) => setState(() => _installment = v ?? false),
-            ),
-            Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
-            CheckboxListTile(
-              title: Text('قیمت مقطوع است', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary)),
-              value: _fixedPrice,
-              activeColor: c.danger,
-              onChanged: (v) => setState(() => _fixedPrice = v ?? false),
-            ),
-            Divider(height: 1, color: c.cardBorder.withValues(alpha: 0.6)),
-            CheckboxListTile(
-              title: Text('مایل به معاوضه هستم', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary)),
-              value: _exchangeable,
-              activeColor: c.danger,
-              onChanged: (v) => setState(() => _exchangeable = v ?? false),
-            ),
-          ],
-        ),
-      ),
+      ],
     ];
   }
 
   List<Widget> _buildStep2(KaraColors c) {
+    final loc = _location;
+    final exact = loc?.exact ?? true;
     return [
-      Text('مکان آگهی روی نقشه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w800, color: c.textPrimary)),
-      const SizedBox(height: 6),
-      Text(
-        'شهر و محله را انتخاب کنید و مشخص کنید موقعیت به‌صورت دقیق نمایش داده شود یا محدوده حدودی.',
-        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, height: 1.6, color: c.textSecondary),
+      // Dark smart location banner
+      Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 16, offset: const Offset(0, 6))],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: c.danger.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.danger.withValues(alpha: 0.45)),
+              ),
+              child: Icon(Icons.location_on_rounded, color: c.danger, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'موقعیت دقیق آگهی روی نقشه واقعی',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Colors.white),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    loc != null
+                        ? '${loc.city}${loc.neighborhood.isNotEmpty ? ' · ${loc.neighborhood}' : ''}'
+                        : 'نقشه را جابه‌جا کنید یا دکمه مکان‌یاب (GPS) را بزنید',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: Colors.white.withValues(alpha: 0.75)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      // Real interactive OpenStreetMap with pinch-zoom + live GPS pulsing dot
+      IranOsmMapWidget(
+        initialLat: loc?.lat ?? 36.9022,
+        initialLng: loc?.lng ?? 50.6584,
+        onLocationChanged: (picked) {
+          setState(() {
+            _location = DivarLocationResult(
+              city: picked.city.isNotEmpty ? picked.city : picked.province,
+              neighborhood: picked.neighborhood,
+              lat: picked.lat,
+              lng: picked.lng,
+              exact: exact,
+            );
+          });
+        },
       ),
-      const SizedBox(height: 16),
-      if (_location != null) ...[
-        DivarMapPreviewCard(
-          city: _location!.city,
-          neighborhood: _location!.neighborhood,
-          lat: _location!.lat,
-          lng: _location!.lng,
-          exact: _location!.exact,
+
+      const SizedBox(height: 14),
+
+      // Exact vs Approximate smart toggle card
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: c.cardBorder),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3))],
         ),
-        const SizedBox(height: 14),
-      ],
-      OutlinedButton.icon(
-        onPressed: _openMapPicker,
-        icon: Icon(Icons.map_rounded, color: c.danger),
-        label: Text(
-          _location == null ? 'انتخاب موقعیت روی نقشه' : 'تغییر موقعیت (${_location!.city})',
-          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.danger),
-        ),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(50),
-          side: BorderSide(color: c.danger),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'نحوه نمایش موقعیت برای کاربران',
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _location = DivarLocationResult(
+                          city: loc?.city ?? '',
+                          neighborhood: loc?.neighborhood ?? '',
+                          lat: loc?.lat ?? 36.9022,
+                          lng: loc?.lng ?? 50.6584,
+                          exact: true,
+                        );
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                      decoration: BoxDecoration(
+                        gradient: exact
+                            ? LinearGradient(colors: [c.danger, c.danger.withValues(alpha: 0.85)])
+                            : null,
+                        color: exact ? null : c.surface,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: exact ? c.danger : c.cardBorder),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.location_on_rounded, size: 17, color: exact ? Colors.white : c.textSecondary),
+                          const SizedBox(width: 6),
+                          Text(
+                            'موقعیت دقیق',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: exact ? Colors.white : c.textPrimary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _location = DivarLocationResult(
+                          city: loc?.city ?? '',
+                          neighborhood: loc?.neighborhood ?? '',
+                          lat: loc?.lat ?? 36.9022,
+                          lng: loc?.lng ?? 50.6584,
+                          exact: false,
+                        );
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                      decoration: BoxDecoration(
+                        gradient: !exact
+                            ? LinearGradient(colors: [c.danger, c.danger.withValues(alpha: 0.85)])
+                            : null,
+                        color: !exact ? null : c.surface,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: !exact ? c.danger : c.cardBorder),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.radar_rounded, size: 17, color: !exact ? Colors.white : c.textSecondary),
+                          const SizedBox(width: 6),
+                          Text(
+                            'محدوده حدودی',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: !exact ? Colors.white : c.textPrimary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     ];
   }
 
   List<Widget> _buildStep3(KaraColors c) {
+    final catObj = divarCategoryById(_category);
+    final rawAscii = _priceCtrl.text
+        .replaceAllMapped(RegExp(r'[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x06F0}')
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    final priceNum = int.tryParse(rawAscii) ?? 0;
+    final isNegotiable = priceNum <= 0;
+
     return [
-      Text('قیمت (تومان)', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-      const SizedBox(height: 8),
-      TextField(
-        controller: _priceCtrl,
-        keyboardType: TextInputType.number,
-        textDirection: TextDirection.ltr,
-        style: TextStyle(fontFamily: 'Poppins', fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary),
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(
-          hintText: '0 = توافقی',
-          filled: true,
-          fillColor: c.card,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
-        ),
-      ),
-      const SizedBox(height: 20),
-      Text('شماره تماس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-      const SizedBox(height: 8),
-      TextField(
-        controller: _phoneCtrl,
-        enabled: !_hidePhone,
-        keyboardType: TextInputType.phone,
-        textDirection: TextDirection.ltr,
-        style: TextStyle(fontFamily: 'Poppins', fontSize: 14, color: c.textPrimary),
-        decoration: InputDecoration(
-          hintText: '09xxxxxxxxx',
-          filled: true,
-          fillColor: c.card,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
-        ),
-      ),
-      const SizedBox(height: 10),
-      SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: Text('شماره تماس نمایش داده نشود (فقط چت)', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary)),
-        value: _hidePhone,
-        activeColor: c.danger,
-        onChanged: (v) => setState(() => _hidePhone = v),
-      ),
-      const SizedBox(height: 14),
+      // Dark smart banner
       Container(
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: c.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: c.primary.withValues(alpha: 0.25)),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 16, offset: const Offset(0, 6))],
         ),
         child: Row(
           children: [
-            Icon(Icons.verified_user_outlined, color: c.primary, size: 20),
-            const SizedBox(width: 8),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFF10B981).withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
+              ),
+              child: const Icon(Icons.payments_rounded, color: Color(0xFF34D399), size: 22),
+            ),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                'آگهی پس از تأیید مدیریت با اعتبار ۳۰ روزه منتشر می‌شود و اعلان آن برای شما ارسال خواهد شد.',
-                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, height: 1.55, color: c.textPrimary),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'گام آخر: قیمت‌گذاری و تماس',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: Colors.white),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'جزئیات نهایی را بررسی و آگهی خود را برای انتشار ارسال کنید',
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: Colors.white.withValues(alpha: 0.72)),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-      ),
+      ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      // Smart Price Card
+      Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: c.cardBorder),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(color: const Color(0xFF10B981).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.sell_rounded, size: 18, color: Color(0xFF10B981)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('قیمت آگهی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _priceCtrl.clear());
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isNegotiable ? const Color(0xFF10B981).withValues(alpha: 0.14) : c.surface,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: isNegotiable ? const Color(0xFF10B981) : c.cardBorder),
+                    ),
+                    child: Text(
+                      'توافقی',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontFamilyFallback: const ['Shabnam'],
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: isNegotiable ? const Color(0xFF10B981) : c.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _priceCtrl,
+              keyboardType: TextInputType.number,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.right,
+              onChanged: (_) => setState(() {}),
+              inputFormatters: [_DivarFaPriceFormatter()],
+              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'مبلغ را وارد کنید (خالی = توافقی)',
+                hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary.withValues(alpha: 0.75)),
+                suffixIcon: Container(
+                  margin: const EdgeInsets.only(left: 8, top: 6, bottom: 6, right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: c.cardBorder),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: c.textSecondary)),
+                    ],
+                  ),
+                ),
+                suffixIconConstraints: const BoxConstraints(minHeight: 32, minWidth: 56),
+                filled: true,
+                fillColor: c.surface,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF10B981), width: 1.5)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Row(
+                key: ValueKey(priceNum),
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 14, color: isNegotiable ? c.textSecondary : const Color(0xFF10B981)),
+                  const SizedBox(width: 5),
+                  Text(
+                    isNegotiable ? 'در آگهی به‌صورت «توافقی» نمایش داده می‌شود.' : 'نمایش نهایی: ${faFormatInt(priceNum)} تومان',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontFamilyFallback: const ['Shabnam'],
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isNegotiable ? c.textSecondary : const Color(0xFF10B981),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ).animate(delay: 60.ms).fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      const SizedBox(height: 14),
+
+      // Smart Contact Card
+      Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: c.cardBorder),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(color: const Color(0xFF3B82F6).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.phone_in_talk_rounded, size: 18, color: Color(0xFF3B82F6)),
+                ),
+                const SizedBox(width: 10),
+                Text('اطلاعات تماس با آگهی‌دهنده', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: _hidePhone ? 0.45 : 1.0,
+              child: TextField(
+                controller: _phoneCtrl,
+                enabled: !_hidePhone,
+                keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontFamily: 'Poppins', fontSize: 14, fontWeight: FontWeight.w700, color: c.textPrimary),
+                decoration: InputDecoration(
+                  hintText: '09xxxxxxxxx',
+                  prefixIcon: Icon(Icons.smartphone_rounded, color: c.textSecondary, size: 20),
+                  filled: true,
+                  fillColor: c.surface,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF3B82F6), width: 1.5)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _hidePhone ? c.danger.withValues(alpha: 0.08) : c.surface,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: _hidePhone ? c.danger.withValues(alpha: 0.35) : c.cardBorder),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.chat_bubble_outline_rounded, size: 17, color: _hidePhone ? c.danger : c.textSecondary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'شماره نمایش داده نشود (فقط چت درون‌برنامه‌ای)',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+                    ),
+                  ),
+                  Switch.adaptive(
+                    value: _hidePhone,
+                    activeColor: c.danger,
+                    onChanged: (v) {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _hidePhone = v;
+                        if (v) _enableChat = true;
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _enableChat ? const Color(0xFF10B981).withValues(alpha: 0.08) : c.surface,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: _enableChat ? const Color(0xFF10B981).withValues(alpha: 0.4) : c.cardBorder),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _enableChat ? Icons.forum_rounded : Icons.forum_outlined,
+                    size: 18,
+                    color: _enableChat ? const Color(0xFF10B981) : c.textSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'فعال‌سازی چت درون‌برنامه‌ای',
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.8, fontWeight: FontWeight.w800, color: c.textPrimary),
+                        ),
+                        Text(
+                          _enableChat ? 'کاربران می‌توانند مستقیماً در کارا پیام دهند' : 'فقط از طریق شماره تماس پاسخ می‌دهید',
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.8, color: c.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch.adaptive(
+                    value: _enableChat,
+                    activeColor: const Color(0xFF10B981),
+                    onChanged: (v) {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _enableChat = v;
+                        if (!v && _hidePhone) {
+                          _hidePhone = false;
+                          karaToast(context, 'برای غیرفعال‌کردن چت، نمایش شماره تماس فعال شد.');
+                        }
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ).animate(delay: 120.ms).fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      const SizedBox(height: 14),
+
+      // Live summary preview card
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: catObj.color.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.preview_rounded, size: 17, color: catObj.color),
+                const SizedBox(width: 6),
+                Text('خلاصه آگهی شما قبل از ثبت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            _summaryRow(c, 'عنوان', _titleCtrl.text.trim().isEmpty ? '—' : _titleCtrl.text.trim()),
+            _summaryRow(c, 'دسته‌بندی', catObj.label),
+            _summaryRow(c, 'تصاویر', '${faFormatInt(_images.length)} تصویر'),
+            _summaryRow(c, 'موقعیت', _location == null ? '—' : '${_location!.city}${_location!.neighborhood.isNotEmpty ? ' · ${_location!.neighborhood}' : ''}'),
+            _summaryRow(c, 'قیمت', isNegotiable ? 'توافقی' : '${faFormatInt(priceNum)} تومان'),
+            _summaryRow(
+              c,
+              'نحوه تماس',
+              _enableChat && !_hidePhone
+                  ? 'چت + تماس تلفنی'
+                  : (_enableChat ? 'فقط چت درون‌برنامه‌ای' : 'فقط تماس تلفنی'),
+            ),
+          ],
+        ),
+      ).animate(delay: 180.ms).fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      const SizedBox(height: 14),
+
+      // Trust notice
+      Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: const Color(0xFF10B981).withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.28)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.verified_user_rounded, color: Color(0xFF10B981), size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'آگهی پس از بررسی مدیریت با اعتبار ۳۰ روزه منتشر می‌شود و اعلان آن به‌صورت آنی برای شما ارسال خواهد شد.',
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.2, height: 1.55, fontWeight: FontWeight.w600, color: c.textPrimary),
+              ),
+            ),
+          ],
+        ),
+      ).animate(delay: 220.ms).fadeIn(duration: 240.ms),
     ];
+  }
+
+  Widget _summaryRow(KaraColors c, String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+            const Spacer(),
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.8, fontWeight: FontWeight.w800, color: c.textPrimary),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _DivarFaPriceFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final ascii = newValue.text
+        .replaceAllMapped(RegExp(r'[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x06F0}')
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    if (ascii.isEmpty) {
+      return const TextEditingValue(text: '', selection: TextSelection.collapsed(offset: 0));
+    }
+    final buf = StringBuffer();
+    for (var i = 0; i < ascii.length; i++) {
+      if (i > 0 && (ascii.length - i) % 3 == 0) buf.write(',');
+      buf.write(ascii[i]);
+    }
+    final fa = faDigits(buf.toString());
+    return TextEditingValue(text: fa, selection: TextSelection.collapsed(offset: fa.length));
   }
 }

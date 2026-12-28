@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../widgets/kara_kit.dart';
+import '../../services/location_service.dart';
 import 'divar_data.dart';
 
 class DivarLocationResult {
@@ -44,6 +45,9 @@ class _DivarMapPickerScreenState extends State<DivarMapPickerScreen> {
   double _pinX = 0.5;
   double _pinY = 0.48;
   bool _exact = true;
+  bool _locating = false;
+  double? _overrideLat;
+  double? _overrideLng;
 
   @override
   void initState() {
@@ -62,8 +66,35 @@ class _DivarMapPickerScreenState extends State<DivarMapPickerScreen> {
     super.dispose();
   }
 
-  double get _computedLat => _city.lat + (0.5 - _pinY) * 0.08;
-  double get _computedLng => _city.lng + (_pinX - 0.5) * 0.08;
+  double get _computedLat => _overrideLat ?? (_city.lat + (0.5 - _pinY) * 0.08);
+  double get _computedLng => _overrideLng ?? (_city.lng + (_pinX - 0.5) * 0.08);
+
+  Future<void> _useCurrentGps() async {
+    if (_locating || !mounted) return;
+    setState(() => _locating = true);
+    final res = await KaraLocationService.instance.ensurePermissionAndFetch(
+      promptIfNeeded: true,
+      forceRefresh: true,
+    );
+    if (!mounted) return;
+    setState(() => _locating = false);
+    if (res.isOk) {
+      setState(() {
+        _overrideLat = res.lat;
+        _overrideLng = res.lng;
+        _pinX = 0.5;
+        _pinY = 0.5;
+        if (res.city.isNotEmpty) {
+          final match = kDivarCities.where((c) => c.name == res.city).toList();
+          if (match.isNotEmpty) _city = match.first;
+        }
+        if (res.neighborhood.isNotEmpty) _neighborhood = res.neighborhood;
+      });
+      karaToast(context, 'موقعیت دقیق شما دریافت شد${res.city.isNotEmpty ? ' (${res.city})' : ''}.');
+    } else if (res.message != null) {
+      karaToast(context, res.message!);
+    }
+  }
 
   void _confirmModal() {
     final c = KaraColors.of(context);
@@ -282,21 +313,18 @@ class _DivarMapPickerScreenState extends State<DivarMapPickerScreen> {
                         elevation: 4,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: () {
-                            setState(() {
-                              _pinX = 0.5;
-                              _pinY = 0.5;
-                            });
-                            karaToast(context, 'مکان روی مرکز ${_city.name} تنظیم شد.');
-                          },
+                          onTap: _useCurrentGps,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.my_location_rounded, size: 17, color: c.textPrimary),
+                                if (_locating)
+                                  SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: c.textPrimary))
+                                else
+                                  Icon(Icons.my_location_rounded, size: 17, color: c.textPrimary),
                                 const SizedBox(width: 6),
-                                Text('مکان فعلی من', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                Text(_locating ? 'در حال مکان‌یابی...' : 'مکان فعلی من', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700, color: c.textPrimary)),
                               ],
                             ),
                           ),

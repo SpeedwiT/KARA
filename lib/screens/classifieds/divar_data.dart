@@ -87,42 +87,115 @@ const kDivarCities = <DivarCity>[
 
 List<DivarSpecField> divarSpecsForCategory(String categoryId) {
   switch (categoryId) {
-    case 'digital':
-      return const [
-        DivarSpecField(key: 'brand_model', label: 'برند و مدل', required: true),
-        DivarSpecField(key: 'sim_count', label: 'تعداد سیم‌کارت', options: ['تک سیم‌کارت', 'دو سیم‌کارت', 'eSIM']),
-        DivarSpecField(key: 'authenticity', label: 'اصالت برند', options: ['اصل', 'غیراصل / کپی']),
-        DivarSpecField(key: 'condition', label: 'وضعیت', required: true, options: ['نو', 'در حد نو', 'کارکرده', 'نیاز به تعمیر']),
-        DivarSpecField(key: 'storage', label: 'حافظهٔ داخلی', options: ['۳۲ گیگابایت', '۶۴ گیگابایت', '۱۲۸ گیگابایت', '۲۵۶ گیگابایت', '۵۱۲ گیگابایت', '۱ ترابایت']),
-        DivarSpecField(key: 'ram', label: 'مقدار رم', options: ['مطرح نیست', '۲ گیگابایت', '۳ گیگابایت', '۴ گیگابایت', '۶ گیگابایت', '۸ گیگابایت', '۱۲ گیگابایت', '۱۶ گیگابایت']),
-        DivarSpecField(key: 'color', label: 'رنگ', options: ['مشکی', 'سفید', 'آبی', 'خاکستری', 'طلایی', 'سبز', 'بنفش', 'نقره‌ای']),
-      ];
-    case 'vehicles':
-      return const [
-        DivarSpecField(key: 'brand_model', label: 'برند و مدل', required: true),
-        DivarSpecField(key: 'mileage', label: 'کارکرد (کیلومتر)', numeric: true),
-        DivarSpecField(key: 'year', label: 'مدل (سال تولید)', options: ['۱۴۰۴', '۱۴۰۳', '۱۴۰۲', '۱۴۰۱', '۱۴۰۰', '۱۳۹۹', '۱۳۹۸', '۱۳۹۷', '۱۳۹۶', '۱۳۹۵ و قبل']),
-        DivarSpecField(key: 'color', label: 'رنگ', options: ['سفید', 'مشکی', 'نقره‌ای', 'خاکستری', 'نوک‌مدادی', 'آبی', 'قرمز']),
-        DivarSpecField(key: 'insurance', label: 'مهلت بیمهٔ شخص ثالث', options: ['۱۲ ماه', '۱۰ تا ۱۱ ماه', '۷ تا ۹ ماه', '۴ تا ۶ ماه', '۱ تا ۳ ماه', 'ندارد']),
-        DivarSpecField(key: 'engine', label: 'وضعیت موتور', options: ['سالم', 'نیاز به تعمیر', 'تعویض شده']),
-        DivarSpecField(key: 'chassis', label: 'وضعیت شاسی‌ها', options: ['سالم و پلمپ', 'ضربه‌خورده جلو', 'ضربه‌خورده عقب', 'رنگ‌شدگی جزئی']),
-        DivarSpecField(key: 'body', label: 'بدنه', options: ['سالم و بی‌خط و خش', 'خط و خش جزئی', 'یک لکه رنگ', 'دور رنگ', 'تمام رنگ']),
-        DivarSpecField(key: 'gearbox', label: 'گیربکس', options: ['سالم و پلمپ', 'دنده‌ای', 'اتوماتیک', 'نیاز به سرویس']),
-      ];
     case 'real_estate':
       return const [
+        DivarSpecField(key: 'deal_type', label: 'نوع معامله', required: true, options: ['فروش', 'رهن و اجاره', 'رهن کامل', 'پیش‌فروش', 'معاوضه']),
+        DivarSpecField(key: 'property_type', label: 'نوع ملک', required: true, options: ['آپارتمان', 'ویلایی / خانه', 'زمین و کلنگی', 'مغازه و تجاری', 'اداری و دفتر کار', 'سوله و صنعتی', 'باغ و باغچه']),
         DivarSpecField(key: 'area', label: 'متراژ (متر مربع)', required: true, numeric: true),
         DivarSpecField(key: 'rooms', label: 'تعداد اتاق', options: ['بدون اتاق', 'یک', 'دو', 'سه', 'چهار و بیشتر']),
         DivarSpecField(key: 'year', label: 'سال ساخت', options: ['نوساز (۱۴۰۳-۱۴۰۴)', '۱۴۰۰ تا ۱۴۰۲', '۱۳۹۵ تا ۱۳۹۹', '۱۳۹۰ تا ۱۳۹۴', '۱۳۸۰ تا ۱۳۸۹', 'قدیمی‌تر']),
         DivarSpecField(key: 'floor', label: 'طبقه', options: ['همکف', '۱', '۲', '۳', '۴', '۵ و بالاتر']),
+        DivarSpecField(key: 'deed', label: 'نوع سند', options: ['تک‌برگ', 'منگوله‌دار', 'قولنامه‌ای', 'اوقافی', 'تعاونی']),
+        DivarSpecField(key: 'direction', label: 'جهت ساختمان', options: ['شمالی', 'جنوبی', 'شرقی', 'غربی', 'دونبش']),
         DivarSpecField(key: 'parking', label: 'پارکینگ', options: ['دارد', 'ندارد']),
         DivarSpecField(key: 'elevator', label: 'آسانسور', options: ['دارد', 'ندارد']),
         DivarSpecField(key: 'storage', label: 'انباری', options: ['دارد', 'ندارد']),
       ];
+    case 'vehicles':
+      return const [
+        DivarSpecField(key: 'vehicle_type', label: 'نوع وسیله', required: true, options: ['سواری', 'شاسی‌بلند', 'وانت', 'موتورسیکلت', 'خودرو سنگین', 'قطعات و لوازم جانبی']),
+        DivarSpecField(key: 'brand_model', label: 'برند و مدل', required: true),
+        DivarSpecField(key: 'mileage', label: 'کارکرد (کیلومتر)', numeric: true),
+        DivarSpecField(key: 'year', label: 'مدل (سال تولید)', options: ['۱۴۰۴', '۱۴۰۳', '۱۴۰۲', '۱۴۰۱', '۱۴۰۰', '۱۳۹۹', '۱۳۹۸', '۱۳۹۷', '۱۳۹۶', '۱۳۹۵ و قبل']),
+        DivarSpecField(key: 'fuel', label: 'نوع سوخت', options: ['بنزینی', 'دوگانه‌سوز کارخانه', 'دوگانه‌سوز دستی', 'گازوئیل', 'هیبریدی', 'برقی']),
+        DivarSpecField(key: 'gearbox', label: 'گیربکس', options: ['دنده‌ای', 'اتوماتیک', 'نیمه‌اتوماتیک / AMT']),
+        DivarSpecField(key: 'color', label: 'رنگ', options: ['سفید', 'مشکی', 'نقره‌ای', 'خاکستری', 'نوک‌مدادی', 'آبی', 'قرمز', 'سایر']),
+        DivarSpecField(key: 'insurance', label: 'مهلت بیمهٔ شخص ثالث', options: ['۱۲ ماه', '۱۰ تا ۱۱ ماه', '۷ تا ۹ ماه', '۴ تا ۶ ماه', '۱ تا ۳ ماه', 'ندارد']),
+        DivarSpecField(key: 'engine', label: 'وضعیت موتور', options: ['سالم و پلمپ', 'نیاز به تعمیر', 'تعمیر اساسی شده', 'تعویض شده']),
+        DivarSpecField(key: 'chassis', label: 'وضعیت شاسی‌ها', options: ['سالم و پلمپ', 'ضربه‌خورده جلو', 'ضربه‌خورده عقب', 'رنگ‌شدگی جزئی']),
+        DivarSpecField(key: 'body', label: 'وضعیت بدنه', options: ['سالم و بی‌خط و خش', 'خط و خش جزئی', 'یک لکه رنگ', 'دو لکه رنگ', 'دور رنگ', 'تمام رنگ']),
+      ];
+    case 'digital':
+      return const [
+        DivarSpecField(key: 'sub_type', label: 'نوع کالا', required: true, options: ['موبایل', 'لپ‌تاپ', 'تبلت', 'رایانه و قطعات', 'کنسول بازی', 'ساعت و گجت هوشمند', 'صوتی و تصویری', 'لوازم جانبی']),
+        DivarSpecField(key: 'brand_model', label: 'برند و مدل', required: true),
+        DivarSpecField(key: 'condition', label: 'وضعیت', required: true, options: ['نو (پلمپ)', 'در حد نو', 'کارکرده', 'نیاز به تعمیر']),
+        DivarSpecField(key: 'registry', label: 'وضعیت رجیستری / اصالت', options: ['رجیسترشده و اصل', 'دارای کد انتقال مالکیت', 'پلمپ با گارانتی', 'غیررجیستر', 'غیراصل / کپی']),
+        DivarSpecField(key: 'storage', label: 'حافظهٔ داخلی', options: ['۳۲ گیگابایت', '۶۴ گیگابایت', '۱۲۸ گیگابایت', '۲۵۶ گیگابایت', '۵۱۲ گیگابایت', '۱ ترابایت', 'مطرح نیست']),
+        DivarSpecField(key: 'ram', label: 'مقدار رم', options: ['مطرح نیست', '۲ گیگابایت', '۴ گیگابایت', '۶ گیگابایت', '۸ گیگابایت', '۱۲ گیگابایت', '۱۶ گیگابایت', '۳۲ گیگابایت']),
+        DivarSpecField(key: 'sim_count', label: 'تعداد سیم‌کارت', options: ['مطرح نیست', 'تک سیم‌کارت', 'دو سیم‌کارت', 'eSIM']),
+        DivarSpecField(key: 'warranty', label: 'گارانتی', options: ['دارد', 'تمام شده', 'ندارد']),
+        DivarSpecField(key: 'color', label: 'رنگ', options: ['مشکی', 'سفید', 'آبی', 'خاکستری', 'طلایی', 'سبز', 'بنفش', 'نقره‌ای']),
+      ];
+    case 'home':
+      return const [
+        DivarSpecField(key: 'sub_type', label: 'نوع کالا', required: true, options: ['لوازم برقی آشپزخانه', 'مبلمان و صندلی', 'فرش و گلیم', 'سرویس خواب', 'ظروف و پذیرایی', 'نور و روشنایی', 'دکوراسیون داخلی', 'لوازم گرمایشی و سرمایشی']),
+        DivarSpecField(key: 'brand', label: 'برند / سازنده'),
+        DivarSpecField(key: 'condition', label: 'وضعیت', required: true, options: ['نو', 'در حد نو', 'کارکرده', 'نیاز به تعمیر']),
+        DivarSpecField(key: 'material', label: 'جنس', options: ['چوبی', 'فلزی', 'پارچه‌ای', 'چرمی', 'شیشه‌ای', 'پلاستیکی', 'ترکیبی / سایر']),
+        DivarSpecField(key: 'dimensions', label: 'ابعاد یا ظرفیت'),
+        DivarSpecField(key: 'warranty', label: 'گارانتی', options: ['دارد', 'ندارد', 'تمام شده']),
+        DivarSpecField(key: 'color', label: 'رنگ', options: ['سفید', 'مشکی', 'طوسی', 'کرم', 'قهوه‌ای', 'طلایی', 'آبی', 'سبز', 'مطرح نیست']),
+      ];
+    case 'services':
+      return const [
+        DivarSpecField(key: 'service_type', label: 'نوع خدمت', required: true, options: ['فنی و تعمیرات منزل', 'ساختمانی و دکوراسیون', 'حمل‌ونقل و اسباب‌کشی', 'رایانه، موبایل و طراحی', 'آموزشی و تدریس', 'آرایشگری و زیبایی', 'مجالس و پذیرایی', 'مالی، حقوقی و اداری', 'نظافت و کارهای منزل']),
+        DivarSpecField(key: 'experience', label: 'سابقه فعالیت', options: ['کمتر از ۱ سال', '۱ تا ۳ سال', '۳ تا ۵ سال', '۵ تا ۱۰ سال', 'بیش از ۱۰ سال']),
+        DivarSpecField(key: 'coverage', label: 'محدوده ارائه خدمت', options: ['کل شهر', 'مناطق منتخب', 'سراسر استان', 'سراسر کشور / آنلاین']),
+        DivarSpecField(key: 'work_hours', label: 'ساعات کاری', options: ['۸ تا ۱۷', '۹ تا ۲۱', 'شبانه‌روزی (۲۴ ساعته)', 'توافقی']),
+        DivarSpecField(key: 'pricing_mode', label: 'نحوه محاسبه هزینه', options: ['تعرفه ثابت', 'ساعتی', 'پروژه‌ای / توافقی', 'بازدید و برآورد رایگان']),
+        DivarSpecField(key: 'onsite', label: 'ارائه خدمت در محل', options: ['بله، اعزام به محل', 'فقط در دفتر/کارگاه', 'هر دو / آنلاین']),
+      ];
+    case 'personal':
+      return const [
+        DivarSpecField(key: 'sub_type', label: 'نوع کالا', required: true, options: ['پوشاک', 'کیف و کفش', 'ساعت و زیورآلات', 'آرایشی و بهداشتی', 'لوازم کودک و نوزاد', 'عینک و اکسسوری']),
+        DivarSpecField(key: 'gender', label: 'مناسب برای', options: ['زنانه', 'مردانه', 'یونیسکس (هر دو)', 'کودک و نوجوان']),
+        DivarSpecField(key: 'brand', label: 'برند'),
+        DivarSpecField(key: 'size', label: 'سایز'),
+        DivarSpecField(key: 'condition', label: 'وضعیت', required: true, options: ['نو', 'در حد نو', 'کارکرده']),
+        DivarSpecField(key: 'authenticity', label: 'اصالت کالا', options: ['اصل (اورجینال)', 'های‌کپی', 'تولید داخل', 'مطرح نیست']),
+        DivarSpecField(key: 'color', label: 'رنگ', options: ['مشکی', 'سفید', 'خاکستری', 'قهوه‌ای', 'کرم', 'آبی', 'قرمز', 'سبز', 'طلایی', 'نقره‌ای', 'چندرنگ']),
+      ];
+    case 'entertainment':
+      return const [
+        DivarSpecField(key: 'sub_type', label: 'نوع کالا', required: true, options: ['دوچرخه و اسکوتر', 'آلات موسیقی', 'وسایل ورزشی و بدنسازی', 'سفر و کمپینگ', 'کلکسیونی و عتیقه', 'کتاب و مجله', 'اسباب‌بازی', 'حیوانات خانگی']),
+        DivarSpecField(key: 'brand_model', label: 'برند و مدل'),
+        DivarSpecField(key: 'condition', label: 'وضعیت', required: true, options: ['نو', 'در حد نو', 'کارکرده', 'نیاز به تعمیر']),
+        DivarSpecField(key: 'age_group', label: 'مناسب برای', options: ['بزرگسال', 'نوجوان', 'کودک', 'همه سنین']),
+        DivarSpecField(key: 'color', label: 'رنگ', options: ['مشکی', 'سفید', 'آبی', 'قرمز', 'سبز', 'طلایی', 'چندرنگ', 'مطرح نیست']),
+      ];
+    case 'social':
+      return const [
+        DivarSpecField(key: 'sub_type', label: 'نوع آگهی', required: true, options: ['رویداد و همایش', 'گمشده و پیداشده', 'داوطلبانه و نیکوکاری', 'آموزش و کارگاه', 'اطلاعیه عمومی']),
+        DivarSpecField(key: 'event_mode', label: 'نحوه برگزاری', options: ['حضوری', 'آنلاین', 'ترکیبی', 'مطرح نیست']),
+        DivarSpecField(key: 'event_date', label: 'تاریخ / بازه زمانی'),
+        DivarSpecField(key: 'audience', label: 'مخاطبان', options: ['عموم آزاد', 'دانشجویان و جوانان', 'خانواده‌ها', 'متخصصان و همکاران']),
+      ];
+    case 'industrial':
+      return const [
+        DivarSpecField(key: 'sub_type', label: 'نوع تجهیزات', required: true, options: ['ماشین‌آلات صنعتی', 'ابزارآلات فنی', 'تجهیزات فروشگاه و مغازه', 'تجهیزات رستوران و کافه', 'پزشکی و آزمایشگاهی', 'کشاورزی و باغبانی', 'برق و الکترونیک']),
+        DivarSpecField(key: 'brand_model', label: 'برند و مدل', required: true),
+        DivarSpecField(key: 'condition', label: 'وضعیت', required: true, options: ['نو', 'در حد نو', 'کارکرده سالم', 'نیاز به تعمیر']),
+        DivarSpecField(key: 'power_type', label: 'نوع برق / انرژی', options: ['تک‌فاز', 'سه‌فاز', 'بنزینی / دیزلی', 'شارژی / باتری', 'دستی', 'مطرح نیست']),
+        DivarSpecField(key: 'year', label: 'سال ساخت'),
+        DivarSpecField(key: 'warranty', label: 'گارانتی / خدمات پس از فروش', options: ['دارد', 'ندارد', 'تمام شده']),
+      ];
+    case 'jobs':
+      return const [
+        DivarSpecField(key: 'job_title', label: 'عنوان شغلی / تخصص', required: true),
+        DivarSpecField(key: 'cooperation_type', label: 'نوع همکاری', required: true, options: ['تمام‌وقت', 'پاره‌وقت', 'پروژه‌ای / فریلنسری', 'کارآموزی', 'توافقی']),
+        DivarSpecField(key: 'work_mode', label: 'شیوه حضور', required: true, options: ['حضوری', 'دورکاری', 'ترکیبی (هیبرید)']),
+        DivarSpecField(key: 'experience', label: 'سابقه کار مورد نیاز', options: ['بدون نیاز به سابقه', 'کمتر از ۱ سال', '۱ تا ۲ سال', '۳ تا ۵ سال', 'بیش از ۵ سال']),
+        DivarSpecField(key: 'education', label: 'حداقل مدرک تحصیلی', options: ['مهم نیست', 'دیپلم', 'کاردانی', 'کارشناسی', 'کارشناسی ارشد', 'دکتری']),
+        DivarSpecField(key: 'pay_type', label: 'نحوه پرداخت حقوق', options: ['ماهانه ثابت', 'پورسانتی', 'ثابت + پورسانت', 'ساعتی / روزانه', 'پروژه‌ای', 'توافقی']),
+        DivarSpecField(key: 'insurance', label: 'وضعیت بیمه', options: ['بیمه تأمین اجتماعی', 'بیمه تکمیلی + تأمین اجتماعی', 'ندارد', 'توافقی']),
+        DivarSpecField(key: 'gender', label: 'جنسیت', options: ['تفاوتی ندارد', 'آقا', 'خانم']),
+        DivarSpecField(key: 'work_hours', label: 'ساعت کاری', options: ['۸ تا ۱۷', '۹ تا ۱۸', 'شیفتی', 'توافقی']),
+        DivarSpecField(key: 'benefits', label: 'مزایا و تسهیلات', options: ['پاداش عملکرد', 'نهار و ایاب‌وذهاب', 'آموزش رایگان', 'ساعت کاری منعطف', 'ندارد / توافقی']),
+      ];
     default:
       return const [
         DivarSpecField(key: 'condition', label: 'وضعیت', options: ['نو', 'در حد نو', 'کارکرده', 'نیاز به تعمیر']),
-        DivarSpecField(key: 'color', label: 'رنگ', options: ['مطرح نیست', 'مشکی', 'سفید', 'خاکستری', 'قهوه‌ای', 'آبی', 'سبز']),
       ];
   }
 }
