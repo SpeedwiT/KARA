@@ -42,6 +42,15 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
 
   // Step 3: Photos
   final List<String> _images = [];
+  final Map<String, Uint8List> _imageBytes = {};
+
+  String _resolveImgUrl(String raw) {
+    final u = raw.trim();
+    if (u.isEmpty) return '';
+    if (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('data:')) return u;
+    final base = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    return u.startsWith('/') ? '$base$u' : '$base/$u';
+  }
 
   // Step 4: Title & About Stay
   final _titleCtrl = TextEditingController();
@@ -317,8 +326,14 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           final bytes = await x.readAsBytes();
           final fname = x.name.isNotEmpty ? x.name : 'doc.jpg';
           final res = await api.uploadBytes('/api/forms/upload', 'file', bytes, filename: fname);
-          final url = '${res['url'] ?? ''}';
-          if (url.isNotEmpty && mounted) setState(() => _ownershipDocUrl = url);
+          final rawUrl = '${res['url'] ?? ''}'.trim();
+          if (rawUrl.isNotEmpty && mounted) {
+            final fullUrl = _resolveImgUrl(rawUrl);
+            setState(() {
+              _ownershipDocUrl = fullUrl;
+              _imageBytes[fullUrl] = bytes;
+            });
+          }
         }
       } else {
         final xs = await picker.pickMultiImage(maxWidth: 1400, imageQuality: 78);
@@ -326,8 +341,14 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           final bytes = await x.readAsBytes();
           final fname = x.name.isNotEmpty ? x.name : 'stay.jpg';
           final res = await api.uploadBytes('/api/forms/upload', 'file', bytes, filename: fname);
-          final url = '${res['url'] ?? ''}';
-          if (url.isNotEmpty && mounted) setState(() => _images.add(url));
+          final rawUrl = '${res['url'] ?? ''}'.trim();
+          if (rawUrl.isNotEmpty && mounted) {
+            final fullUrl = _resolveImgUrl(rawUrl);
+            setState(() {
+              _images.add(fullUrl);
+              _imageBytes[fullUrl] = bytes;
+            });
+          }
         }
       }
     } catch (_) {
@@ -766,15 +787,14 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
                   onPressed: _submitting
                       ? null
                       : () {
+                          final missing = _validateStep(_step);
+                          if (missing.isNotEmpty) {
+                            _showMissingFieldsAlert(missing);
+                            return;
+                          }
                           if (_step < _stepTitles.length - 1) {
                             setState(() => _step++);
                           } else {
-                            if (!_termsScrolledToEnd) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('لطفاً ابتدا قوانین را تا پایین اسکرول و مطالعه کنید.')),
-                              );
-                              return;
-                            }
                             _submit();
                           }
                         },
@@ -799,6 +819,190 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  List<String> _validateStep(int step) {
+    final missing = <String>[];
+    int parseNum(String s) {
+      const fa = '۰۱۲۳۴۵۶۷۸۹';
+      const ar = '٠١٢٣٤٥٦٧٨٩';
+      final buf = StringBuffer();
+      for (final ch in s.split('')) {
+        final fi = fa.indexOf(ch);
+        final ai = ar.indexOf(ch);
+        if (fi >= 0) {
+          buf.write(fi);
+        } else if (ai >= 0) {
+          buf.write(ai);
+        } else if (RegExp(r'[0-9]').hasMatch(ch)) {
+          buf.write(ch);
+        }
+      }
+      return int.tryParse(buf.toString()) ?? 0;
+    }
+
+    switch (step) {
+      case 1: // Address
+        if (_province.trim().isEmpty) missing.add('انتخاب استان');
+        if (_city.trim().isEmpty) missing.add('انتخاب شهر');
+        if (_neighborhoodCtrl.text.trim().isEmpty) missing.add('وارد کردن محله / منطقه');
+        if (_addressCtrl.text.trim().length < 5) missing.add('وارد کردن آدرس دقیق (حداقل ۵ کاراکتر)');
+        break;
+      case 2: // Photos
+        if (_images.isEmpty) missing.add('آپلود حداقل ۱ تصویر از اقامتگاه');
+        break;
+      case 3: // Title & About
+        if (_titleCtrl.text.trim().length < 3) missing.add('عنوان اقامتگاه (حداقل ۳ کاراکتر)');
+        if (_descCtrl.text.trim().length < 10) missing.add('توضیحات اقامتگاه (حداقل ۱۰ کاراکتر)');
+        break;
+      case 4: // Space / Kind / Region
+        if (_spaceType.trim().isEmpty) missing.add('انتخاب نوع فضا (دربست، نیمه‌دربست...)');
+        if (_kind.trim().isEmpty) missing.add('انتخاب نوع اقامتگاه (ویلا، آپارتمان...)');
+        if (_region.trim().isEmpty) missing.add('انتخاب منطقه / بافت');
+        break;
+      case 5: // Capacity & Area
+        if (parseNum(_buildAreaCtrl.text) <= 0) missing.add('وارد کردن متراژ زیربنا (متر مربع)');
+        if (_stdGuests < 1) missing.add('تعیین ظرفیت استاندارد مهمان');
+        if (_maxGuests < _stdGuests) missing.add('حداکثر ظرفیت نباید کمتر از ظرفیت استاندارد باشد');
+        break;
+      case 10: // Seasonal Pricing
+        if (parseNum(_basePriceCtrl.text) <= 0) missing.add('وارد کردن نرخ پایه شبانه اقامتگاه (تومان)');
+        break;
+      case 14: // Cancel Policy
+        if (_cancelPolicy.trim().isEmpty) missing.add('انتخاب مقررات لغو رزرو');
+        break;
+      case 15: // Ownership Docs (image upload stays optional per user request)
+        if (_ownershipType.trim().isEmpty) missing.add('انتخاب نوع مدرک مالکیت');
+        break;
+      case 16: // Final terms
+        if (!_termsScrolledToEnd) missing.add('اسکرول و مطالعه کامل قوانین تا انتها');
+        if (!_acceptTerms) missing.add('تأیید و پذیرش قوانین میزبانی کارا');
+        break;
+    }
+    return missing;
+  }
+
+  Future<void> _showMissingFieldsAlert(List<String> missing) async {
+    HapticFeedback.heavyImpact();
+    final stepTitle = _stepTitles[_step.clamp(0, _stepTitles.length - 1)];
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'stay_validation',
+      barrierColor: Colors.black.withValues(alpha: 0.55),
+      transitionDuration: const Duration(milliseconds: 280),
+      pageBuilder: (ctx, _, __) {
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 326,
+              margin: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.6), width: 1.5),
+                boxShadow: [
+                  BoxShadow(color: const Color(0xFFF59E0B).withValues(alpha: 0.28), blurRadius: 28, offset: const Offset(0, 10)),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEF4444)]),
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: const Color(0xFFF59E0B).withValues(alpha: 0.45), blurRadius: 16)],
+                      ),
+                      child: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 32),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'تکمیل اطلاعات الزامی است',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'برای رفتن به مرحله بعد از «$stepTitle»، موارد زیر را تکمیل کنید:',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.72), fontSize: 11.2, height: 1.5),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                    ),
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < missing.length; i++) ...[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                margin: const EdgeInsets.only(top: 2),
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Icon(Icons.priority_high_rounded, size: 12, color: Color(0xFFFBBF24)),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  missing[i],
+                                  style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.8, fontWeight: FontWeight.w700, height: 1.4),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (i < missing.length - 1)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFACC15),
+                      foregroundColor: const Color(0xFF0F172A),
+                      elevation: 0,
+                      minimumSize: const Size.fromHeight(44),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                    child: const Text('متوجه شدم، تکمیل می‌کنم', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.8, fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, anim, __, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
+        return FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(scale: Tween<double>(begin: 0.86, end: 1.0).animate(curved), child: child),
+        );
+      },
     );
   }
 
@@ -1114,7 +1318,22 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
               itemBuilder: (_, i) => Stack(
                 fit: StackFit.expand,
                 children: [
-                  ClipRRect(borderRadius: BorderRadius.circular(14), child: CachedNetworkImage(imageUrl: _images[i], fit: BoxFit.cover)),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      color: const Color(0xFFF1F5F9),
+                      child: _imageBytes.containsKey(_images[i])
+                          ? Image.memory(_imageBytes[_images[i]]!, fit: BoxFit.cover)
+                          : Image.network(
+                              _resolveImgUrl(_images[i]),
+                              fit: BoxFit.cover,
+                              loadingBuilder: (_, child, prog) => prog == null
+                                  ? child
+                                  : const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFF59E0B)))),
+                              errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_rounded, color: Color(0xFF94A3B8), size: 28)),
+                            ),
+                    ),
+                  ),
                   if (i == 0)
                     Positioned(
                       bottom: 5,

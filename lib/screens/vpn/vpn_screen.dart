@@ -1906,7 +1906,9 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'خرید پلن ${plan['name']}',
+                            '${plan['name'] ?? ''}'.trim().startsWith('پلن')
+                                ? 'خرید ${plan['name']}'
+                                : 'خرید پلن ${plan['name']}',
                             style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900, fontFamily: 'Shabnam'),
                           ),
                           const SizedBox(height: 2),
@@ -2026,44 +2028,242 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
             ),
           ),
           if (_walletBalance > 0) ...[
-            const SizedBox(height: 12),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: (_useWallet ? c.success : c.surface).withValues(alpha: _useWallet ? 0.10 : 1.0),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _useWallet ? c.success.withValues(alpha: 0.4) : c.cardBorder),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.account_balance_wallet_rounded, size: 20, color: _useWallet ? c.success : c.textSecondary),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'کسر از موجودی کیف پول',
-                          style: TextStyle(color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w800, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                        ),
-                        Text(
-                          remaining == 0
-                              ? 'موجودی شما کامل است (${faFormatInt(_walletBalance)} تومان)'
-                              : 'کسر ${faFormatInt(walletDeduction)} ت • باقی‌مانده: ${faFormatInt(remaining)} ت',
-                          style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                        ),
-                      ],
+            const SizedBox(height: 14),
+            Builder(builder: (context) {
+              final isFull = remaining == 0;
+              final afterBal = (_walletBalance - walletDeduction).clamp(0, _walletBalance);
+              final coverRatio = price > 0 ? (walletDeduction / price).clamp(0.0, 1.0) : 1.0;
+              final accent = isFull ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
+              return GestureDetector(
+                onTap: () => setState(() => _useWallet = !_useWallet),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: _useWallet
+                        ? LinearGradient(
+                            colors: isFull
+                                ? const [Color(0xFF064E3B), Color(0xFF0F172A)]
+                                : const [Color(0xFF451A03), Color(0xFF0F172A)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          )
+                        : const LinearGradient(
+                            colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: _useWallet ? accent.withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.12),
+                      width: _useWallet ? 1.5 : 1,
                     ),
+                    boxShadow: _useWallet
+                        ? [BoxShadow(color: accent.withValues(alpha: 0.22), blurRadius: 16, offset: const Offset(0, 6))]
+                        : const [],
                   ),
-                  Switch(
-                    value: _useWallet,
-                    activeColor: c.success,
-                    onChanged: (v) => setState(() => _useWallet = v),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Header row
+                      Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: _useWallet
+                                    ? [accent, accent.withValues(alpha: 0.65)]
+                                    : const [Color(0xFF334155), Color(0xFF1E293B)],
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                              ),
+                              borderRadius: BorderRadius.circular(13),
+                              boxShadow: _useWallet
+                                  ? [BoxShadow(color: accent.withValues(alpha: 0.4), blurRadius: 10)]
+                                  : const [],
+                            ),
+                            child: const Icon(Icons.account_balance_wallet_rounded, size: 22, color: Colors.white),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Flexible(
+                                      child: Text(
+                                        'کسر از کیف پول کارا',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w900,
+                                          fontFamily: 'Shabnam',
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    AnimatedContainer(
+                                      duration: const Duration(milliseconds: 220),
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: _useWallet
+                                            ? accent.withValues(alpha: 0.22)
+                                            : Colors.white.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(
+                                          color: _useWallet
+                                              ? accent.withValues(alpha: 0.5)
+                                              : Colors.white.withValues(alpha: 0.18),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        !_useWallet
+                                            ? 'غیرفعال'
+                                            : (isFull ? 'کامل ✓' : 'ترکیبی'),
+                                        style: TextStyle(
+                                          color: _useWallet ? (isFull ? const Color(0xFF6EE7B7) : const Color(0xFFFCD34D)) : Colors.white60,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          fontFamily: 'Shabnam',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'موجودی قابل استفاده: ${faFormatInt(_walletBalance)} تومان',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    fontSize: 10.5,
+                                    fontFamily: 'Shabnam',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          // Custom pill switch
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            width: 46,
+                            height: 26,
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: _useWallet ? accent : Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: AnimatedAlign(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutBack,
+                              alignment: _useWallet ? Alignment.centerLeft : Alignment.centerRight,
+                              child: Container(
+                                width: 20,
+                                height: 20,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 1))],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // Structured breakdown box (animated expand)
+                      AnimatedCrossFade(
+                        duration: const Duration(milliseconds: 240),
+                        crossFadeState: _useWallet ? CrossFadeState.showFirst : CrossFadeState.showSecond,
+                        firstChild: Column(
+                          children: [
+                            const SizedBox(height: 12),
+                            // Coverage progress bar
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: SizedBox(
+                                height: 6,
+                                child: Stack(
+                                  children: [
+                                    Container(color: Colors.white.withValues(alpha: 0.1)),
+                                    FractionallySizedBox(
+                                      widthFactor: coverRatio,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: isFull
+                                                ? const [Color(0xFF34D399), Color(0xFF10B981)]
+                                                : const [Color(0xFFFBBF24), Color(0xFFF59E0B)],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.28),
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text('کسر از کیف پول', style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 11, fontFamily: 'Shabnam')),
+                                      Text(
+                                        '− ${faFormatInt(walletDeduction)} تومان',
+                                        style: const TextStyle(color: Color(0xFF6EE7B7), fontSize: 11.5, fontWeight: FontWeight.w800, fontFamily: 'Shabnam'),
+                                      ),
+                                    ],
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 6),
+                                    child: Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+                                  ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        isFull ? 'موجودی پس از خرید' : 'باقی‌مانده قابل پرداخت',
+                                        style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 11, fontWeight: FontWeight.w700, fontFamily: 'Shabnam'),
+                                      ),
+                                      Text(
+                                        isFull
+                                            ? '${faFormatInt(afterBal)} تومان'
+                                            : '${faFormatInt(remaining)} تومان',
+                                        style: TextStyle(
+                                          color: isFull ? Colors.white : const Color(0xFFFCD34D),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w900,
+                                          fontFamily: 'Shabnam',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        secondChild: const SizedBox(width: double.infinity, height: 0),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            }),
           ],
           if (remaining > 0) ...[
             const SizedBox(height: 14),

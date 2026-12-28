@@ -36,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showMore = false;
   int _bannerIndex = 0;
   bool _homeBannersEnabled = true;
+  bool _homeBannersLoaded = false;
   List<_PromoBanner> _remoteBanners = const [];
 
   static const _banners = [
@@ -104,6 +105,44 @@ class _HomeScreenState extends State<HomeScreen> {
         return Icons.card_giftcard_rounded;
       case 'shield':
         return Icons.shield_rounded;
+      case 'crown':
+        return Icons.workspace_premium_rounded;
+      case 'fire':
+        return Icons.local_fire_department_rounded;
+      case 'star':
+        return Icons.star_rounded;
+      case 'bolt':
+        return Icons.bolt_rounded;
+      case 'diamond':
+        return Icons.diamond_rounded;
+      case 'support':
+        return Icons.support_agent_rounded;
+      case 'bell':
+        return Icons.notifications_active_rounded;
+      case 'wallet':
+        return Icons.account_balance_wallet_rounded;
+      case 'megaphone':
+        return Icons.campaign_rounded;
+      case 'heart':
+        return Icons.favorite_rounded;
+      case 'check':
+        return Icons.verified_rounded;
+      case 'trending':
+        return Icons.trending_up_rounded;
+      case 'globe':
+        return Icons.public_rounded;
+      case 'lock':
+        return Icons.lock_rounded;
+      case 'camera':
+        return Icons.camera_alt_rounded;
+      case 'music':
+        return Icons.music_note_rounded;
+      case 'truck':
+        return Icons.local_shipping_rounded;
+      case 'tag':
+        return Icons.sell_rounded;
+      case 'trophy':
+        return Icons.emoji_events_rounded;
       default:
         return Icons.rocket_launch_rounded;
     }
@@ -123,24 +162,31 @@ class _HomeScreenState extends State<HomeScreen> {
           parsed.add(_PromoBanner(
             title: '${item['title'] ?? ''}',
             subtitle: '${item['subtitle'] ?? ''}',
-            cta: '${item['cta'] ?? 'مشاهده'}',
+            cta: '${item['cta'] ?? ''}',
             badge: '${item['badge'] ?? ''}',
+            style: '${item['style'] ?? 'aurora'}',
             colors: [c1, c2],
             icon: _iconFromKey(item['icon']?.toString()),
-            actionType: '${item['action_type'] ?? 'route'}',
-            actionTarget: '${item['action_target'] ?? '/shop'}',
+            actionType: '${item['action_type'] ?? 'none'}',
+            actionTarget: '${item['action_target'] ?? ''}',
           ));
         }
       }
       setState(() {
         _homeBannersEnabled = enabled;
         _remoteBanners = parsed;
+        _homeBannersLoaded = true;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() => _homeBannersLoaded = true);
+      }
+    }
   }
 
   List<_PromoBanner> _visibleBanners(bool vpnEnabled) {
-    if (!_homeBannersEnabled) return const [];
+    // Wait for server response so old/default banners NEVER flash before real ones!
+    if (!_homeBannersLoaded || !_homeBannersEnabled) return const [];
     final src = _remoteBanners.isNotEmpty ? _remoteBanners : _banners;
     return src.where((b) => vpnEnabled || !(b.actionType == 'tab' && b.actionTarget == '1')).toList();
   }
@@ -450,6 +496,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _handleBanner(_PromoBanner b) {
+    if (b.actionType == 'none' || b.actionTarget.trim().isEmpty) return;
     if (b.actionType == 'tab') {
       _goTab(int.tryParse(b.actionTarget) ?? 0);
     } else {
@@ -465,7 +512,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final tileBg = isDark ? const Color(0xFF1A1D23) : Colors.white;
     if (app.tabIndex == 0 && _lastTabIndex != 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _loadDashboard();
+        if (mounted) {
+          _loadDashboard();
+          _loadHomeBanners();
+        }
       });
     }
     _lastTabIndex = app.tabIndex;
@@ -1103,6 +1153,7 @@ class _PromoBanner {
   final String actionType;
   final String actionTarget;
   final String badge;
+  final String style;
 
   const _PromoBanner({
     required this.title,
@@ -1113,6 +1164,7 @@ class _PromoBanner {
     required this.actionType,
     required this.actionTarget,
     this.badge = '',
+    this.style = 'aurora',
   });
 }
 
@@ -1124,102 +1176,178 @@ class _BannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: banner.colors,
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
+    final hasAction = banner.actionType != 'none' && banner.actionTarget.trim().isNotEmpty;
+    final showCta = banner.cta.trim().isNotEmpty;
+    return GestureDetector(
+      onTap: hasAction ? onTap : null,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: banner.colors,
+            begin: banner.style == 'diagonal' ? Alignment.topLeft : Alignment.topRight,
+            end: banner.style == 'diagonal' ? Alignment.bottomRight : Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(22),
+          border: banner.style == 'glass'
+              ? Border.all(color: Colors.white.withValues(alpha: 0.32), width: 1.2)
+              : null,
+          boxShadow: [
+            BoxShadow(
+              color: banner.colors.last.withValues(alpha: 0.30),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (banner.badge.trim().isNotEmpty) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      banner.badge.trim(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Shabnam',
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                ],
-                Text(
-                  banner.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
+        child: Stack(
+          children: [
+            if (banner.style == 'aurora' || banner.style == 'orbs') ...[
+              Positioned(
+                top: -28,
+                left: -18,
+                child: Container(
+                  width: 110,
+                  height: 110,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.14),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  banner.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                    fontSize: 11.5,
-                    color: Colors.white.withValues(alpha: 0.88),
+              ),
+              Positioned(
+                bottom: -36,
+                right: 26,
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.09),
                   ),
                 ),
-                const SizedBox(height: 10),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onTap,
+              ),
+            ] else if (banner.style == 'spotlight') ...[
+              Positioned(
+                left: -20,
+                top: -30,
+                bottom: -30,
+                width: 140,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      colors: [Colors.white.withValues(alpha: 0.24), Colors.transparent],
+                    ),
+                  ),
+                ),
+              ),
+            ] else if (banner.style == 'diagonal') ...[
+              Positioned(
+                right: -40,
+                top: -40,
+                child: Transform.rotate(
+                  angle: 0.55,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      banner.cta,
-                      style: TextStyle(
-                        fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: banner.colors.first,
-                      ),
-                    ),
+                    width: 160,
+                    height: 36,
+                    color: Colors.white.withValues(alpha: 0.12),
                   ),
                 ),
-              ],
+              ),
+            ],
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (banner.badge.trim().isNotEmpty) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              banner.badge.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Shabnam',
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                        ],
+                        Text(
+                          banner.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          banner.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                            fontSize: 11.5,
+                            color: Colors.white.withValues(alpha: 0.88),
+                          ),
+                        ),
+                        if (showCta) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              banner.cta,
+                              style: TextStyle(
+                                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: banner.colors.first,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: banner.style == 'glass' ? 0.24 : 0.16),
+                      borderRadius: BorderRadius.circular(18),
+                      border: banner.style == 'glass'
+                          ? Border.all(color: Colors.white.withValues(alpha: 0.35))
+                          : null,
+                    ),
+                    child: Icon(banner.icon, color: Colors.white, size: 32),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Icon(banner.icon, color: Colors.white, size: 32),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
