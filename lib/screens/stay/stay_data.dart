@@ -42,8 +42,8 @@ const kStayDestinations = <StayDestination>[
   StayDestination('تهران', 'اجاره سوئیت در', Color(0xFF6366F1), Color(0xFF4338CA), Icons.location_city_rounded, assetPath: 'assets/stays/tehran.jpg'),
   StayDestination('مشهد', 'اجاره سوئیت در', Color(0xFFF59E0B), Color(0xFFB45309), Icons.mosque_rounded, assetPath: 'assets/stays/mashhad.jpg'),
   StayDestination('ماسال', 'کلبه جنگلی در', Color(0xFF22C55E), Color(0xFF15803D), Icons.cabin_rounded, assetPath: 'assets/stays/masal.jpg'),
-  StayDestination('شیراز', 'بومگردی در', Color(0xFFEC4899), Color(0xFFBE185D), Icons.account_balance_rounded),
-  StayDestination('کیش', 'ویلای ساحلی در', Color(0xFF06B6D4), Color(0xFF0E7490), Icons.sailing_rounded),
+  StayDestination('شیراز', 'بومگردی در', Color(0xFFEC4899), Color(0xFFBE185D), Icons.account_balance_rounded, assetPath: 'assets/stays/shiraz.jpg'),
+  StayDestination('کیش', 'ویلای ساحلی در', Color(0xFF06B6D4), Color(0xFF0E7490), Icons.sailing_rounded, assetPath: 'assets/stays/kish.jpg'),
 ];
 
 const kStaySpaceTypes = <String>['دربست', 'نیمه دربست', 'اتاق خصوصی', 'اتاق مشترک'];

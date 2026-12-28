@@ -1,11 +1,11 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
-import '../classifieds/divar_map_picker.dart';
 import 'stay_chat_screen.dart';
 import 'stay_data.dart';
 import 'stay_detail_screen.dart';
@@ -31,6 +31,8 @@ class _StayScreenState extends State<StayScreen> {
   String _selectedKind = '';
   String _selectedTag = '';
   String _lastMinuteCity = '';
+  String _favFilter = 'all';
+  int _bookSub = 0; // 0: bookings, 1: chats
   final _searchCtrl = TextEditingController();
   bool _loading = true;
   String? _error;
@@ -53,6 +55,22 @@ class _StayScreenState extends State<StayScreen> {
         }
       });
     });
+  }
+
+  bool _precached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_precached) {
+      _precached = true;
+      precacheImage(const AssetImage('assets/stays/hero_banner.jpg'), context);
+      for (final d in kStayDestinations) {
+        if (d.assetPath.isNotEmpty) {
+          precacheImage(AssetImage(d.assetPath), context);
+        }
+      }
+    }
   }
 
   @override
@@ -164,21 +182,70 @@ class _StayScreenState extends State<StayScreen> {
                     _buildBookingsAndChats(c),
                   ],
                 ),
+      extendBody: true,
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Container(
-          decoration: BoxDecoration(
-            color: c.surface,
-            border: Border(top: BorderSide(color: c.cardBorder)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            children: [
-              _navBtn(c, 0, Icons.home_rounded, 'خانه'),
-              _navBtn(c, 1, Icons.favorite_rounded, 'علاقه‌مندی'),
-              _navBtn(c, 2, Icons.add_home_work_rounded, 'میزبان شوید', accent: true),
-              _navBtn(c, 3, Icons.luggage_rounded, 'رزرو و چت'),
-            ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: Container(
+                height: 66,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: c.surface.withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: c.cardBorder.withValues(alpha: 0.9), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 22, offset: const Offset(0, 8)),
+                    BoxShadow(color: c.primary.withValues(alpha: 0.08), blurRadius: 14, offset: const Offset(0, 2)),
+                  ],
+                ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final segW = box.maxWidth / 4;
+                    final pillIdx = _nav.clamp(0, 3);
+                    return Stack(
+                      children: [
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutBack,
+                          top: 0,
+                          bottom: 0,
+                          right: pillIdx * segW,
+                          width: segW,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                              ),
+                              borderRadius: BorderRadius.circular(22),
+                              boxShadow: [
+                                BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 10, offset: const Offset(0, 3)),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: Row(
+                            children: [
+                              _navBtn(c, 0, Icons.home_rounded, 'خانه'),
+                              _navBtn(c, 1, Icons.favorite_rounded, 'علاقه‌مندی'),
+                              _navBtn(c, 2, Icons.add_home_work_rounded, 'میزبان شوید', accent: true),
+                              _navBtn(c, 3, Icons.luggage_rounded, 'رزرو و چت'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -187,11 +254,11 @@ class _StayScreenState extends State<StayScreen> {
 
   Widget _navBtn(KaraColors c, int idx, IconData icon, String label, {bool accent = false}) {
     final sel = _nav == idx;
-    const activeRed = Color(0xFFEF4444);
-    final tint = sel ? activeRed : (accent ? const Color(0xFFD97706) : c.textSecondary);
+    final tint = sel ? const Color(0xFFFACC15) : (accent ? const Color(0xFFD97706) : c.textSecondary);
+    final unread = idx == 3 ? _chats.fold<int>(0, (s, ch) => s + (int.tryParse('${ch['unread'] ?? 0}') ?? 0)) : 0;
     return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           if (idx == 2) {
             _openWizard();
@@ -201,28 +268,44 @@ class _StayScreenState extends State<StayScreen> {
           }
         },
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              height: 3,
-              width: sel ? 34 : 0,
-              margin: const EdgeInsets.only(bottom: 5),
-              decoration: BoxDecoration(
-                color: activeRed,
-                borderRadius: BorderRadius.circular(99),
+            AnimatedScale(
+              scale: sel ? 1.12 : 1.0,
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutBack,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(icon, size: 22, color: tint),
+                  if (unread > 0)
+                    Positioned(
+                      top: -3,
+                      left: -5,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.3),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-            Icon(icon, size: 22, color: tint),
             const SizedBox(height: 2),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontFamilyFallback: const ['Shabnam'],
-                fontSize: 10.5,
-                fontWeight: sel || accent ? FontWeight.w800 : FontWeight.w500,
-                color: tint,
+                fontSize: 10,
+                fontWeight: sel || accent ? FontWeight.w800 : FontWeight.w600,
+                color: sel ? Colors.white : tint,
               ),
             ),
           ],
@@ -265,7 +348,7 @@ class _StayScreenState extends State<StayScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.only(bottom: 100),
         children: [
           // Scenic Hero Header with real forest villa photo & KARA slogan
           Stack(
@@ -284,6 +367,8 @@ class _StayScreenState extends State<StayScreen> {
                     Image.asset(
                       'assets/stays/hero_banner.jpg',
                       fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      cacheWidth: 960,
                       errorBuilder: (_, __, ___) => const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -487,6 +572,8 @@ class _StayScreenState extends State<StayScreen> {
                           Image.asset(
                             d.assetPath,
                             fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            cacheWidth: 360,
                             errorBuilder: (_, __, ___) => DecoratedBox(
                               decoration: BoxDecoration(gradient: LinearGradient(colors: [d.start, d.end])),
                             ),
@@ -522,57 +609,6 @@ class _StayScreenState extends State<StayScreen> {
                   ),
                 );
               },
-            ),
-          ),
-          const SizedBox(height: 18),
-          // Nearby map card
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () async {
-                final res = await Navigator.push<DivarLocationResult>(
-                  context,
-                  MaterialPageRoute(builder: (_) => const DivarMapPickerScreen(initialExact: false)),
-                );
-                if (res != null) {
-                  setState(() => _city = res.city);
-                  _load();
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: c.cardBorder),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(color: const Color(0xFF0EA5E9).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(16)),
-                      child: const Icon(Icons.map_rounded, color: Color(0xFF0EA5E9), size: 28),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('اقامتگاه‌های دوروبر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                          Text('اقامتگاه‌های نزدیک رو روی نقشه پیدا کن', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(color: c.textPrimary, borderRadius: BorderRadius.circular(99)),
-                      child: Text('بزن بریم', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: c.bg)),
-                    ),
-                  ],
-                ),
-              ),
             ),
           ),
           // Last-minute deals with live countdown
@@ -825,97 +861,538 @@ class _StayScreenState extends State<StayScreen> {
         child: Text(label, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
       );
 
-  Widget _buildFavorites(KaraColors c) => Scaffold(
-        backgroundColor: c.bg,
-        appBar: AppBar(
-          backgroundColor: c.surface,
-          surfaceTintColor: Colors.transparent,
-          centerTitle: true,
-          title: const Text('علاقه‌مندی‌های من', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800)),
-        ),
-        body: _favs.isEmpty
-            ? Center(child: Text('هنوز اقامتگاهی را نشان نکرده‌اید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary)))
-            : ListView.builder(
-                padding: const EdgeInsets.all(14),
-                itemCount: _favs.length,
-                itemBuilder: (_, i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _stayCard(c, _favs[i], fullWidth: true)),
+  Widget _buildFavorites(KaraColors c) {
+    final filteredFavs = _favs.where((item) {
+      if (_favFilter == 'premium') return item['premium'] == true || item['featured'] == true;
+      if (_favFilter == 'instant') return item['instant_book'] == true;
+      if (_favFilter == 'discount') return (int.tryParse('${item['discount_percent'] ?? 0}') ?? 0) > 0;
+      return true;
+    }).toList();
+    final chips = <({String id, String label})>[
+      (id: 'all', label: 'همه (${stayFaNum(_favs.length)})'),
+      (id: 'premium', label: 'ممتاز'),
+      (id: 'instant', label: 'رزرو فوری'),
+      (id: 'discount', label: 'تخفیف‌دار'),
+    ];
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: Column(
+        children: [
+          // Sleek animated header banner
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 48, 16, 18),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFFBE123C), Color(0xFFEF4444), Color(0xFFF97316)],
               ),
-      );
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: () => setState(() => _nav = 0),
+                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                ),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 22)
+                      .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                      .scale(begin: const Offset(0.92, 0.92), end: const Offset(1.12, 1.12), duration: 1200.ms, curve: Curves.easeInOut),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('علاقه‌مندی‌های من', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
+                      Text('اقامتگاه‌های نشان‌شده برای سفر بعدی شما', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Colors.white70)),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text('${stayFaNum(_favs.length)} مورد', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                ),
+              ],
+            ),
+          ).animate().fadeIn(duration: 240.ms),
+          if (_favs.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                itemCount: chips.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 7),
+                itemBuilder: (_, i) {
+                  final ch = chips[i];
+                  final sel = _favFilter == ch.id;
+                  return GestureDetector(
+                    onTap: () => setState(() => _favFilter = ch.id),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: sel ? const Color(0xFFEF4444) : c.card,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: sel ? const Color(0xFFEF4444) : c.cardBorder),
+                      ),
+                      child: Text(
+                        ch.label,
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : c.textPrimary),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+          Expanded(
+            child: _favs.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 96,
+                            height: 96,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFFEF4444).withValues(alpha: 0.1),
+                              border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.25)),
+                            ),
+                            child: const Icon(Icons.favorite_border_rounded, size: 46, color: Color(0xFFEF4444))
+                                .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                                .scale(begin: const Offset(0.94, 0.94), end: const Offset(1.06, 1.06), duration: 1500.ms),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'هنوز اقامتگاهی را نشان نکرده‌اید',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'روی قلب هر اقامتگاه بزنید تا برای بررسی و رزرو سریع در اینجا ذخیره شود.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, height: 1.6, color: c.textSecondary),
+                          ),
+                          const SizedBox(height: 18),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFEF4444),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            onPressed: () => setState(() => _nav = 0),
+                            icon: const Icon(Icons.explore_rounded, size: 19),
+                            label: const Text('کشف اقامتگاه‌های جدید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ),
+                    ).animate().fadeIn(duration: 280.ms).slideY(begin: 0.06, end: 0),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadExtras,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 100),
+                      itemCount: filteredFavs.length,
+                      itemBuilder: (_, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _stayCard(c, filteredFavs[i], fullWidth: true),
+                      ).animate(delay: (i * 45).clamp(0, 260).ms).fadeIn(duration: 220.ms).slideY(begin: 0.06, end: 0),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 
-  Widget _buildBookingsAndChats(KaraColors c) => DefaultTabController(
-        length: 2,
-        child: Scaffold(
-          backgroundColor: c.bg,
-          appBar: AppBar(
-            backgroundColor: c.surface,
-            surfaceTintColor: Colors.transparent,
-            centerTitle: true,
-            title: const Text('رزروها و پیام‌ها', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800)),
-            bottom: TabBar(
-              labelColor: c.primary,
-              unselectedLabelColor: c.textSecondary,
-              indicatorColor: c.primary,
-              tabs: const [Tab(text: 'رزروهای من'), Tab(text: 'چت با میزبان‌ها')],
+  Widget _buildBookingsAndChats(KaraColors c) {
+    final tabs = <({String label, IconData icon, int count})>[
+      (label: 'رزروهای من', icon: Icons.luggage_rounded, count: _bookings.length),
+      (label: 'چت با میزبان‌ها', icon: Icons.forum_rounded, count: _chats.length),
+    ];
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: Column(
+        children: [
+          // Sleek animated header banner
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 48, 16, 18),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF334155)],
+              ),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: () => setState(() => _nav = 0),
+                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                ),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFACC15).withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(Icons.luggage_rounded, color: Color(0xFFFACC15), size: 22)
+                      .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                      .moveY(begin: -1.5, end: 1.5, duration: 1500.ms, curve: Curves.easeInOut),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('رزروها و پیام‌ها', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
+                      Text('پیگیری واچرهای اقامت و گفتگو با میزبان‌ها', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, color: Colors.white70)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ).animate().fadeIn(duration: 240.ms),
+          // Animated sliding pill bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.cardBorder),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 3))],
+              ),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final w = box.maxWidth / 2;
+                  return Stack(
+                    children: [
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        top: 0,
+                        bottom: 0,
+                        right: _bookSub * w,
+                        width: w,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEF4444)]),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [BoxShadow(color: const Color(0xFFEF4444).withValues(alpha: 0.28), blurRadius: 8, offset: const Offset(0, 2))],
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: Row(
+                          children: List.generate(2, (i) {
+                            final sel = _bookSub == i;
+                            return Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => setState(() => _bookSub = i),
+                                child: Center(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(tabs[i].icon, size: 16, color: sel ? Colors.white : c.textSecondary),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        '${tabs[i].label} (${stayFaNum(tabs[i].count)})',
+                                        style: TextStyle(
+                                          fontFamily: 'Poppins',
+                                          fontFamilyFallback: const ['Shabnam'],
+                                          fontSize: 11.5,
+                                          fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                                          color: sel ? Colors.white : c.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
-          body: TabBarView(
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              child: _bookSub == 0 ? _bookingsListBody(c) : _chatsListBody(c),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bookingsListBody(KaraColors c) {
+    if (_bookings.isEmpty) {
+      return Center(
+        key: const ValueKey('book_empty'),
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              _bookings.isEmpty
-                  ? Center(child: Text('هنوز رزروی ثبت نکرده‌اید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary)))
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(14),
-                      itemCount: _bookings.length,
-                      itemBuilder: (_, i) {
-                        final b = _bookings[i];
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(child: Text('${b['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary))),
-                                  _pill('${b['status'] == 'confirmed' ? 'تأیید شده' : b['status'] == 'cancelled' ? 'لغو شده' : 'ثبت شده'}', const Color(0xFF10B981)),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text('کد واچر: ${b['code'] ?? ''} · ${stayFaNum(b['nights'] ?? 1)} شب · ${stayFaNum(b['guests'] ?? 1)} مهمان',
-                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
-                              const SizedBox(height: 4),
-                              Text('مبلغ کل: ${stayToman(num.tryParse('${b['total'] ?? 0}') ?? 0)}',
-                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.primary)),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-              _chats.isEmpty
-                  ? Center(child: Text('هنوز گفتگویی با میزبان ندارید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], color: c.textSecondary)))
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(14),
-                      itemCount: _chats.length,
-                      itemBuilder: (_, i) {
-                        final ch = _chats[i];
-                        return ListTile(
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => StayChatScreen(threadId: '${ch['id']}', threadMeta: ch),
-                            ),
-                          ),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          tileColor: c.card,
-                          leading: CircleAvatar(backgroundColor: c.primary.withValues(alpha: 0.14), child: Icon(Icons.home_work_rounded, color: c.primary)),
-                          title: Text('${ch['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                          subtitle: Text('${ch['last_message'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
-                          trailing: Text('${ch['last_time'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10, color: c.textSecondary)),
-                        );
-                      },
-                    ),
+              Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                  border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
+                ),
+                child: const Icon(Icons.event_available_rounded, size: 46, color: Color(0xFFD97706))
+                    .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                    .scale(begin: const Offset(0.94, 0.94), end: const Offset(1.06, 1.06), duration: 1600.ms),
+              ),
+              const SizedBox(height: 16),
+              Text('هنوز رزروی ثبت نکرده‌اید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+              const SizedBox(height: 6),
+              Text(
+                'پس از ثبت درخواست رزرو، کد واچر، تاریخ ورود/خروج و آدرس دقیق اقامتگاه در این بخش نمایش داده می‌شود.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, height: 1.6, color: c.textSecondary),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  foregroundColor: const Color(0xFF0F172A),
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () => setState(() => _nav = 0),
+                icon: const Icon(Icons.search_rounded, size: 19),
+                label: const Text('جستجو و رزرو اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w900)),
+              ),
             ],
           ),
-        ),
+        ).animate().fadeIn(duration: 260.ms).slideY(begin: 0.05, end: 0),
       );
+    }
+    return RefreshIndicator(
+      key: const ValueKey('book_list'),
+      onRefresh: _loadExtras,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
+        itemCount: _bookings.length,
+        itemBuilder: (_, i) {
+          final b = _bookings[i];
+          final st = '${b['status'] ?? 'confirmed'}';
+          final (String stLabel, Color stColor) = switch (st) {
+            'confirmed' => ('تأیید شده', const Color(0xFF10B981)),
+            'completed' => ('تکمیل شده', const Color(0xFF0EA5E9)),
+            'cancelled' => ('لغو شده', const Color(0xFFEF4444)),
+            _ => ('در انتظار تأیید', const Color(0xFFF59E0B)),
+          };
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: stColor.withValues(alpha: 0.35)),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(color: stColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.villa_rounded, color: stColor, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${b['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                          Text('${b['city'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    _pill(stLabel, stColor),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.cardBorder)),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text('ورود: ${b['check_in_jalali'] ?? b['check_in'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                      ),
+                      const Icon(Icons.arrow_back_rounded, size: 14, color: Color(0xFFF59E0B)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text('خروج: ${b['check_out_jalali'] ?? b['check_out'] ?? ''}', textAlign: TextAlign.left, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text('کد واچر: ${b['code'] ?? ''}', style: TextStyle(fontFamily: 'monospace', fontSize: 11, fontWeight: FontWeight.w800, color: c.textSecondary)),
+                    const Spacer(),
+                    Text('${stayFaNum(b['nights'] ?? 1)} شب · ${stayFaNum(b['guests'] ?? 1)} مهمان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                  ],
+                ),
+                const Divider(height: 16),
+                Row(
+                  children: [
+                    Text('مبلغ کل:', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),
+                    const Spacer(),
+                    Text(stayToman(num.tryParse('${b['total'] ?? 0}') ?? 0), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: c.primary)),
+                  ],
+                ),
+              ],
+            ),
+          ).animate(delay: (i * 45).clamp(0, 260).ms).fadeIn(duration: 220.ms).slideY(begin: 0.05, end: 0);
+        },
+      ),
+    );
+  }
+
+  Widget _chatsListBody(KaraColors c) {
+    if (_chats.isEmpty) {
+      return Center(
+        key: const ValueKey('chat_empty'),
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
+                  border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.3)),
+                ),
+                child: const Icon(Icons.forum_outlined, size: 46, color: Color(0xFF0284C7))
+                    .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                    .scale(begin: const Offset(0.94, 0.94), end: const Offset(1.06, 1.06), duration: 1600.ms),
+              ),
+              const SizedBox(height: 16),
+              Text('هنوز گفتگویی با میزبان ندارید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+              const SizedBox(height: 6),
+              Text(
+                'قبل از رزرو می‌توانید مستقیماً با میزبان هر اقامتگاه چت کرده و درباره تاریخ و شرایط سؤال بپرسید.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, height: 1.6, color: c.textSecondary),
+              ),
+            ],
+          ),
+        ).animate().fadeIn(duration: 260.ms).slideY(begin: 0.05, end: 0),
+      );
+    }
+    return RefreshIndicator(
+      key: const ValueKey('chat_list'),
+      onRefresh: _loadExtras,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
+        itemCount: _chats.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (_, i) {
+          final ch = _chats[i];
+          final unread = int.tryParse('${ch['unread'] ?? 0}') ?? 0;
+          return Material(
+            color: c.card,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => StayChatScreen(threadId: '${ch['id']}', threadMeta: ch),
+                ),
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: unread > 0 ? c.primary.withValues(alpha: 0.45) : c.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 23,
+                      backgroundColor: c.primary.withValues(alpha: 0.14),
+                      child: Icon(Icons.home_work_rounded, color: c.primary, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${ch['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                          const SizedBox(height: 3),
+                          Text('${ch['last_message'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('${ch['last_time'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10, color: c.textSecondary)),
+                        if (unread > 0) ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(99)),
+                            child: Text(stayFaNum(unread), style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ).animate(delay: (i * 40).clamp(0, 240).ms).fadeIn(duration: 200.ms).slideY(begin: 0.04, end: 0);
+        },
+      ),
+    );
+  }
 }

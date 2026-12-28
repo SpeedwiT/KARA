@@ -171,7 +171,9 @@ class _KaraRootShellState extends State<KaraRootShell> {
         ),
       ),
       extendBody: true,
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: index == 3
+          ? null
+          : SafeArea(
         top: false,
         child: Container(
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),

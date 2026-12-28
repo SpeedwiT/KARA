@@ -2667,7 +2667,9 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
                     if (svcUsername.isNotEmpty)
                       _detailCopyRow(c, 'نام کاربری', svcUsername, copyable: true),
                     if (svcPassword.isNotEmpty)
-                      _detailCopyRow(c, 'رمز عبور', svcPassword, copyable: true),
+                      _detailCopyRow(c, 'رمز عبور', svcPassword, copyable: true)
+                    else if (details['requires_auth'] == true)
+                      _detailCopyRow(c, 'رمز عبور', 'موجود نیست (در پنل بازیابی کنید)', copyable: false),
                     if (svcServer.isNotEmpty)
                       _detailCopyRow(c, 'سرور / آدرس', svcServer, copyable: true),
                     if (svcPort.isNotEmpty)

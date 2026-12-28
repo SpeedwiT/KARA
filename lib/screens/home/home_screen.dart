@@ -65,6 +65,9 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
+  List<_PromoBanner> _visibleBanners(bool vpnEnabled) =>
+      _banners.where((b) => vpnEnabled || b.actionTarget != '1').toList();
+
   @override
   void initState() {
     super.initState();
@@ -72,7 +75,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadLicense();
     _bannerTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted || !_bannerCtrl.hasClients) return;
-      final next = (_bannerIndex + 1) % _banners.length;
+      final list = _visibleBanners(context.read<AppProvider>().vpnEnabled);
+      if (list.isEmpty) return;
+      final next = (_bannerIndex + 1) % list.length;
       _bannerCtrl.animateToPage(
         next,
         duration: const Duration(milliseconds: 350),
@@ -602,43 +607,49 @@ class _HomeScreenState extends State<HomeScreen> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-                  child: SizedBox(
-                    height: 128,
-                    child: Stack(
-                      alignment: Alignment.bottomCenter,
-                      children: [
-                        PageView.builder(
-                          controller: _bannerCtrl,
-                          itemCount: _banners.length,
-                          onPageChanged: (i) => setState(() => _bannerIndex = i),
-                          itemBuilder: (context, i) => _BannerCard(
-                            banner: _banners[i],
-                            onTap: () => _handleBanner(_banners[i]),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 10,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: List.generate(
-                              _banners.length,
-                              (i) => AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                margin: const EdgeInsets.symmetric(horizontal: 3),
-                                width: _bannerIndex == i ? 18 : 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: _bannerIndex == i
-                                      ? Colors.white
-                                      : Colors.white.withValues(alpha: 0.45),
-                                  borderRadius: BorderRadius.circular(99),
+                  child: Builder(
+                    builder: (context) {
+                      final visBanners = _visibleBanners(context.watch<AppProvider>().vpnEnabled);
+                      final safeIdx = visBanners.isEmpty ? 0 : _bannerIndex.clamp(0, visBanners.length - 1);
+                      return SizedBox(
+                        height: 128,
+                        child: Stack(
+                          alignment: Alignment.bottomCenter,
+                          children: [
+                            PageView.builder(
+                              controller: _bannerCtrl,
+                              itemCount: visBanners.length,
+                              onPageChanged: (i) => setState(() => _bannerIndex = i),
+                              itemBuilder: (context, i) => _BannerCard(
+                                banner: visBanners[i],
+                                onTap: () => _handleBanner(visBanners[i]),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 10,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: List.generate(
+                                  visBanners.length,
+                                  (i) => AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                                    width: safeIdx == i ? 18 : 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: safeIdx == i
+                                          ? Colors.white
+                                          : Colors.white.withValues(alpha: 0.45),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -1407,7 +1418,7 @@ class _AboutKaraSheetState extends State<_AboutKaraSheet> {
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     final appName = '${_info['app_name'] ?? 'سوپراپ کارا'}';
-    final desc = '${_info['description'] ?? 'پلتفرم جامع خدمات هوشمند، قندشکن، آگهی، اقامتگاه و کیف‌پول.'}';
+    final desc = '${_info['description'] ?? 'پلتفرم جامع خدمات هوشمند، آگهی، اقامتگاه، مولتی‌مدیا و کیف‌پول.'}';
     final creator = '${_info['creator_name'] ?? 'تیم کارا'}';
     final telegram = '${_info['telegram'] ?? ''}';
     final instagram = '${_info['instagram'] ?? ''}';

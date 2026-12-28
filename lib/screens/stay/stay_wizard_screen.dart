@@ -12,7 +12,14 @@ import 'stay_data.dart';
 
 /// True 17-step Jajiga-caliber host wizard (one crisp, focused screen per step).
 class StayWizardScreen extends StatefulWidget {
-  const StayWizardScreen({super.key});
+  final Map<String, dynamic>? existingStay;
+  final bool isAdminEdit;
+
+  const StayWizardScreen({
+    super.key,
+    this.existingStay,
+    this.isAdminEdit = false,
+  });
 
   @override
   State<StayWizardScreen> createState() => _StayWizardScreenState();
@@ -153,6 +160,113 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
   void initState() {
     super.initState();
     _termsScrollCtrl.addListener(_onTermsScroll);
+    final ex = widget.existingStay;
+    if (ex != null) {
+      final specs = (ex['specs'] is Map) ? Map<String, dynamic>.from(ex['specs'] as Map) : <String, dynamic>{};
+      _titleCtrl.text = '${ex['title'] ?? ''}';
+      _descCtrl.text = '${ex['description'] ?? ''}';
+      _city = '${ex['city'] ?? _city}'.trim();
+      _province = '${specs['province'] ?? ex['province'] ?? _province}'.trim();
+      _neighborhoodCtrl.text = '${ex['neighborhood'] ?? ''}';
+      _addressCtrl.text = '${ex['address'] ?? ''}';
+      _lat = double.tryParse('${specs['lat'] ?? ex['lat'] ?? ''}') ?? _lat;
+      _lng = double.tryParse('${specs['lng'] ?? ex['lng'] ?? ''}') ?? _lng;
+      if (ex['images'] is List) {
+        _images.addAll((ex['images'] as List).map((e) => '$e').where((e) => e.isNotEmpty));
+      }
+      _spaceType = '${specs['space_type'] ?? ex['space_type'] ?? ''}';
+      _kind = '${ex['kind'] ?? ''}';
+      _region = '${specs['region'] ?? ex['region'] ?? ''}';
+      _stdGuests = int.tryParse('${specs['standard_guests'] ?? ex['standard_guests'] ?? 1}') ?? 1;
+      _maxGuests = int.tryParse('${ex['max_guests'] ?? _stdGuests}') ?? _stdGuests;
+      final land = int.tryParse('${specs['land_area'] ?? ex['land_area'] ?? 0}') ?? 0;
+      final build = int.tryParse('${specs['building_area'] ?? specs['area_sqm'] ?? ex['building_area'] ?? 0}') ?? 0;
+      if (land > 0) _landAreaCtrl.text = '$land';
+      if (build > 0) _buildAreaCtrl.text = '$build';
+      _bedrooms = (int.tryParse('${specs['bedrooms'] ?? ex['bedrooms'] ?? 0}') ?? 0).clamp(0, 8);
+      _rooms.clear();
+      final sleep = specs['sleeping_spaces'];
+      if (sleep is Map) {
+        final rawRooms = sleep['rooms'];
+        if (rawRooms is List) {
+          for (final rr in rawRooms) {
+            if (rr is Map) {
+              _rooms.add({
+                'single': int.tryParse('${rr['single'] ?? 0}') ?? 0,
+                'double': int.tryParse('${rr['double'] ?? 0}') ?? 0,
+                'traditional': int.tryParse('${rr['traditional'] ?? 0}') ?? 0,
+                'sofa': int.tryParse('${rr['sofa'] ?? 0}') ?? 0,
+              });
+            }
+          }
+        }
+        final rawCommon = sleep['common'];
+        if (rawCommon is Map) {
+          _commonSpace['single'] = int.tryParse('${rawCommon['single'] ?? 0}') ?? 0;
+          _commonSpace['double'] = int.tryParse('${rawCommon['double'] ?? 0}') ?? 0;
+          _commonSpace['traditional'] = int.tryParse('${rawCommon['traditional'] ?? 0}') ?? 0;
+          _commonSpace['sofa'] = int.tryParse('${rawCommon['sofa'] ?? 0}') ?? 0;
+        }
+        _sleepNoteCtrl.text = '${sleep['note'] ?? ''}';
+      }
+      while (_rooms.length < _bedrooms) {
+        _rooms.add({'single': 0, 'double': 1, 'traditional': 0, 'sofa': 0});
+      }
+      if (ex['amenities'] is List) {
+        _amenities.addAll((ex['amenities'] as List).map((e) => '$e').where((e) => e.isNotEmpty));
+      }
+      if (specs['amenity_notes'] is Map) {
+        (specs['amenity_notes'] as Map).forEach((k, v) {
+          if ('$v'.trim().isNotEmpty) _noteCtrl('$k').text = '$v';
+        });
+      }
+      _otherAmenitiesCtrl.text = '${specs['other_amenities'] ?? ''}';
+      if (specs['hygiene_items'] is List) {
+        _hygiene.addAll((specs['hygiene_items'] as List).map((e) => '$e').where((e) => e.isNotEmpty));
+      }
+      _otherHygieneCtrl.text = '${specs['other_hygiene'] ?? ''}';
+      _minNights = (int.tryParse('${specs['min_nights'] ?? 1}') ?? 1).clamp(1, 14);
+      _checkInFrom = '${specs['check_in_from'] ?? _checkInFrom}';
+      _checkInTo = '${specs['check_in_to'] ?? _checkInTo}';
+      _checkOut = '${specs['check_out_time'] ?? _checkOut}';
+      final bp = int.tryParse('${ex['price_per_night'] ?? 0}') ?? 0;
+      if (bp > 0) _basePriceCtrl.text = stayToman(bp).replaceAll(' تومان', '');
+      final nw = int.tryParse('${specs['nowruz_rate'] ?? 0}') ?? 0;
+      if (nw > 0) _nowruzCtrl.text = stayToman(nw).replaceAll(' تومان', '');
+      if (specs['seasonal_rates'] is Map) {
+        final sr = specs['seasonal_rates'] as Map;
+        for (final s in kStaySeasons) {
+          final m = sr[s];
+          if (m is Map) {
+            for (final k in const ['mid', 'wknd', 'peak']) {
+              final val = int.tryParse('${m[k] ?? 0}') ?? 0;
+              if (val > 0) _seasonCtrls[s]![k]!.text = stayToman(val).replaceAll(' تومان', '');
+            }
+          }
+        }
+      }
+      if (specs['discounts'] is Map) {
+        _midTermDiscount = (int.tryParse('${specs['discounts']['mid_term_percent'] ?? 0}') ?? 0).clamp(0, 60);
+        _longTermDiscount = (int.tryParse('${specs['discounts']['long_term_percent'] ?? 0}') ?? 0).clamp(0, 70);
+      }
+      if (specs['safety_items'] is List) {
+        _safety.addAll((specs['safety_items'] as List).map((e) => '$e').where((e) => e.isNotEmpty));
+      }
+      if (specs['rules'] is Map) {
+        final r = specs['rules'] as Map;
+        for (final k in const ['pets', 'party', 'smoking', 'foreign']) {
+          _rules[k] = r[k] == true;
+        }
+        _rulesNoteCtrl.text = '${r['note'] ?? ''}';
+      }
+      _cancelPolicy = '${specs['cancel_policy'] ?? ex['cancel_policy'] ?? ''}';
+      _ownershipType = '${specs['ownership_type'] ?? ''}';
+      _ownershipDocUrl = '${specs['ownership_doc'] ?? ''}';
+      _instantBook = specs['instant_book'] == true || ex['instant_book'] == true;
+      // When editing an existing stay, allow saving directly without forcing re-scroll
+      _termsScrolledToEnd = true;
+      _acceptTerms = true;
+    }
   }
 
   void _onTermsScroll() {
@@ -428,7 +542,9 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
         final t = _amenityNoteCtrls[k]?.text.trim() ?? '';
         if (t.isNotEmpty) amenityNotes[k] = t;
       }
-      await api.submitStay({
+      final payload = {
+        if (widget.existingStay != null && widget.existingStay!['id'] != null)
+          'id': int.tryParse('${widget.existingStay!['id']}'),
         'title': _titleCtrl.text.trim(),
         'kind': _kind.isEmpty ? 'villa' : _kind,
         'city': _city,
@@ -439,6 +555,8 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
         'max_guests': _maxGuests,
         'amenities': _amenities.toList(),
         'images': _images,
+        if (widget.isAdminEdit) 'active': '${widget.existingStay?['status'] ?? 'active'}' == 'active',
+        if (widget.isAdminEdit) 'featured': widget.existingStay?['featured'] == true,
         'specs': {
           'province': _province,
           'lat': _lat,
@@ -469,7 +587,12 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           'ownership_doc': _ownershipDocUrl,
           'instant_book': _instantBook,
         },
-      });
+      };
+      if (widget.isAdminEdit) {
+        await api.post('/api/admin/stays', payload);
+      } else {
+        await api.submitStay(payload);
+      }
       if (!mounted) return;
       showDialog<void>(
         context: context,

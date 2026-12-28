@@ -8918,7 +8918,13 @@ class _BookingsTabState extends State<_BookingsTab> {
                               padding: const EdgeInsets.symmetric(horizontal: 6),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            onPressed: () => _editStay(s),
+                            onPressed: () async {
+                              final updated = await Navigator.push<bool>(
+                                context,
+                                MaterialPageRoute(builder: (_) => StayWizardScreen(existingStay: s, isAdminEdit: true)),
+                              );
+                              if (updated == true) _load();
+                            },
                             icon: const Icon(Icons.edit_rounded, size: 15),
                             label: const Text('ویرایش', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700)),
                           ),
@@ -9281,6 +9287,23 @@ class _BookingsTabState extends State<_BookingsTab> {
         itemCount: _bookings.length,
         itemBuilder: (context, i) {
           final b = _bookings[i];
+          final bid = int.tryParse('${b['id'] ?? 0}') ?? 0;
+          final st = '${b['status'] ?? 'pending'}';
+          final (String stLabel, Color stColor) = switch (st) {
+            'confirmed' => ('تأیید شده', const Color(0xFF10B981)),
+            'completed' => ('تکمیل شده', const Color(0xFF0EA5E9)),
+            'cancelled' => ('لغو شده', const Color(0xFFEF4444)),
+            _ => ('در انتظار تأیید میزبان', const Color(0xFFF59E0B)),
+          };
+          Future<void> setStatus(String next, String okMsg) async {
+            try {
+              await context.read<AppProvider>().api.adminUpdateBookingStatus(bid, next);
+              if (mounted) karaToast(context, okMsg);
+              await _load();
+            } catch (_) {
+              if (mounted) karaToast(context, 'تغییر وضعیت رزرو ناموفق بود.', error: true);
+            }
+          }
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: KaraCard(
@@ -9295,25 +9318,71 @@ class _BookingsTabState extends State<_BookingsTab> {
                           style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                         ),
                       ),
-                      Text(
-                        '${b['code'] ?? ''}',
-                        style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                      ),
+                      _miniStayBadge(stLabel, stColor),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${b['guest_name'] ?? ''} • ${b['guest_phone'] ?? ''}',
+                    'کد: ${b['code'] ?? ''}  •  ${b['guest_name'] ?? ''} (${b['guest_phone'] ?? '-'})',
                     style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                   Text(
-                    '${b['check_in_jalali'] ?? ''} تا ${b['check_out_jalali'] ?? ''} • ${b['nights'] ?? 0} شب',
+                    '${b['check_in_jalali'] ?? ''} تا ${b['check_out_jalali'] ?? ''} • ${b['nights'] ?? 0} شب • ${b['guests'] ?? 1} مهمان',
                     style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     '${karaDigits(karaMoney(num.tryParse('${b['total'] ?? 0}') ?? 0))} تومان',
-                    style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                    style: TextStyle(color: c.primary, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (st == 'pending') ...[
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF10B981),
+                              minimumSize: const Size.fromHeight(36),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            onPressed: () => setStatus('confirmed', 'رزرو تأیید شد و اعلان برای مهمان ارسال گردید.'),
+                            icon: const Icon(Icons.check_rounded, size: 16),
+                            label: const Text('تأیید رزرو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ] else if (st == 'confirmed') ...[
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF0EA5E9),
+                              side: const BorderSide(color: Color(0xFF0EA5E9)),
+                              minimumSize: const Size.fromHeight(36),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            onPressed: () => setStatus('completed', 'رزرو به عنوان تکمیل‌شده ثبت شد.'),
+                            icon: const Icon(Icons.done_all_rounded, size: 16),
+                            label: const Text('تکمیل شد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (st != 'cancelled' && st != 'completed')
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: c.danger,
+                              side: BorderSide(color: c.danger.withValues(alpha: 0.45)),
+                              minimumSize: const Size.fromHeight(36),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            onPressed: () => setStatus('cancelled', 'رزرو لغو شد و به مهمان اطلاع داده شد.'),
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            label: const Text('رد / لغو', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),

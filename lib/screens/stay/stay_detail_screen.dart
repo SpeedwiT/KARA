@@ -247,7 +247,7 @@ class _StayDetailScreenState extends State<StayDetailScreen> {
                                 });
                                 if (!ctx.mounted) return;
                                 Navigator.pop(ctx);
-                                _showVoucher('${res['voucher_code'] ?? ''}');
+                                _showVoucher('${res['voucher_code'] ?? ''}', status: '${res['status'] ?? 'pending'}');
                               } catch (_) {
                                 setS(() => submitting = false);
                                 if (!ctx.mounted) return;
@@ -275,25 +275,37 @@ class _StayDetailScreenState extends State<StayDetailScreen> {
     );
   }
 
-  void _showVoucher(String code) {
+  void _showVoucher(String code, {String status = 'pending'}) {
+    final isConfirmed = status == 'confirmed';
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 28),
-            SizedBox(width: 8),
-            Text('رزرو ثبت شد!', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w900)),
+            Icon(
+              isConfirmed ? Icons.check_circle_rounded : Icons.hourglass_top_rounded,
+              color: isConfirmed ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+              size: 28,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              isConfirmed ? 'رزرو قطعی شد!' : 'درخواست رزرو ثبت شد',
+              style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w900, fontSize: 15.5),
+            ),
           ],
         ),
-        content: Text('کد واچر رزرو شما: $code\nآدرس دقیق اقامتگاه اکنون در جزئیات و بخش «رزروهای من» قابل مشاهده است.',
-            style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, height: 1.6)),
+        content: Text(
+          isConfirmed
+              ? 'کد واچر رزرو شما: $code\nآدرس دقیق اقامتگاه اکنون در جزئیات و بخش «رزروهای من» قابل مشاهده است.'
+              : 'کد پیگیری شما: $code\n\nدرخواست شما برای مدیریت ارسال شد. پس از بررسی و تأیید میزبان، اعلان تأیید و آدرس دقیق اقامتگاه برای شما ارسال می‌شود.',
+          style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, height: 1.6),
+        ),
         actions: [
           FilledButton(onPressed: () {
             Navigator.pop(ctx);
             _fetch();
-          }, child: const Text('عالی!')),
+          }, child: const Text('متوجه شدم')),
         ],
       ),
     );

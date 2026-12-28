@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import 'divar_ad_detail.dart';
 import 'divar_ad_wizard.dart';
 import 'divar_chat_screen.dart';
 import 'divar_data.dart';
+import '../stay/iran_locations.dart';
 
 class ClassifiedsScreen extends StatefulWidget {
   const ClassifiedsScreen({super.key});
@@ -107,55 +109,152 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
 
   void _openCitySheet() {
     final c = KaraColors.of(context);
+    final searchCtrl = TextEditingController();
+    String selectedProv = '';
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (ctx) => Container(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.65),
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-        decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(26))),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99))),
-            const SizedBox(height: 14),
-            Text('انتخاب موقعیت مکانی', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w800, color: c.textPrimary)),
-            const SizedBox(height: 10),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  ListTile(
-                    leading: Icon(Icons.public_rounded, color: _selectedCity.isEmpty ? c.danger : c.textSecondary),
-                    title: Text('همه شهرهای ایران', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: _selectedCity.isEmpty ? FontWeight.w800 : FontWeight.w600, color: _selectedCity.isEmpty ? c.danger : c.textPrimary)),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      setState(() => _selectedCity = '');
-                      _loadFeed();
-                    },
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final q = searchCtrl.text.trim();
+          final allCities = <({String city, String prov})>[];
+          if (q.isNotEmpty) {
+            kIranProvincesCities.forEach((prov, cities) {
+              for (final ct in cities) {
+                if (ct.contains(q) || prov.contains(q)) {
+                  allCities.add((city: ct, prov: prov));
+                }
+              }
+            });
+          }
+          final provCities = selectedProv.isEmpty ? const <String>[] : iranCitiesFor(selectedProv);
+          return Container(
+            height: MediaQuery.of(ctx).size.height * 0.72,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            decoration: BoxDecoration(color: c.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(26))),
+            child: Column(
+              children: [
+                Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99))),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    if (selectedProv.isNotEmpty && q.isEmpty)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => setS(() => selectedProv = ''),
+                        icon: Icon(Icons.arrow_forward_rounded, color: c.textPrimary),
+                      ),
+                    Expanded(
+                      child: Text(
+                        selectedProv.isNotEmpty && q.isEmpty ? 'شهرهای استان $selectedProv' : 'انتخاب موقعیت مکانی (۳۱ استان)',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                      ),
+                    ),
+                    if (selectedProv.isNotEmpty && q.isEmpty) const SizedBox(width: 40),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: searchCtrl,
+                  onChanged: (_) => setS(() {}),
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, color: c.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'جستجو در ۳۱ استان و تمام شهرهای ایران...',
+                    hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary),
+                    prefixIcon: Icon(Icons.search_rounded, color: c.danger, size: 20),
+                    suffixIcon: q.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () => setS(() => searchCtrl.clear()),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: c.card,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
                   ),
-                  const Divider(height: 1),
-                  ...kDivarCities.map((ct) {
-                    final sel = _selectedCity == ct.name;
-                    return ListTile(
-                      leading: Icon(Icons.location_on_outlined, color: sel ? c.danger : c.textSecondary),
-                      title: Text(ct.name, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: sel ? FontWeight.w800 : FontWeight.w600, color: sel ? c.danger : c.textPrimary)),
-                      subtitle: Text(ct.province, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        setState(() => _selectedCity = ct.name);
-                        _loadFeed();
-                      },
-                    );
-                  }),
-                ],
-              ),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: q.isNotEmpty
+                      ? ListView.separated(
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: allCities.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (_, i) {
+                            final it = allCities[i];
+                            final sel = _selectedCity == it.city;
+                            return ListTile(
+                              leading: Icon(Icons.location_on_outlined, color: sel ? c.danger : c.textSecondary),
+                              title: Text(it.city, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: sel ? FontWeight.w800 : FontWeight.w600, color: sel ? c.danger : c.textPrimary)),
+                              subtitle: Text(it.prov, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                setState(() => _selectedCity = it.city);
+                                _loadFeed();
+                              },
+                            );
+                          },
+                        )
+                      : selectedProv.isEmpty
+                          ? ListView(
+                              physics: const BouncingScrollPhysics(),
+                              children: [
+                                ListTile(
+                                  leading: Icon(Icons.public_rounded, color: _selectedCity.isEmpty ? c.danger : c.textSecondary),
+                                  title: Text('همه شهرهای ایران', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: _selectedCity.isEmpty ? FontWeight.w800 : FontWeight.w600, color: _selectedCity.isEmpty ? c.danger : c.textPrimary)),
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    setState(() => _selectedCity = '');
+                                    _loadFeed();
+                                  },
+                                ),
+                                const Divider(height: 1),
+                                ...kIranProvinces.map((prov) => ListTile(
+                                      leading: Icon(Icons.map_outlined, color: c.textSecondary, size: 20),
+                                      title: Text(prov, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text('${faFormatInt(iranCitiesFor(prov).length)} شهر', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
+                                          const SizedBox(width: 4),
+                                          Icon(Icons.chevron_left_rounded, color: c.textSecondary, size: 19),
+                                        ],
+                                      ),
+                                      onTap: () => setS(() => selectedProv = prov),
+                                    )),
+                              ],
+                            )
+                          : ListView.separated(
+                              physics: const BouncingScrollPhysics(),
+                              itemCount: provCities.length,
+                              separatorBuilder: (_, __) => const Divider(height: 1),
+                              itemBuilder: (_, i) {
+                                final ct = provCities[i];
+                                final sel = _selectedCity == ct;
+                                return ListTile(
+                                  leading: Icon(Icons.location_on_outlined, color: sel ? c.danger : c.textSecondary),
+                                  title: Text(ct, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: sel ? FontWeight.w800 : FontWeight.w600, color: sel ? c.danger : c.textPrimary)),
+                                  trailing: sel ? Icon(Icons.check_circle_rounded, color: c.danger, size: 19) : null,
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    setState(() => _selectedCity = ct);
+                                    _loadFeed();
+                                  },
+                                );
+                              },
+                            ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
-    );
+    ).whenComplete(searchCtrl.dispose);
   }
 
   void _openDetail(Map<String, dynamic> ad) {
@@ -198,24 +297,72 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
                   : (_tab == 3 ? _buildChatsTab(c) : _buildMyAdsTab(c))),
         ),
       ),
-      // Dedicated Divar-style bottom dock
-      bottomNavigationBar: Container(
-        height: 66,
-        decoration: BoxDecoration(
-          color: c.surface,
-          border: Border(top: BorderSide(color: c.cardBorder)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, -3))],
-        ),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            children: [
-              _dockItem(c, idx: 0, icon: Icons.home_rounded, label: 'آگهی‌ها'),
-              _dockItem(c, idx: 1, icon: Icons.bookmark_border_rounded, activeIcon: Icons.bookmark_rounded, label: 'نشان‌ها'),
-              _dockItem(c, idx: 2, icon: Icons.add_circle_outline_rounded, label: 'ثبت آگهی', accent: true),
-              _dockItem(c, idx: 3, icon: Icons.chat_bubble_outline_rounded, activeIcon: Icons.chat_bubble_rounded, label: 'چت و تماس', badge: unreadChats),
-              _dockItem(c, idx: 4, icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'دیوار من'),
-            ],
+      // Dedicated 3D floating glassmorphic Divar dock (Telegram-style animated sliding pill)
+      extendBody: true,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: Container(
+                height: 66,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: c.surface.withValues(alpha: 0.90),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: c.cardBorder.withValues(alpha: 0.95), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 22, offset: const Offset(0, 8)),
+                    BoxShadow(color: c.danger.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 2)),
+                  ],
+                ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final segW = box.maxWidth / 5;
+                    final pillIdx = _tab.clamp(0, 4);
+                    return Stack(
+                      children: [
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutBack,
+                          top: 0,
+                          bottom: 0,
+                          right: pillIdx * segW,
+                          width: segW,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFBE123C), Color(0xFFEF4444)],
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                              ),
+                              borderRadius: BorderRadius.circular(22),
+                              boxShadow: [
+                                BoxShadow(color: const Color(0xFFEF4444).withValues(alpha: 0.34), blurRadius: 10, offset: const Offset(0, 3)),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: Row(
+                            children: [
+                              _dockItem(c, idx: 0, icon: Icons.storefront_outlined, activeIcon: Icons.storefront_rounded, label: 'آگهی‌ها'),
+                              _dockItem(c, idx: 1, icon: Icons.bookmark_border_rounded, activeIcon: Icons.bookmark_rounded, label: 'نشان‌ها'),
+                              _dockItem(c, idx: 2, icon: Icons.add_circle_outline_rounded, label: 'ثبت آگهی', accent: true),
+                              _dockItem(c, idx: 3, icon: Icons.chat_bubble_outline_rounded, activeIcon: Icons.chat_bubble_rounded, label: 'چت و تماس', badge: unreadChats),
+                              _dockItem(c, idx: 4, icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'کارا من'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -224,7 +371,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
 
   Widget _dockItem(KaraColors c, {required int idx, required IconData icon, IconData? activeIcon, required String label, bool accent = false, int badge = 0}) {
     final sel = _tab == idx;
-    final col = accent ? c.danger : (sel ? c.danger : c.textSecondary);
+    final col = sel ? Colors.white : (accent ? const Color(0xFFDC2626) : c.textSecondary);
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -232,23 +379,28 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(sel ? (activeIcon ?? icon) : icon, color: col, size: accent ? 26 : 22),
-                if (badge > 0)
-                  Positioned(
-                    top: -4,
-                    left: -6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(color: c.danger, borderRadius: BorderRadius.circular(99)),
-                      child: Text(faFormatInt(badge), style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800)),
+            AnimatedScale(
+              scale: sel ? 1.12 : 1.0,
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutBack,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(sel ? (activeIcon ?? icon) : icon, color: col, size: accent ? 25 : 21),
+                  if (badge > 0)
+                    Positioned(
+                      top: -4,
+                      left: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(color: sel ? const Color(0xFFFACC15) : c.danger, borderRadius: BorderRadius.circular(99)),
+                        child: Text(faFormatInt(badge), style: TextStyle(color: sel ? const Color(0xFF0F172A) : Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800)),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               label,
               maxLines: 1,
@@ -256,7 +408,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontFamilyFallback: const ['Shabnam'],
-                fontSize: 10,
+                fontSize: 9.5,
                 fontWeight: sel || accent ? FontWeight.w800 : FontWeight.w600,
                 color: col,
               ),
@@ -276,73 +428,140 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         slivers: [
-          // Search Bar + Location Selector
+          // Sleek Framed Search & Integrated Location Header
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: c.cardBorder, width: 1.2),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 5)),
+                  BoxShadow(color: c.danger.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 2)),
+                ],
+              ),
               child: Column(
                 children: [
-                  Container(
-                    height: 46,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: c.card,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: c.cardBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.search_rounded, color: c.textSecondary, size: 21),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchCtrl,
-                            onSubmitted: (_) => _loadFeed(),
-                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, color: c.textPrimary),
-                            decoration: InputDecoration(
-                              hintText: 'جستجو در همهٔ آگهی‌ها',
-                              hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, color: c.textSecondary),
-                              border: InputBorder.none,
-                              isDense: true,
+                  Row(
+                    children: [
+                      // Quick back to main app home
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => context.read<AppProvider>().setTab(0),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: c.card,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: c.cardBorder),
+                          ),
+                          child: Icon(Icons.home_outlined, size: 20, color: c.textPrimary),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Framed smart search field
+                      Expanded(
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: c.card,
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(color: c.cardBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(colors: [Color(0xFFBE123C), Color(0xFFEF4444)]),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.search_rounded, color: Colors.white, size: 17),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: _searchCtrl,
+                                  onChanged: (_) => setState(() {}),
+                                  onSubmitted: (_) => _loadFeed(),
+                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, color: c.textPrimary),
+                                  decoration: InputDecoration(
+                                    hintText: 'جستجو در همهٔ آگهی‌ها...',
+                                    hintStyle: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textSecondary),
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 180),
+                                child: _searchCtrl.text.isNotEmpty
+                                    ? IconButton(
+                                        key: const ValueKey('clr'),
+                                        onPressed: () {
+                                          _searchCtrl.clear();
+                                          setState(() {});
+                                          _loadFeed();
+                                        },
+                                        icon: Icon(Icons.close_rounded, color: c.danger, size: 18),
+                                        constraints: const BoxConstraints(),
+                                        padding: const EdgeInsets.all(6),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  // Integrated Location Selector Pill
+                  InkWell(
+                    borderRadius: BorderRadius.circular(13),
+                    onTap: _openCitySheet,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [c.danger.withValues(alpha: 0.10), c.danger.withValues(alpha: 0.04)],
+                        ),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: c.danger.withValues(alpha: 0.25)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.location_on_rounded, size: 16, color: c.danger)
+                              .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                              .moveY(begin: -1, end: 1, duration: 1500.ms),
+                          const SizedBox(width: 6),
+                          Text(
+                            'موقعیت انتخابی:',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _selectedCity.isEmpty ? 'همه شهرهای ایران' : _selectedCity,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: c.danger),
                             ),
                           ),
-                        ),
-                        if (_searchCtrl.text.isNotEmpty)
-                          IconButton(
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              _loadFeed();
-                            },
-                            icon: Icon(Icons.close_rounded, color: c.textSecondary, size: 18),
-                            constraints: const BoxConstraints(),
-                            padding: EdgeInsets.zero,
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  GestureDetector(
-                    onTap: _openCitySheet,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.location_on_outlined, size: 17, color: c.danger),
-                        const SizedBox(width: 4),
-                        Text(
-                          'موقعیت: ',
-                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textSecondary),
-                        ),
-                        Text(
-                          _selectedCity.isEmpty ? 'همه شهرها' : _selectedCity,
-                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.danger),
-                        ),
-                        Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: c.danger),
-                      ],
+                          Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: c.danger),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
+            ).animate().fadeIn(duration: 240.ms).slideY(begin: -0.04, end: 0),
           ),
           // 10-Category Dual-tone Grid
           SliverToBoxAdapter(
