@@ -12,6 +12,7 @@ import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_banner_fx.dart';
+import '../../widgets/kara_avatar.dart';
 import '../../widgets/kara_banner_media_layer.dart';
 import '../../utils/any_file_picker.dart';
 import '../../widgets/kara_pay_logo.dart';
@@ -30,10 +31,12 @@ import 'kara_auth_admin.dart';
 import 'kara_revenue_admin.dart';
 import 'kara_stay_settings_panel.dart';
 import 'kara_ads_settings_panel.dart';
+import 'kara_amazing_admin.dart';
 import 'kara_general_settings_panel.dart';
 import 'kara_forms_admin.dart';
 import 'kara_media_admin.dart';
 import 'kara_virtual_admin.dart';
+import 'kara_intel_reports_admin.dart';
 
 /// پنل مدیریت کارا — the app's full-ownership admin panel.
 ///
@@ -334,6 +337,8 @@ class _AdminShellState extends State<_AdminShell> {
   int _lastAlertId = -1;
   final Map<int, int> _unreadByTab = {};
   final Set<int> _seenTabs = {};
+  int _lastSeenPendingReceipts = 0;
+  int _currentPendingReceipts = 0;
 
   int? _tabForAlertKind(String kind) {
     final k = kind.toLowerCase();
@@ -351,7 +356,10 @@ class _AdminShellState extends State<_AdminShell> {
 
   void _selectTab(int i, {int financeSub = 0}) {
     setState(() {
-      if (i == 15) _financeInitialSub = financeSub;
+      if (i == 15) {
+        _financeInitialSub = financeSub;
+        _lastSeenPendingReceipts = _currentPendingReceipts;
+      }
       _index = i;
       _seenTabs.add(i);
       _unreadByTab.remove(i);
@@ -383,11 +391,14 @@ class _AdminShellState extends State<_AdminShell> {
       final pendingAds = int.tryParse('${stats['pending_ads'] ?? 0}') ?? 0;
       final pendingOrders = int.tryParse('${(ordersRes['counts'] is Map ? ordersRes['counts']['pending'] : 0) ?? 0}') ?? 0;
       final pendingReceipts = int.tryParse('${alertsRes['pending_receipts'] ?? 0}') ?? 0;
+      _currentPendingReceipts = pendingReceipts;
       setState(() {
         if (openTickets > 0 && !_seenTabs.contains(3) && _index != 3) _unreadByTab[3] = openTickets;
         if (pendingAds > 0 && !_seenTabs.contains(4) && _index != 4) _unreadByTab[4] = pendingAds;
         if (pendingOrders > 0 && !_seenTabs.contains(16) && _index != 16) _unreadByTab[16] = pendingOrders;
-        if (pendingReceipts > 0 && !_seenTabs.contains(15) && _index != 15) _unreadByTab[15] = pendingReceipts;
+        if (pendingReceipts > _lastSeenPendingReceipts && _index != 15) {
+          _unreadByTab[15] = pendingReceipts - _lastSeenPendingReceipts;
+        }
       });
     } catch (_) {}
   }
@@ -406,19 +417,31 @@ class _AdminShellState extends State<_AdminShell> {
       if (!mounted) return;
       final latestId = int.tryParse('${res['latest_id'] ?? 0}') ?? 0;
       final pendingReceipts = int.tryParse('${res['pending_receipts'] ?? 0}') ?? 0;
+      _currentPendingReceipts = pendingReceipts;
       if (_lastAlertId < 0) {
-        // First sync: seed watermark without flooding old alerts, but keep live receipt badge count.
+        // First sync: seed watermark without flooding old alerts, show badge only for real review receipts.
         _lastAlertId = latestId;
-        if (pendingReceipts > 0 && _index != 15) {
+        if (pendingReceipts > 0 && !_seenTabs.contains(15) && _index != 15) {
           setState(() => _unreadByTab[15] = pendingReceipts);
         }
         return;
       }
       bool changed = false;
-      if (pendingReceipts > 0 && _index != 15 && _unreadByTab[15] != pendingReceipts) {
-        _unreadByTab[15] = pendingReceipts;
-        changed = true;
-      } else if (pendingReceipts == 0 && _unreadByTab.containsKey(15)) {
+      if (pendingReceipts == 0) {
+        _lastSeenPendingReceipts = 0;
+        if (_unreadByTab.containsKey(15)) {
+          _unreadByTab.remove(15);
+          changed = true;
+        }
+      } else if (_index == 15) {
+        _lastSeenPendingReceipts = pendingReceipts;
+      } else if (pendingReceipts > _lastSeenPendingReceipts) {
+        final unreadFin = pendingReceipts - _lastSeenPendingReceipts;
+        if (_unreadByTab[15] != unreadFin) {
+          _unreadByTab[15] = unreadFin;
+          changed = true;
+        }
+      } else if (_unreadByTab.containsKey(15)) {
         _unreadByTab.remove(15);
         changed = true;
       }
@@ -449,7 +472,7 @@ class _AdminShellState extends State<_AdminShell> {
     } catch (_) {}
   }
 
-  static const _drawerIndices = <int>[0, 17, 7, 20, 12, 13, 8, 9, 10];
+  static const _drawerIndices = <int>[0, 21, 17, 12, 13, 8, 9, 10, 7];
   static const _homeIndices = <int>[1, 2, 16, 15, 3, 4, 6, 11, 14, 18, 19, 20];
 
   static const _tabList = <_AdminTab>[
@@ -474,6 +497,7 @@ class _AdminShellState extends State<_AdminShell> {
     _AdminTab('بنرهای صفحه اصلی', Icons.view_carousel_rounded),
     _AdminTab('محصولات مجازی', Icons.view_in_ar_rounded),
     _AdminTab('دامنه، SSL و API', Icons.language_rounded),
+    _AdminTab('گزارش اطلاعاتی', Icons.fact_check_rounded),
   ];
 
   static const _tileColors = <Color>[
@@ -498,6 +522,7 @@ class _AdminShellState extends State<_AdminShell> {
     Color(0xFFF43F5E),
     Color(0xFF7C3AED),
     Color(0xFF0891B2),
+    Color(0xFF4F46E5),
   ];
 
   Widget _currentBody() {
@@ -545,6 +570,8 @@ class _AdminShellState extends State<_AdminShell> {
         return const KaraVirtualAdminPanel();
       case 20:
         return const KaraDomainAdminPanel();
+      case 21:
+        return const KaraIntelReportsAdminPanel();
       default:
         return _AdminDashboardHome(
           tabs: _tabList,
@@ -1039,27 +1066,16 @@ class _AdminDashboardHome extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 5,
-                                  height: 5,
-                                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  unread > 99 ? '+۹۹' : faFormatInt(unread),
-                                  style: const TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontFamilyFallback: ['Shabnam'],
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                    height: 1.1,
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              unread > 99 ? '+۹۹' : faFormatInt(unread),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontFamily: 'Shabnam',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                height: 1.15,
+                              ),
                             ),
                           ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).scaleXY(begin: 0.94, end: 1.06, duration: 750.ms, curve: Curves.easeInOut),
                         ),
@@ -1332,35 +1348,41 @@ class _DashboardSummaryGridState extends State<_DashboardSummaryGrid> {
                                   const SizedBox(height: 6),
                                   Row(
                                     children: [
-                                      Flexible(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 2.5),
-                                          decoration: BoxDecoration(
-                                            color: it.color.withValues(alpha: isDark ? 0.22 : 0.14),
-                                            borderRadius: BorderRadius.circular(99),
-                                          ),
-                                          child: Text(
-                                            it.sub,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontFamily: 'Shabnam',
-                                              fontSize: 9.6,
-                                              fontWeight: FontWeight.w800,
-                                              color: it.color,
+                                      Expanded(
+                                        child: Align(
+                                          alignment: Alignment.centerRight,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: it.color.withValues(alpha: isDark ? 0.22 : 0.14),
+                                              borderRadius: BorderRadius.circular(99),
+                                            ),
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerRight,
+                                              child: Text(
+                                                it.sub,
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  fontFamily: 'Shabnam',
+                                                  fontSize: 9.8,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: it.color,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                      const Spacer(),
+                                      const SizedBox(width: 4),
                                       Container(
-                                        width: 22,
-                                        height: 22,
+                                        width: 20,
+                                        height: 20,
                                         decoration: BoxDecoration(
                                           color: it.color.withValues(alpha: isDark ? 0.18 : 0.10),
                                           shape: BoxShape.circle,
                                         ),
-                                        child: Icon(Icons.chevron_left_rounded, size: 15, color: it.color),
+                                        child: Icon(Icons.chevron_left_rounded, size: 14, color: it.color),
                                       ),
                                     ],
                                   ),
@@ -2390,30 +2412,14 @@ class _UsersTabState extends State<_UsersTab> {
                                         children: [
                                           Stack(
                                             children: [
-                                              Container(
-                                                width: 46,
-                                                height: 46,
-                                                decoration: BoxDecoration(
-                                                  gradient: LinearGradient(
-                                                    colors: [accent.withValues(alpha: 0.28), accent.withValues(alpha: 0.1)],
-                                                    begin: Alignment.topRight,
-                                                    end: Alignment.bottomLeft,
-                                                  ),
-                                                  borderRadius: BorderRadius.circular(14),
-                                                  border: Border.all(color: accent.withValues(alpha: 0.35)),
-                                                ),
-                                                child: Center(
-                                                  child: Text(
-                                                    _initialChar(u),
-                                                    style: TextStyle(
-                                                      color: accent,
-                                                      fontSize: 16,
-                                                      fontWeight: FontWeight.w800,
-                                                      fontFamily: 'Poppins',
-                                                      fontFamilyFallback: const ['Shabnam'],
-                                                    ),
-                                                  ),
-                                                ),
+                                              KaraAvatarView(
+                                                avatarUrl: '${u['avatar_url'] ?? ''}',
+                                                fallbackText: _initialChar(u),
+                                                size: 48,
+                                                radius: 15,
+                                                accentColor: accent,
+                                                borderColor: accent.withValues(alpha: 0.40),
+                                                borderWidth: 1.5,
                                               ),
                                               Positioned(
                                                 bottom: -1,
@@ -2727,12 +2733,33 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
           const SizedBox(height: 16),
           Row(
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: c.primary.withValues(alpha: 0.16),
-                child: Icon(Icons.person_rounded, color: c.primary, size: 28),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  KaraAvatarView(
+                    avatarUrl: '${u['avatar_url'] ?? ''}',
+                    fallbackText: title,
+                    size: 62,
+                    accentColor: banned ? c.danger : c.primary,
+                    borderColor: (banned ? c.danger : c.primary).withValues(alpha: 0.45),
+                    borderWidth: 2.2,
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    child: Container(
+                      width: 15,
+                      height: 15,
+                      decoration: BoxDecoration(
+                        color: banned ? c.danger : c.success,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c.card, width: 2.2),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 13),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2769,6 +2796,22 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
                   _profileRow(c, 'تاریخ عضویت', faDigits('${u['created_jalali']}')),
                 if (u['last_seen_jalali'] != null)
                   _profileRow(c, 'آخرین بازدید', faDigits('${u['last_seen_jalali']}')),
+                if (_detail?['profile_details'] is Map) ...[
+                  if ('${(_detail!['profile_details'] as Map)['province'] ?? ''}'.trim().isNotEmpty ||
+                      '${(_detail!['profile_details'] as Map)['city'] ?? ''}'.trim().isNotEmpty)
+                    _profileRow(
+                      c,
+                      'استان / شهر',
+                      [
+                        '${(_detail!['profile_details'] as Map)['province'] ?? ''}'.trim(),
+                        '${(_detail!['profile_details'] as Map)['city'] ?? ''}'.trim(),
+                      ].where((s) => s.isNotEmpty).join(' — '),
+                    ),
+                  if ('${(_detail!['profile_details'] as Map)['national_code'] ?? ''}'.trim().isNotEmpty)
+                    _profileRow(c, 'کد ملی', faDigits('${(_detail!['profile_details'] as Map)['national_code']}')),
+                  if ('${(_detail!['profile_details'] as Map)['birth_date'] ?? ''}'.trim().isNotEmpty)
+                    _profileRow(c, 'تاریخ تولد', faDigits('${(_detail!['profile_details'] as Map)['birth_date']}')),
+                ],
               ],
             ),
           ),
@@ -2890,6 +2933,44 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
             }),
           ],
           const SizedBox(height: 14),
+          // Per-user Intel Report access switch
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.28)),
+            ),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.fact_check_rounded, color: Color(0xFF4F46E5), size: 22),
+              title: Text(
+                'دسترسی به گزارش اطلاعاتی',
+                style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, fontWeight: FontWeight.w900, color: c.textPrimary),
+              ),
+              subtitle: Text(
+                u['intel_report_enabled'] == true ? 'فعال در پروفایل کاربر' : 'غیرفعال',
+                style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: u['intel_report_enabled'] == true ? const Color(0xFF10B981) : c.textSecondary),
+              ),
+              value: u['intel_report_enabled'] == true,
+              activeColor: const Color(0xFF10B981),
+              onChanged: (v) async {
+                final uid = widget.userId;
+                setState(() => u['intel_report_enabled'] = v);
+                try {
+                  await context.read<AppProvider>().api.post('/api/admin/users/$uid/intel-access', {'enabled': v});
+                  if (!mounted) return;
+                  karaToast(context, v ? 'گزارش اطلاعاتی برای کاربر فعال شد.' : 'دسترسی غیرفعال شد.');
+                  widget.onStatusChanged();
+                } catch (_) {
+                  if (!mounted) return;
+                  setState(() => u['intel_report_enabled'] = !v);
+                  karaToast(context, 'تغییر دسترسی ناموفق بود.', error: true);
+                }
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
           // Smart Admin Action Grid (Charge / Deduct / Ban / Message)
           Row(
             children: [
@@ -4995,7 +5076,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
       host = 'https://$host';
     }
     final port = _portCtrl.text.trim();
-    var path = _pathCtrl.text.trim();
+    var path = _pathCtrl.text.trim().replaceAll(RegExp(r'/+$'), '');
     if (path.isNotEmpty && !path.startsWith('/')) path = '/$path';
     if (port.isNotEmpty) {
       return '$host:$port$path';
@@ -5026,6 +5107,7 @@ class _VpnPanelSheetState extends State<_VpnPanelSheet> {
         'base_url': _assembleBaseUrl(),
         'username': _user.text.trim(),
         if (_pass.text.isNotEmpty) 'password': _pass.text,
+        if (_apiToken.text.trim().isNotEmpty) 'api_token': _apiToken.text.trim(),
         'sub_url': _subUrl.text.trim(),
       });
       if (mounted) setState(() => _testOut = res);
@@ -13440,12 +13522,77 @@ String _adStatusLabel(String status) {
 
 /// The admin panel's own shop: the products the customer registered themselves and the
 /// orders waiting for delivery. This path works without a bot license.
-class _ShopTab extends StatelessWidget {
+class _ShopTab extends StatefulWidget {
   const _ShopTab();
 
   @override
+  State<_ShopTab> createState() => _ShopTabState();
+}
+
+class _ShopTabState extends State<_ShopTab> {
+  int _sub = 0; // 0: products & orders, 1: amazing deals manager
+
+  @override
   Widget build(BuildContext context) {
-    return const MyShopScreen(embedded: true);
+    final c = KaraColors.of(context);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: Container(
+            padding: const EdgeInsets.all(4.5),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: c.cardBorder),
+            ),
+            child: Row(
+              children: [
+                for (final t in [
+                  (i: 0, l: 'فروشگاه و محصولات', ic: Icons.shopping_bag_rounded, col: const Color(0xFFFF6B00)),
+                  (i: 1, l: 'شگفت‌انگیز', ic: Icons.local_fire_department_rounded, col: const Color(0xFFE11D48)),
+                ])
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(11),
+                      onTap: () => setState(() => _sub = t.i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(vertical: 8.5),
+                        decoration: BoxDecoration(
+                          color: _sub == t.i ? t.col : Colors.transparent,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(t.ic, size: 15.5, color: _sub == t.i ? Colors.white : t.col),
+                            const SizedBox(width: 5),
+                            Text(
+                              t.l,
+                              style: TextStyle(
+                                fontFamily: 'Shabnam',
+                                fontSize: 11.4,
+                                fontWeight: _sub == t.i ? FontWeight.w900 : FontWeight.w700,
+                                color: _sub == t.i ? Colors.white : c.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: _sub == 0
+              ? const MyShopScreen(embedded: true)
+              : const KaraAmazingAdminPanel(),
+        ),
+      ],
+    );
   }
 }
 
@@ -18127,9 +18274,8 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
                             runSpacing: 6,
                             children: [
                               for (final fm in [
-                                (key: 'smart_cover', label: 'پرکردن هوشمند کل کادر'),
-                                (key: 'fill', label: 'کشش کامل‌صفحه'),
-                                (key: 'contain_blur', label: 'مرکزی (پس‌زمینه محو)'),
+                                (key: 'smart_cover', label: 'پرکردن هوشمند (بدون کشیدگی)'),
+                                (key: 'contain_blur', label: 'کادر کامل (پس‌زمینه محو)'),
                               ])
                                 GestureDetector(
                                   onTap: () => setState(() => _mediaFit = fm.key),

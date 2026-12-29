@@ -290,12 +290,28 @@ String _friendlyError(Object error) {
       // handy for staging builds that use a different OAuth client.
       const override = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
       String? adminCid;
+      bool googleEnabled = true;
       try {
         final cfg = await app.api.get('/api/auth/google/config');
+        googleEnabled = cfg['enabled'] != false;
         final cid = '${cfg['client_id'] ?? ''}'.trim();
         if (cid.isNotEmpty) adminCid = cid;
       } catch (_) {}
+      if (!googleEnabled) {
+        setState(() {
+          _loading = false;
+          _error = 'ورود با گوگل در حال حاضر در پنل مدیریت غیرفعال است.';
+        });
+        return;
+      }
       final effectiveCid = override.isNotEmpty ? override : adminCid;
+      if (kIsWeb && (effectiveCid == null || effectiveCid.isEmpty)) {
+        setState(() {
+          _loading = false;
+          _error = 'شناسه Google Web Client ID در پنل ادمین تنظیم نشده است.';
+        });
+        return;
+      }
       final google = GoogleSignIn(
         scopes: <String>['email', 'profile'],
         clientId: kIsWeb ? effectiveCid : null,
@@ -303,11 +319,18 @@ String _friendlyError(Object error) {
       );
       GoogleSignInAccount? account;
       try {
-        // If the user closed the account chooser, fall back to a silent
-        // sign-in so a previously-linked Google account still gets them in.
-        account = await google.signIn() ?? await google.signInSilently();
-      } on Exception catch (e) {
-        throw Exception(_googleErrorText(e));
+        account = await google.signIn();
+        if (account == null && !kIsWeb) {
+          account = await google.signInSilently();
+        }
+      } catch (e) {
+        final raw = e.toString();
+        if (raw.contains('Null check') || raw.contains('gsi') || raw.contains('google.accounts')) {
+          throw Exception(
+            'اسکریپت ورود گوگل بارگذاری نشده است. قندشکن را بررسی کنید و یک‌بار صفحه را رفرش نمایید.',
+          );
+        }
+        throw Exception(_googleErrorText(e is Exception ? e : Exception(raw)));
       }
       if (account == null) {
         setState(() {

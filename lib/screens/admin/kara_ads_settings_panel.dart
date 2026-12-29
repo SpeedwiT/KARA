@@ -160,7 +160,7 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
         'kara_classified_min_photos': minP,
         'kara_classified_max_photos': maxP,
       });
-      await api.post('/api/classifieds/pricing', {
+      await api.post('/api/admin/classifieds/pricing', {
         'fee_enabled': _feeEnabled,
         'default_fee': p(_feeCtrl, 0),
         'vip_fee': p(_vipFeeCtrl, 0),

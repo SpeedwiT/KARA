@@ -10,6 +10,7 @@ import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_dest_card_box.dart';
+import '../../widgets/kara_duotone_tile.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_saved_card_picker.dart';
 
@@ -40,6 +41,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
   List<String> _methods = [];
   List<Map<String, dynamic>> _cards = [];
   List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _remoteCats = [];
   List<Map<String, dynamic>> _myOrders = [];
 
   @override
@@ -84,10 +86,19 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
       } catch (_) {}
+      List<Map<String, dynamic>> remoteCats = _remoteCats;
+      try {
+        final cr = await api.get('/api/virtual/categories');
+        remoteCats = ((cr['items'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      } catch (_) {}
       if (!mounted) return;
       final raw = (res['items'] as List?) ?? const [];
       setState(() {
         _items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _remoteCats = remoteCats;
         _walletBalance = bal;
         _methods = methods;
         _cards = cards;
@@ -100,8 +111,77 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
     }
   }
 
-  ({String key, String label, IconData icon, List<Color> grad}) _catMeta(String key) =>
-      kVirtualCategories.firstWhere((c) => c.key == key, orElse: () => kVirtualCategories.last);
+  IconData _remoteIcon(String key) {
+    switch (key) {
+      case 'auto_awesome': return Icons.auto_awesome_rounded;
+      case 'send': return Icons.send_rounded;
+      case 'sports_esports': return Icons.sports_esports_rounded;
+      case 'laptop_mac': return Icons.laptop_mac_rounded;
+      case 'card_giftcard': return Icons.card_giftcard_rounded;
+      case 'smart_toy': return Icons.smart_toy_rounded;
+      case 'diamond': return Icons.diamond_rounded;
+      case 'bolt': return Icons.bolt_rounded;
+      case 'shield': return Icons.shield_rounded;
+      case 'music_note': return Icons.music_note_rounded;
+      case 'movie': return Icons.movie_rounded;
+      case 'school': return Icons.school_rounded;
+      case 'palette': return Icons.palette_rounded;
+      case 'cloud': return Icons.cloud_rounded;
+      case 'code': return Icons.code_rounded;
+      case 'verified': return Icons.verified_rounded;
+      case 'widgets': return Icons.widgets_rounded;
+      default: return Icons.view_in_ar_rounded;
+    }
+  }
+
+  Color _remoteColor(String hex) {
+    final h = hex.replaceAll('#', '').trim();
+    if (h.length == 6) {
+      final v = int.tryParse('FF$h', radix: 16);
+      if (v != null) return Color(v);
+    }
+    return const Color(0xFF6366F1);
+  }
+
+  List<({String key, String label, IconData icon, List<Color> grad, String imageUrl})> _displayCategories() {
+    final out = <({String key, String label, IconData icon, List<Color> grad, String imageUrl})>[];
+    final seen = <String>{};
+    for (final rc in _remoteCats) {
+      if ((int.tryParse('${rc['parent_id'] ?? 0}') ?? 0) != 0) continue;
+      final k = '${rc['key'] ?? ''}'.trim();
+      if (k.isEmpty || seen.contains(k)) continue;
+      seen.add(k);
+      final col = _remoteColor('${rc['color'] ?? '#6366F1'}');
+      out.add((
+        key: k,
+        label: '${rc['title'] ?? k}',
+        icon: _remoteIcon('${rc['icon'] ?? 'view_in_ar'}'),
+        grad: [col, Color.lerp(col, const Color(0xFF0F172A), 0.25) ?? col],
+        imageUrl: '${rc['image_url'] ?? ''}'.trim(),
+      ));
+    }
+    for (final d in kVirtualCategories) {
+      if (d.key == 'all' || seen.contains(d.key)) continue;
+      seen.add(d.key);
+      out.add((key: d.key, label: d.label, icon: d.icon, grad: d.grad, imageUrl: ''));
+    }
+    return out;
+  }
+
+  ({String key, String label, IconData icon, List<Color> grad}) _catMeta(String key) {
+    for (final rc in _remoteCats) {
+      if ('${rc['key'] ?? ''}'.trim() == key) {
+        final col = _remoteColor('${rc['color'] ?? '#6366F1'}');
+        return (
+          key: key,
+          label: '${rc['title'] ?? key}',
+          icon: _remoteIcon('${rc['icon'] ?? 'view_in_ar'}'),
+          grad: [col, Color.lerp(col, const Color(0xFF0F172A), 0.25) ?? col],
+        );
+      }
+    }
+    return kVirtualCategories.firstWhere((c) => c.key == key, orElse: () => kVirtualCategories.last);
+  }
 
   Future<void> _openBuySheet(Map<String, dynamic> p) async {
     final accCtrl = TextEditingController();
@@ -1337,38 +1417,48 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     GridView.count(
                       crossAxisCount: 3,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      childAspectRatio: 1.08,
-                      children: kVirtualCategories.where((e) => e.key != 'all').map((cat) {
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 0.90,
+                      children: _displayCategories().map((cat) {
                         final sel = _cat == cat.key;
                         final cnt = _items.where((it) => '${it['category'] ?? ''}' == cat.key).length;
+                        final accent = cat.grad.first;
+                        final resolvedImg = cat.imageUrl.isNotEmpty ? _resolveUrl(cat.imageUrl) : '';
                         return GestureDetector(
                           onTap: () {
                             HapticFeedback.selectionClick();
                             setState(() => _cat = cat.key);
                           },
                           child: AnimatedScale(
-                            scale: sel ? 1.02 : 0.98,
-                            duration: const Duration(milliseconds: 180),
+                            scale: sel ? 1.03 : 0.99,
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOutCubic,
                             child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                              duration: const Duration(milliseconds: 240),
+                              padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
                               decoration: BoxDecoration(
-                                gradient: sel ? LinearGradient(colors: cat.grad, begin: Alignment.topRight, end: Alignment.bottomLeft) : null,
-                                color: sel ? null : c.surface,
-                                borderRadius: BorderRadius.circular(15),
+                                color: sel
+                                    ? accent.withValues(alpha: c.isDark ? 0.16 : 0.08)
+                                    : (c.isDark ? const Color(0xFF141B29) : const Color(0xFFF8FAFC)),
+                                borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: sel ? Colors.white.withValues(alpha: 0.5) : cat.grad.last.withValues(alpha: 0.20),
-                                  width: sel ? 1.4 : 1,
+                                  color: sel ? accent : accent.withValues(alpha: c.isDark ? 0.22 : 0.14),
+                                  width: sel ? 1.6 : 1,
                                 ),
                                 boxShadow: sel
-                                    ? [BoxShadow(color: cat.grad.last.withValues(alpha: 0.36), blurRadius: 12, offset: const Offset(0, 4))]
+                                    ? [
+                                        BoxShadow(
+                                          color: accent.withValues(alpha: 0.24),
+                                          blurRadius: 14,
+                                          offset: const Offset(0, 5),
+                                        ),
+                                      ]
                                     : const [],
                               ),
                               child: Column(
@@ -1377,35 +1467,70 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                   Stack(
                                     clipBehavior: Clip.none,
                                     children: [
-                                      Container(
-                                        width: 38,
-                                        height: 38,
-                                        decoration: BoxDecoration(
-                                          gradient: sel ? null : LinearGradient(colors: cat.grad),
-                                          color: sel ? Colors.white.withValues(alpha: 0.22) : null,
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: Icon(cat.icon, size: 20, color: Colors.white),
+                                      KaraSquircleCover(
+                                        isDark: c.isDark,
+                                        size: 62,
+                                        borderColor: sel
+                                            ? accent.withValues(alpha: 0.65)
+                                            : accent.withValues(alpha: 0.18),
+                                        child: resolvedImg.isNotEmpty
+                                            ? ClipRRect(
+                                                borderRadius: BorderRadius.circular(18),
+                                                child: Image.network(
+                                                  resolvedImg,
+                                                  width: 56,
+                                                  height: 56,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) => KaraDuotoneIcon(
+                                                    icon: cat.icon,
+                                                    color: accent,
+                                                    size: 32,
+                                                    isDark: c.isDark,
+                                                  ),
+                                                ),
+                                              )
+                                            : KaraDuotoneIcon(
+                                                icon: cat.icon,
+                                                color: accent,
+                                                size: 32,
+                                                isDark: c.isDark,
+                                              ),
                                       ),
                                       if (cnt > 0)
                                         Positioned(
-                                          top: -5,
-                                          left: -5,
+                                          top: -4,
+                                          left: -4,
                                           child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: sel ? Colors.white : cat.grad.first,
+                                              gradient: LinearGradient(colors: cat.grad),
                                               borderRadius: BorderRadius.circular(99),
+                                              border: Border.all(
+                                                color: c.isDark ? const Color(0xFF0F172A) : Colors.white,
+                                                width: 1.6,
+                                              ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: accent.withValues(alpha: 0.35),
+                                                  blurRadius: 6,
+                                                ),
+                                              ],
                                             ),
                                             child: Text(
                                               faFormatInt(cnt),
-                                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 8.5, fontWeight: FontWeight.w900, color: sel ? cat.grad.first : Colors.white),
+                                              style: const TextStyle(
+                                                fontFamily: 'Shabnam',
+                                                fontSize: 8.8,
+                                                height: 1.05,
+                                                fontWeight: FontWeight.w900,
+                                                color: Colors.white,
+                                              ),
                                             ),
                                           ),
                                         ),
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 8),
                                   Text(
                                     cat.label,
                                     maxLines: 1,
@@ -1413,9 +1538,9 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontFamily: 'Shabnam',
-                                      fontSize: 10.2,
-                                      fontWeight: FontWeight.w800,
-                                      color: sel ? Colors.white : c.textPrimary,
+                                      fontSize: 10.6,
+                                      fontWeight: FontWeight.w900,
+                                      color: sel ? accent : c.textPrimary,
                                     ),
                                   ),
                                 ],

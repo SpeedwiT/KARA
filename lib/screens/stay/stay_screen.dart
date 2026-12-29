@@ -27,6 +27,8 @@ class _StayScreenState extends State<StayScreen> {
   List<Map<String, dynamic>> _bookings = [];
   List<Map<String, dynamic>> _chats = [];
   List<String> _cities = [];
+  List<StayCategory> _categories = List<StayCategory>.from(kStayCategories);
+  List<StayDestination> _destinations = List<StayDestination>.from(kStayDestinations);
   String _city = '';
   String _selectedKind = '';
   String _selectedTag = '';
@@ -109,6 +111,7 @@ class _StayScreenState extends State<StayScreen> {
         _loading = false;
       });
       _loadExtras();
+      _loadShowcase();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -116,6 +119,52 @@ class _StayScreenState extends State<StayScreen> {
         _error = 'دریافت اقامتگاه‌ها ممکن نشد. اتصال اینترنت را بررسی کنید.';
       });
     }
+  }
+
+  Future<void> _loadShowcase() async {
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/stays/showcase');
+      if (!mounted) return;
+      final rawCats = res['categories'];
+      final rawDests = res['destinations'];
+      final nextCats = <StayCategory>[];
+      if (rawCats is List && rawCats.isNotEmpty) {
+        for (final item in rawCats) {
+          if (item is! Map) continue;
+          final label = '${item['label'] ?? ''}'.trim();
+          if (label.isEmpty) continue;
+          nextCats.add(StayCategory(
+            key: '${item['key'] ?? label}'.trim(),
+            label: label,
+            icon: stayIconFromKey('${item['icon'] ?? 'cabin'}'),
+            color: stayColorFromHex('${item['color'] ?? '#F59E0B'}', const Color(0xFFF59E0B)),
+            isTag: item['is_tag'] == true,
+          ));
+        }
+      }
+      final nextDests = <StayDestination>[];
+      if (rawDests is List && rawDests.isNotEmpty) {
+        for (final item in rawDests) {
+          if (item is! Map) continue;
+          final city = '${item['city'] ?? ''}'.trim();
+          if (city.isEmpty) continue;
+          final col = stayColorFromHex('${item['color'] ?? '#0EA5E9'}');
+          nextDests.add(StayDestination(
+            city,
+            '${item['subtitle'] ?? 'اجاره ویلا در'}'.trim(),
+            col,
+            col.withValues(alpha: 0.72),
+            stayIconFromKey('${item['icon'] ?? 'location_city'}'),
+            assetPath: '${item['asset_path'] ?? ''}'.trim(),
+            imageUrl: '${item['image_url'] ?? ''}'.trim(),
+          ));
+        }
+      }
+      setState(() {
+        if (nextCats.isNotEmpty) _categories = nextCats;
+        if (nextDests.isNotEmpty) _destinations = nextDests;
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadExtras() async {
@@ -142,6 +191,7 @@ class _StayScreenState extends State<StayScreen> {
     try {
       await context.read<AppProvider>().api.toggleStayFavorite(id);
       _loadExtras();
+      _loadShowcase();
     } catch (_) {
       if (mounted) setState(() => item['favorite'] = !next);
     }
@@ -495,10 +545,10 @@ class _StayScreenState extends State<StayScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              itemCount: kStayCategories.length,
+              itemCount: _categories.length,
               separatorBuilder: (_, __) => const SizedBox(width: 10),
               itemBuilder: (_, i) {
-                final cat = kStayCategories[i];
+                final cat = _categories[i];
                 final sel = (cat.isTag ? _selectedTag == cat.key : _selectedKind == cat.key);
                 return GestureDetector(
                   onTap: () {
@@ -544,10 +594,10 @@ class _StayScreenState extends State<StayScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              itemCount: kStayDestinations.length,
+              itemCount: _destinations.length,
               separatorBuilder: (_, __) => const SizedBox(width: 10),
               itemBuilder: (_, i) {
-                final d = kStayDestinations[i];
+                final d = _destinations[i];
                 final sel = _city == d.city;
                 return GestureDetector(
                   onTap: () {
@@ -568,7 +618,16 @@ class _StayScreenState extends State<StayScreen> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (d.assetPath.isNotEmpty)
+                        if (d.imageUrl.isNotEmpty)
+                          CachedNetworkImage(
+                            imageUrl: context.read<AppProvider>().resolveMediaUrl(d.imageUrl),
+                            fit: BoxFit.cover,
+                            errorWidget: (_, __, ___) => DecoratedBox(
+                              decoration: BoxDecoration(gradient: LinearGradient(colors: [d.start, d.end])),
+                              child: Center(child: Icon(d.icon, color: Colors.white.withValues(alpha: 0.35), size: 54)),
+                            ),
+                          )
+                        else if (d.assetPath.isNotEmpty)
                           Image.asset(
                             d.assetPath,
                             fit: BoxFit.cover,

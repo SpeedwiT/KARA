@@ -1041,29 +1041,36 @@ class _HomeScreenState extends State<HomeScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Container(
-                                      width: 6,
-                                      height: 6,
+                                      width: 7,
+                                      height: 7,
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFFF6B00),
                                         shape: BoxShape.circle,
                                         boxShadow: [
-                                          BoxShadow(color: const Color(0xFFFF6B00).withValues(alpha: 0.7), blurRadius: 6),
+                                          BoxShadow(color: const Color(0xFFFF6B00).withValues(alpha: 0.75), blurRadius: 7),
                                         ],
                                       ),
-                                    ),
-                                    const SizedBox(width: 6),
+                                    )
+                                        .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                                        .scale(begin: const Offset(0.75, 0.75), end: const Offset(1.3, 1.3), duration: 900.ms),
+                                    const SizedBox(width: 7),
                                     Text(
                                       'بخش‌های ویژه کارا',
                                       style: TextStyle(
                                         fontFamily: 'Shabnam',
-                                        fontSize: 11.6,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w900,
                                         color: isDark ? Colors.white : const Color(0xFF0F172A),
                                       ),
                                     ),
                                   ],
                                 ),
-                              ).animate().fadeIn(duration: 320.ms).scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1)),
+                              )
+                                  .animate()
+                                  .fadeIn(duration: 320.ms)
+                                  .scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1))
+                                  .animate(onPlay: (ctrl) => ctrl.repeat(period: 4200.ms))
+                                  .shimmer(duration: 1400.ms, delay: 1400.ms, color: const Color(0xFFFF6B00).withValues(alpha: 0.25)),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Container(
@@ -1161,62 +1168,115 @@ class _HomeScreenState extends State<HomeScreen> {
       Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  accent.withValues(alpha: isDark ? 0.18 : 0.10),
-                  isDark ? const Color(0xFF1E2430) : Colors.white,
+                  accent.withValues(alpha: isDark ? 0.22 : 0.12),
+                  isDark ? const Color(0xFF1A1F29) : Colors.white,
                 ],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: accent.withValues(alpha: isDark ? 0.35 : 0.25), width: 1.1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: accent.withValues(alpha: isDark ? 0.38 : 0.28),
+                width: 1.2,
+              ),
               boxShadow: [
-                BoxShadow(color: accent.withValues(alpha: 0.12), blurRadius: 10, offset: const Offset(0, 4)),
+                BoxShadow(
+                  color: accent.withValues(alpha: isDark ? 0.20 : 0.13),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
               ],
             ),
             child: Stack(
-              clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    customIcon ??
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [accent, accent.withValues(alpha: 0.72)],
-                              begin: Alignment.topRight,
-                              end: Alignment.bottomLeft,
+                // Top glowing accent bar
+                Positioned(
+                  top: 0,
+                  left: 16,
+                  right: 16,
+                  child: Container(
+                    height: 3,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          accent.withValues(alpha: 0.0),
+                          accent,
+                          accent.withValues(alpha: 0.0),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 13, 6, 11),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Crisp elevated squircle icon badge
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF13161C) : Colors.white,
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(color: accent.withValues(alpha: isDark ? 0.30 : 0.20)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: accent.withValues(alpha: isDark ? 0.22 : 0.16),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
                             ),
-                            borderRadius: BorderRadius.circular(13),
-                            boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))],
-                          ),
-                          child: Icon(icon, color: Colors.white, size: 22),
+                          ],
                         ),
-                    const SizedBox(height: 8),
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w900, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.5, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
-                    ),
-                  ],
+                        child: Center(
+                          child: customIcon ?? Icon(icon, color: accent, size: 26),
+                        ),
+                      ),
+                      const SizedBox(height: 9),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Shabnam',
+                          fontSize: 12.2,
+                          fontWeight: FontWeight.w900,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: isDark ? 0.20 : 0.12),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Shabnam',
+                            fontSize: 9.2,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 if (badge != null)
                   Positioned(

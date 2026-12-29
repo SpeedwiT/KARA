@@ -34,6 +34,8 @@ class _MediaScreenState extends State<MediaScreen> {
   bool _hasSub = false;
   bool _globalFree = false;
   int _globalExpiresAt = 0;
+  bool _expiredNoticeShown = false;
+  Timer? _subTimer;
   String? _activeVideoId;
   int _walletBalance = 0;
   List<String> _methods = [];
@@ -56,10 +58,21 @@ class _MediaScreenState extends State<MediaScreen> {
   void initState() {
     super.initState();
     _load();
+    _subTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !_hasSub || _globalFree || _globalExpiresAt <= 0) return;
+      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      if (_globalExpiresAt <= nowSec) {
+        setState(() => _hasSub = false);
+        _showExpiredDialog();
+      } else {
+        setState(() {});
+      }
+    });
   }
 
   @override
   void dispose() {
+    _subTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -146,7 +159,117 @@ class _MediaScreenState extends State<MediaScreen> {
     final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final diff = _globalExpiresAt - nowSec;
     if (diff <= 0) return 0;
-    return (diff / 86400).ceil();
+    return diff ~/ 86400;
+  }
+
+  String _remainingLabel() {
+    if (_globalExpiresAt <= 0) return 'دسترسی نامحدود فعال';
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final diff = _globalExpiresAt - nowSec;
+    if (diff <= 0) return 'منقضی شده';
+    final d = diff ~/ 86400;
+    final h = (diff % 86400) ~/ 3600;
+    final m = (diff % 3600) ~/ 60;
+    final s = diff % 60;
+    if (d > 0) {
+      return 'اعتبار: ${faFormatInt(d)} روز و ${faFormatInt(h)} ساعت و ${faFormatInt(m)} دقیقه';
+    }
+    return 'اعتبار: ${faDigits('${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}')} باقی‌مانده';
+  }
+
+  void _showExpiredDialog() {
+    if (_expiredNoticeShown || !mounted) return;
+    _expiredNoticeShown = true;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final c = KaraColors.of(ctx);
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.40), width: 1.3),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.22),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFEF4444), Color(0xFFF97316)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFFEF4444).withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 5)),
+                    ],
+                  ),
+                  child: const Icon(Icons.timer_off_rounded, color: Colors.white, size: 30),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'اشتراک ویژه شما به پایان رسید',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'اعتبار اشتراک مولتی‌مدیا کارا به اتمام رسیده است. برای ادامه دسترسی بدون وقفه به تمامی ویدیوها و دوره‌ها، اشتراک خود را تمدید کنید.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, height: 1.6, color: c.textSecondary),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                        ),
+                        child: Text('فعلاً نه', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w700, color: c.textSecondary)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          if (_plans.isNotEmpty) _openPlansSheet();
+                        },
+                        icon: const Icon(Icons.autorenew_rounded, size: 18),
+                        label: const Text('تمدید فوری اشتراک', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _openPlanCheckoutSheet(Map<String, dynamic> p) async {
@@ -1483,10 +1606,15 @@ class _MediaScreenState extends State<MediaScreen> {
               if (_hasSub && !_globalFree)
                 _VipMediaBanner(
                   active: true,
-                  title: 'اشتراک ویژه مولتی‌مدیا فعال است',
-                  subtitle: _daysLeft() > 0 ? 'اعتبار باقی‌مانده: ${faFormatInt(_daysLeft())} روز' : 'دسترسی نامحدود فعال',
+                  title: _daysLeft() == 0 && _globalExpiresAt > 0
+                      ? 'کمتر از یک روز تا پایان اشتراک!'
+                      : (_daysLeft() <= 7 && _globalExpiresAt > 0
+                          ? 'اشتراک ویژه رو به پایان است'
+                          : 'اشتراک ویژه مولتی‌مدیا فعال است'),
+                  subtitle: _remainingLabel(),
                   buttonLabel: _plans.isNotEmpty ? 'مدیریت و تمدید اشتراک' : '',
                   daysLeft: _daysLeft(),
+                  expiresAt: _globalExpiresAt,
                   onTap: _plans.isNotEmpty ? _openPlansSheet : null,
                 )
               else if (!_hasSub && (_plans.isNotEmpty || _monthlyPrice > 0))
@@ -2449,6 +2577,7 @@ class _VipMediaBanner extends StatefulWidget {
   final String subtitle;
   final String buttonLabel;
   final int daysLeft;
+  final int expiresAt;
   final VoidCallback? onTap;
 
   const _VipMediaBanner({
@@ -2457,6 +2586,7 @@ class _VipMediaBanner extends StatefulWidget {
     required this.subtitle,
     required this.buttonLabel,
     required this.daysLeft,
+    this.expiresAt = 0,
     this.onTap,
   });
 
@@ -2481,11 +2611,19 @@ class _VipMediaBannerState extends State<_VipMediaBanner> with SingleTickerProvi
 
   @override
   Widget build(BuildContext context) {
+    final isUrgent = widget.active && widget.expiresAt > 0 && widget.daysLeft <= 1;
+    final isWarn = widget.active && widget.expiresAt > 0 && widget.daysLeft > 1 && widget.daysLeft <= 7;
     final gradColors = widget.active
-        ? const [Color(0xFF047857), Color(0xFF059669), Color(0xFF10B981)]
+        ? (isUrgent
+            ? const [Color(0xFFB91C1C), Color(0xFFEF4444), Color(0xFFF97316)]
+            : (isWarn
+                ? const [Color(0xFFB45309), Color(0xFFF59E0B), Color(0xFFFB923C)]
+                : const [Color(0xFF047857), Color(0xFF059669), Color(0xFF10B981)]))
         : const [Color(0xFF6D28D9), Color(0xFFDB2777), Color(0xFFF97316)];
-    final accentShadow = widget.active ? const Color(0xFF10B981) : const Color(0xFFDB2777);
-    final btnTextColor = widget.active ? const Color(0xFF065F46) : const Color(0xFF7E22CE);
+    final accentShadow = gradColors.last;
+    final btnTextColor = widget.active
+        ? (isUrgent ? const Color(0xFF991B1B) : (isWarn ? const Color(0xFF92400E) : const Color(0xFF065F46)))
+        : const Color(0xFF7E22CE);
 
     return AnimatedBuilder(
       animation: _ctrl,
@@ -2618,17 +2756,28 @@ class _VipMediaBannerState extends State<_VipMediaBanner> with SingleTickerProvi
                           ),
                         ],
                       ),
-                      if (widget.active && widget.daysLeft > 0) ...[
+                      if (widget.active && widget.expiresAt > 0) ...[
                         const SizedBox(height: 11),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
-                          child: LinearProgressIndicator(
-                            value: (widget.daysLeft / 30).clamp(0.05, 1.0),
-                            minHeight: 6.5,
-                            backgroundColor: Colors.white.withValues(alpha: 0.24),
-                            valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        ),
+                        Builder(builder: (_) {
+                          final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+                          final remSec = (widget.expiresAt - nowSec).clamp(0, 365 * 86400);
+                          final remDays = remSec / 86400.0;
+                          final totalScale = remDays > 180
+                              ? 365.0
+                              : (remDays > 90
+                                  ? 180.0
+                                  : (remDays > 60 ? 90.0 : (remDays > 30 ? 60.0 : 30.0)));
+                          final ratio = (remDays / totalScale).clamp(0.03, 1.0);
+                          return ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: ratio,
+                              minHeight: 7,
+                              backgroundColor: Colors.white.withValues(alpha: 0.24),
+                              valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          );
+                        }),
                       ],
                       if (widget.buttonLabel.isNotEmpty && widget.onTap != null) ...[
                         const SizedBox(height: 12),

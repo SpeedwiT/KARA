@@ -86,17 +86,16 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
   }
 
   Widget _mediaCore({required BoxFit fit}) {
+    // Never distort or stretch aspect ratio: always map fill -> cover.
+    final safeFit = fit == BoxFit.fill ? BoxFit.cover : fit;
     if (widget.mediaType == 'video') {
       final vc = _vc;
       if (!_ready || vc == null) return const SizedBox.shrink();
       final ar = vc.value.aspectRatio > 0 ? vc.value.aspectRatio : 16 / 9;
-      if (fit == BoxFit.fill) {
-        return SizedBox.expand(child: VideoPlayer(vc));
-      }
       return SizedBox.expand(
         child: ClipRect(
           child: FittedBox(
-            fit: fit,
+            fit: safeFit,
             alignment: Alignment.center,
             child: SizedBox(
               width: ar * 200,
@@ -108,12 +107,14 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
       );
     }
     return SizedBox.expand(
-      child: Image.network(
-        widget.url,
-        fit: fit,
-        alignment: Alignment.center,
-        gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      child: ClipRect(
+        child: Image.network(
+          widget.url,
+          fit: safeFit,
+          alignment: Alignment.center,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
       ),
     );
   }

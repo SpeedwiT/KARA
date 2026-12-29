@@ -24,7 +24,6 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
     (key: 'niazpak', label: 'نیازپک', sub: 'Niazpak SMS', icon: Icons.sms_rounded, color: Color(0xFF0EA5E9)),
     (key: 'mendipayamak', label: 'ملی‌پیامک', sub: 'Melipayamak', icon: Icons.mark_email_read_rounded, color: Color(0xFF6366F1)),
     (key: 'smsir', label: 'اس‌ام‌اس‌ایر', sub: 'sms.ir v1', icon: Icons.hub_rounded, color: Color(0xFFF59E0B)),
-    (key: 'console', label: 'حالت آزمایشی', sub: 'فقط لاگ سرور', icon: Icons.terminal_rounded, color: Color(0xFF64748B)),
   ];
 
   static const _events = <({String key, String label, String sub, IconData icon, Color color})>[
@@ -158,7 +157,7 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
       HapticFeedback.mediumImpact();
       setState(() {
         _saving = false;
-        _ok = 'تنظیمات پیامک با موفقیت ذخیره و اعمال شد ✅';
+        _ok = 'تنظیمات پیامک با موفقیت ذخیره و اعمال شد.';
         if (key.isNotEmpty) {
           _apiKeyCtrl.clear();
           _keySet = true;
@@ -220,7 +219,7 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
       HapticFeedback.mediumImpact();
       setState(() {
         _sending = false;
-        _ok = '${res['message'] ?? 'پیامک آزمایشی ارسال شد ✅'}';
+        _ok = '${res['message'] ?? 'پیامک آزمایشی ارسال شد.'}';
       });
       await _loadLog();
     } on KaraApiException catch (e) {
@@ -555,12 +554,20 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                   const Spacer(),
                   if (_keySet)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                        color: const Color(0xFF10B981).withValues(alpha: 0.13),
                         borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
                       ),
-                      child: const Text('ذخیره شده ✅', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.verified_rounded, size: 12.5, color: Color(0xFF10B981)),
+                          SizedBox(width: 4),
+                          Text('ذخیره شده', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -842,10 +849,9 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
           child: Row(
             children: [
               for (final f in [
-                (k: 'all', l: 'همه', col: c.primary),
-                (k: 'sent', l: 'ارسال شده', col: const Color(0xFF10B981)),
-                (k: 'failed', l: 'ناموفق', col: c.danger),
-                (k: 'logged', l: 'آزمایشی', col: const Color(0xFFF59E0B)),
+                (k: 'all', l: 'همه (${faFormatInt(_log.length)})', col: c.primary),
+                (k: 'sent', l: 'ارسال شده (${faFormatInt(_log.where((r) => '${r['status']}' == 'sent').length)})', col: const Color(0xFF10B981)),
+                (k: 'failed', l: 'ناموفق (${faFormatInt(_log.where((r) => '${r['status']}' == 'failed').length)})', col: c.danger),
               ])
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
@@ -883,63 +889,198 @@ class _LogRow extends StatelessWidget {
   final Map<String, dynamic> row;
   const _LogRow({required this.row});
 
+  static String _eventFa(String ev) => switch (ev.toLowerCase()) {
+        'login' || 'otp' => 'کد ورود (OTP)',
+        'admin_test' => 'تست ادمین',
+        'payment' || 'payment_ok' || 'topup' => 'پرداخت / شارژ',
+        'vpn' || 'purchase' || 'vpn_ready' => 'قندشکن',
+        'renew' || 'renewal' => 'تمدید سرویس',
+        'ticket' || 'ticket_new' || 'ticket_reply' => 'تیکت',
+        'booking' || 'booking_status' || 'stay_booking' => 'اقامتگاه',
+        'classified' || 'ad_new' || 'ad_approved' || 'ad_paid' => 'آگهی دیوار',
+        _ => ev.isEmpty ? 'سیستمی' : ev,
+      };
+
+  static String _providerFa(String p) => switch (p.toLowerCase()) {
+        'smsir' || 'sms.ir' => 'اس‌ام‌اس‌ایر',
+        'kavenegar' => 'کاوه‌نگار',
+        'niazpak' => 'نیازپک',
+        'mendipayamak' => 'ملی‌پیامک',
+        _ => p,
+      };
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final status = '${row['status'] ?? ''}';
-    final statusFa = status == 'sent'
+    final isDark = c.isDark;
+    final status = '${row['status'] ?? ''}'.toLowerCase();
+    final isSent = status == 'sent';
+    final isFailed = status == 'failed';
+    final statusFa = isSent
         ? 'ارسال شده'
-        : (status == 'failed' ? 'ناموفق' : (status == 'logged' ? 'آزمایشی' : status));
-    final tone = status == 'failed'
+        : (isFailed ? 'ناموفق' : (status == 'logged' ? 'ثبت داخلی' : 'در صف'));
+    final IconData statusIcon = isSent
+        ? Icons.done_all_rounded
+        : (isFailed ? Icons.error_outline_rounded : Icons.schedule_rounded);
+    final tone = isFailed
         ? c.danger
-        : (status == 'logged' ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
+        : (isSent ? const Color(0xFF10B981) : const Color(0xFFF59E0B));
+
+    final evFa = _eventFa('${row['event'] ?? ''}');
+    final provFa = _providerFa('${row['provider'] ?? ''}');
+    final ref = '${row['provider_ref'] ?? ''}'.trim();
+    final jalali = faDigits('${row['created_jalali'] ?? ''}'.trim());
+    final errText = '${row['error'] ?? ''}'.trim();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: tone.withValues(alpha: 0.28)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isFailed ? c.danger.withValues(alpha: 0.45) : tone.withValues(alpha: 0.25),
+          width: isFailed ? 1.25 : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.phone_iphone_rounded, size: 15, color: tone),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  faDigits('${row['phone'] ?? ''}'),
-                  style: TextStyle(color: c.textPrimary, fontSize: 12.6, fontWeight: FontWeight.w800, fontFamily: 'Shabnam'),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 4, color: tone),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Header: Phone + Status Vector Pill
+                    Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: tone.withValues(alpha: 0.13),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Icon(Icons.phone_iphone_rounded, size: 16, color: tone),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            faDigits('${row['phone'] ?? ''}'),
+                            style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.w900, fontFamily: 'Shabnam'),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 3.5),
+                          decoration: BoxDecoration(
+                            color: tone.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(color: tone.withValues(alpha: 0.34)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(statusIcon, size: 13.5, color: tone),
+                              const SizedBox(width: 4),
+                              Text(statusFa, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w900, color: tone)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // Message Body Box
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Text(
+                        faDigits('${row['body'] ?? ''}'),
+                        style: TextStyle(color: c.textPrimary, fontSize: 11.4, height: 1.55, fontFamily: 'Shabnam'),
+                      ),
+                    ),
+                    if (errText.isNotEmpty)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(top: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6.5),
+                        decoration: BoxDecoration(
+                          color: c.danger.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: c.danger.withValues(alpha: 0.28)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.report_problem_rounded, size: 14, color: c.danger),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'علت خطا: $errText',
+                                style: TextStyle(color: c.danger, fontSize: 10.4, fontWeight: FontWeight.w700, fontFamily: 'Shabnam', height: 1.45),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    // Meta Footer: Event + Provider + Ref ID + Jalali Timestamp
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 5,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _metaPill(evFa, c.primary, c),
+                        if (provFa.isNotEmpty) _metaPill(provFa, const Color(0xFF0EA5E9), c),
+                        if (ref.isNotEmpty) _metaPill('شناسه: $ref', c.textSecondary, c, ltr: true),
+                      ],
+                    ),
+                    if (jalali.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(Icons.schedule_rounded, size: 11.5, color: c.textSecondary),
+                          const SizedBox(width: 4),
+                          Text(jalali, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                        ],
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              KaraChip(label: statusFa, color: tone, filled: true),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            faDigits('${row['body'] ?? ''}'),
-            style: TextStyle(color: c.textSecondary, fontSize: 11.6, height: 1.55, fontFamily: 'Shabnam'),
-          ),
-          if ('${row['error'] ?? ''}'.trim().isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(top: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              decoration: BoxDecoration(
-                color: c.danger.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '${row['error']}',
-                style: TextStyle(color: c.danger, fontSize: 10.6, fontFamily: 'Shabnam'),
-              ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  Widget _metaPill(String label, Color col, KaraColors c, {bool ltr = false}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: col.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Text(
+          label,
+          textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+          style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.4, fontWeight: FontWeight.w700, color: col),
+        ),
+      );
 }
 
 class _Label extends StatelessWidget {

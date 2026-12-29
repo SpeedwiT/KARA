@@ -1,11 +1,15 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
+import '../../widgets/kara_avatar.dart';
 import '../../widgets/kara_kit.dart';
+import '../reports/intel_report_screen.dart';
 import '../server_setup_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -44,9 +48,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (prefs.getString('kara_profile_tok') != tok) return;
       final savedName = prefs.getString('kara_profile_name') ?? '';
       final savedId = prefs.getString('kara_profile_id') ?? '';
-      if (!mounted || (savedName.isEmpty && savedId.isEmpty) || _profile.isNotEmpty) return;
+      final savedAvatar = prefs.getString('kara_profile_avatar') ?? '';
+      if (!mounted || (savedName.isEmpty && savedId.isEmpty && savedAvatar.isEmpty) || _profile.isNotEmpty) return;
       setState(() {
-        _profile = {'full_name': savedName, 'kara_id': savedId};
+        _profile = {'full_name': savedName, 'kara_id': savedId, 'avatar_url': savedAvatar};
         _cachedProfile = _profile;
         _cachedToken = tok;
       });
@@ -69,6 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         await prefs.setString('kara_profile_tok', tok);
         await prefs.setString('kara_profile_name', '${prof['full_name'] ?? ''}'.trim());
         await prefs.setString('kara_profile_id', '${prof['kara_id'] ?? ''}'.trim());
+        await prefs.setString('kara_profile_avatar', '${prof['avatar_url'] ?? ''}'.trim());
       } catch (_) {}
       try {
         final w = await app.api.get('/api/wallet');
@@ -89,6 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final app = context.watch<AppProvider>();
     final fullName = '${_profile['full_name'] ?? ''}'.trim();
     final karaId = '${_profile['kara_id'] ?? ''}'.trim();
+    final avatarUrl = '${_profile['avatar_url'] ?? ''}'.trim();
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -101,6 +108,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             phone: app.phone,
             fullName: fullName.isEmpty ? null : fullName,
             karaId: karaId.isEmpty ? null : karaId,
+            avatarUrl: avatarUrl,
+            onTapAvatar: (app.isLoggedIn && !app.isGuest) ? _openAvatarStudio : null,
           ).animate().fadeIn().scale(begin: const Offset(0.95, 0.95)),
           if (app.isLoggedIn && !app.isGuest) ...[
             const SizedBox(height: 14),
@@ -209,6 +218,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ],
             ).animate().fadeIn(delay: 60.ms, duration: 240.ms).slideY(begin: 0.06, end: 0),
+          ],
+          if (app.isLoggedIn && !app.isGuest && _profile['intel_report_enabled'] == true) ...[
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const IntelReportScreen()),
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF312E81), Color(0xFF4F46E5)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF4F46E5).withValues(alpha: 0.28),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: const Icon(Icons.fact_check_rounded, color: Colors.white, size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'گزارش اطلاعاتی',
+                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 14.2, fontWeight: FontWeight.w900, color: Colors.white),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'ثبت گزارش با نقشه ایران، پیوست تصویر و پیگیری وضعیت',
+                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, color: Colors.white70),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 24),
+                  ],
+                ),
+              ),
+            ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.05, end: 0),
           ],
           const SizedBox(height: 16),
           _Section(c: c, title: 'تنظیمات', children: [
@@ -453,6 +519,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _openAvatarStudio() async {
+    final current = '${_profile['avatar_url'] ?? ''}'.trim();
+    final fullName = '${_profile['full_name'] ?? ''}'.trim();
+    final saved = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AvatarPickerSheet(
+        initialAvatar: current,
+        fallbackName: fullName,
+      ),
+    );
+    if (saved == null || !mounted) return;
+    final nextProf = Map<String, dynamic>.from(_profile)..['avatar_url'] = saved;
+    _cachedProfile = nextProf;
+    setState(() => _profile = nextProf);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('kara_profile_avatar', saved);
+    } catch (_) {}
+  }
+
   void _logout(BuildContext context, AppProvider app) {
     _cachedProfile = const {};
     _cachedToken = null;
@@ -460,6 +548,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       prefs.remove('kara_profile_tok');
       prefs.remove('kara_profile_name');
       prefs.remove('kara_profile_id');
+      prefs.remove('kara_profile_avatar');
     }).catchError((_) {});
     // Tell the server first (best effort) so the session is closed there too,
     // then clear the local token and go back to the login screen.
@@ -622,36 +711,80 @@ class _AvatarCard extends StatelessWidget {
   final String? phone;
   final String? fullName;
   final String? karaId;
-  const _AvatarCard({required this.c, this.phone, this.fullName, this.karaId});
+  final String? avatarUrl;
+  final VoidCallback? onTapAvatar;
+  const _AvatarCard({
+    required this.c,
+    this.phone,
+    this.fullName,
+    this.karaId,
+    this.avatarUrl,
+    this.onTapAvatar,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: c.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: c.isDark ? 0.24 : 0.045),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: c.primaryGradient,
+          GestureDetector(
+            onTap: onTapAvatar,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                KaraAvatarView(
+                  avatarUrl: avatarUrl,
+                  fallbackText: fullName ?? phone,
+                  size: 68,
+                  accentColor: c.primary,
+                  borderColor: c.primary.withValues(alpha: 0.45),
+                  borderWidth: 2.2,
+                ),
+                if (onTapAvatar != null)
+                  Positioned(
+                    bottom: -2,
+                    left: -2,
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        gradient: c.primaryGradient,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c.card, width: 2.2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: c.primary.withValues(alpha: 0.45),
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 13),
+                    ),
+                  ),
+              ],
             ),
-            child: const Icon(Icons.person_rounded, color: Colors.white, size: 32),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 15),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   fullName ?? (phone != null ? 'عضو کارا' : 'مهمان'),
-                  style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
+                  style: TextStyle(color: c.textPrimary, fontSize: 17, fontWeight: FontWeight.w900, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
                 ),
                 const SizedBox(height: 5),
                 if (phone != null)
@@ -694,10 +827,387 @@ class _AvatarCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (onTapAvatar != null) ...[
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: onTapAvatar,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: c.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: c.primary.withValues(alpha: 0.30)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.auto_awesome_rounded, size: 12.5, color: c.primary),
+                          const SizedBox(width: 4),
+                          Text(
+                            'تنظیم و تغییر آواتار',
+                            style: TextStyle(
+                              fontFamily: 'Shabnam',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: c.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AvatarPickerSheet extends StatefulWidget {
+  final String initialAvatar;
+  final String fallbackName;
+  const _AvatarPickerSheet({required this.initialAvatar, required this.fallbackName});
+
+  @override
+  State<_AvatarPickerSheet> createState() => _AvatarPickerSheetState();
+}
+
+class _AvatarPickerSheetState extends State<_AvatarPickerSheet> {
+  late String _selected;
+  Uint8List? _localBytes;
+  bool _uploading = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = widget.initialAvatar;
+  }
+
+  Future<void> _pickAndUpload() async {
+    if (_uploading) return;
+    final x = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 960,
+      imageQuality: 86,
+    );
+    if (x == null) return;
+    final bytes = await x.readAsBytes();
+    setState(() {
+      _localBytes = bytes;
+      _uploading = true;
+    });
+    try {
+      final res = await context.read<AppProvider>().api.uploadBytes(
+            '/api/forms/upload',
+            'file',
+            bytes,
+            filename: x.name.isNotEmpty ? x.name : 'avatar.jpg',
+          );
+      final url = '${res['url'] ?? ''}'.trim();
+      if (url.isNotEmpty && mounted) {
+        setState(() => _selected = url);
+      }
+    } catch (_) {
+      if (mounted) karaToast(context, 'آپلود تصویر ناموفق بود.', error: true);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving || _uploading) return;
+    setState(() => _saving = true);
+    try {
+      await context.read<AppProvider>().api.post('/api/account/avatar', {
+        'avatar_url': _selected,
+      });
+      if (!mounted) return;
+      karaToast(context, 'تصویر پروفایل شما با موفقیت ذخیره شد.');
+      Navigator.of(context).pop(_selected);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      karaToast(context, 'ذخیره آواتار ناموفق بود.', error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border(top: BorderSide(color: c.cardBorder)),
+      ),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    gradient: c.primaryGradient,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.face_retouching_natural_rounded, color: Colors.white, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('استودیوی آواتار پروفایل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                      Text('عکس دلخواه خود را آپلود کنید یا از آواتارهای آماده انتخاب کنید', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(Icons.close_rounded, color: c.textSecondary),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Live Preview Framed Card
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: c.primary.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                children: [
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 104,
+                        height: 104,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: c.primary.withValues(alpha: 0.28),
+                              blurRadius: 22,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_localBytes != null && !_selected.startsWith('preset:'))
+                        Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: c.primary, width: 3),
+                          ),
+                          child: ClipOval(
+                            child: Image.memory(_localBytes!, fit: BoxFit.cover),
+                          ),
+                        )
+                      else
+                        KaraAvatarView(
+                          avatarUrl: _selected,
+                          fallbackText: widget.fallbackName,
+                          size: 96,
+                          accentColor: c.primary,
+                          borderColor: c.primary,
+                          borderWidth: 3,
+                        ),
+                      if (_uploading)
+                        Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.black.withValues(alpha: 0.55),
+                          ),
+                          child: const Center(
+                            child: SizedBox(
+                              width: 26,
+                              height: 26,
+                              child: CircularProgressIndicator(strokeWidth: 2.6, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: _pickAndUpload,
+                          child: Container(
+                            height: 44,
+                            decoration: BoxDecoration(
+                              gradient: c.primaryGradient,
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.add_photo_alternate_rounded, color: Colors.white, size: 18),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _uploading ? 'در حال آپلود...' : 'آپلود عکس از گالری',
+                                  style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_selected.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          onTap: () => setState(() {
+                            _localBytes = null;
+                            _selected = '';
+                          }),
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: c.danger.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(color: c.danger.withValues(alpha: 0.35)),
+                            ),
+                            child: Icon(Icons.delete_outline_rounded, color: c.danger, size: 20),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            Row(
+              children: [
+                Icon(Icons.auto_awesome_rounded, color: c.primary, size: 16),
+                const SizedBox(width: 6),
+                Text(
+                  'آواتارهای آماده و حرفه‌ای کارا',
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.6, fontWeight: FontWeight.w900, color: c.textPrimary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: kKaraAvatarPresets.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 0.86,
+              ),
+              itemBuilder: (context, i) {
+                final p = kKaraAvatarPresets[i];
+                final isSel = _selected == p.key;
+                return GestureDetector(
+                  onTap: () => setState(() {
+                    _localBytes = null;
+                    _selected = p.key;
+                  }),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: isSel ? p.colors.first.withValues(alpha: 0.14) : c.card,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isSel ? p.colors.first : c.cardBorder,
+                        width: isSel ? 1.8 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            KaraAvatarView(avatarUrl: p.key, size: 48),
+                            if (isSel)
+                              Positioned(
+                                bottom: -2,
+                                right: -2,
+                                child: Container(
+                                  width: 18,
+                                  height: 18,
+                                  decoration: BoxDecoration(
+                                    color: p.colors.first,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 1.6),
+                                  ),
+                                  child: const Icon(Icons.check_rounded, size: 11, color: Colors.white),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          p.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Shabnam',
+                            fontSize: 10,
+                            fontWeight: isSel ? FontWeight.w900 : FontWeight.w700,
+                            color: isSel ? p.colors.first : c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: (_saving || _uploading) ? null : _save,
+              style: FilledButton.styleFrom(
+                backgroundColor: c.primary,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              icon: _saving
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.check_circle_rounded, size: 19),
+              label: Text(
+                _saving ? 'در حال ذخیره...' : 'ذخیره تصویر پروفایل',
+                style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

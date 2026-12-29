@@ -33,7 +33,68 @@ class StayDestination {
   final Color end;
   final IconData icon;
   final String assetPath;
-  const StayDestination(this.city, this.subtitle, this.start, this.end, this.icon, {this.assetPath = ''});
+  final String imageUrl;
+  const StayDestination(
+    this.city,
+    this.subtitle,
+    this.start,
+    this.end,
+    this.icon, {
+    this.assetPath = '',
+    this.imageUrl = '',
+  });
+}
+
+/// 24 rich icons available for admin editing of the Stay Category Strip & Destinations.
+const kStayIconOptions = <({String key, String label, IconData icon})>[
+  (key: 'cabin', label: 'کلبه', icon: Icons.cabin_rounded),
+  (key: 'bungalow', label: 'سوئیسی', icon: Icons.bungalow_rounded),
+  (key: 'pool', label: 'استخر', icon: Icons.pool_rounded),
+  (key: 'landscape', label: 'خوش‌منظره', icon: Icons.landscape_rounded),
+  (key: 'waves', label: 'لب آب', icon: Icons.waves_rounded),
+  (key: 'bolt', label: 'فوری', icon: Icons.bolt_rounded),
+  (key: 'eco', label: 'بومگردی', icon: Icons.eco_rounded),
+  (key: 'apartment', label: 'آپارتمان', icon: Icons.apartment_rounded),
+  (key: 'villa', label: 'ویلا', icon: Icons.villa_rounded),
+  (key: 'house', label: 'خانه', icon: Icons.house_rounded),
+  (key: 'hotel', label: 'هتل', icon: Icons.hotel_rounded),
+  (key: 'forest', label: 'جنگلی', icon: Icons.forest_rounded),
+  (key: 'beach', label: 'ساحلی', icon: Icons.beach_access_rounded),
+  (key: 'terrain', label: 'کوهستان', icon: Icons.terrain_rounded),
+  (key: 'hot_tub', label: 'جکوزی', icon: Icons.hot_tub_rounded),
+  (key: 'fireplace', label: 'شومینه', icon: Icons.fireplace_rounded),
+  (key: 'sailing', label: 'قایق/جزیره', icon: Icons.sailing_rounded),
+  (key: 'mosque', label: 'زیارتی', icon: Icons.mosque_rounded),
+  (key: 'account_balance', label: 'تاریخی', icon: Icons.account_balance_rounded),
+  (key: 'location_city', label: 'شهری', icon: Icons.location_city_rounded),
+  (key: 'star', label: 'لوکس', icon: Icons.star_rounded),
+  (key: 'pets', label: 'پت‌فرندلی', icon: Icons.pets_rounded),
+  (key: 'wb_sunny', label: 'آفتابی', icon: Icons.wb_sunny_rounded),
+  (key: 'park', label: 'باغ', icon: Icons.park_rounded),
+];
+
+IconData stayIconFromKey(String key) {
+  final k = key.trim().toLowerCase();
+  for (final opt in kStayIconOptions) {
+    if (opt.key == k) return opt.icon;
+  }
+  return Icons.villa_rounded;
+}
+
+Color stayColorFromHex(String hex, [Color fallback = const Color(0xFF0EA5E9)]) {
+  final clean = hex.replaceAll('#', '').trim();
+  if (clean.length == 6) {
+    final v = int.tryParse('FF$clean', radix: 16);
+    if (v != null) return Color(v);
+  }
+  return fallback;
+}
+
+String stayColorToHex(Color c) {
+  final r = ((c.r * 255).round() & 0xFF).toRadixString(16).padLeft(2, '0');
+  final g = ((c.g * 255).round() & 0xFF).toRadixString(16).padLeft(2, '0');
+  final b = ((c.b * 255).round() & 0xFF).toRadixString(16).padLeft(2, '0');
+  return '#${(r + g + b).toUpperCase()}';
 }
 
 const kStayDestinations = <StayDestination>[

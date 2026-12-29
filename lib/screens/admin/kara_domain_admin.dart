@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
@@ -39,12 +41,16 @@ class _KaraDomainAdminPanelState extends State<KaraDomainAdminPanel>
   String _currentWebBase = '';
   String _currentMediaBase = '';
   Map<String, dynamic> _agent = {};
+  Map<String, dynamic> _sslInfo = {};
   Map<String, dynamic> _checkResults = {};
   List<String> _recommendations = [];
   String? _error;
   String? _okMsg;
+  int _redirectCountdown = 0;
+  bool _redirectDone = false;
 
   Timer? _pollTimer;
+  Timer? _redirectTimer;
   late AnimationController _pulseCtrl;
 
   @override
@@ -60,6 +66,7 @@ class _KaraDomainAdminPanelState extends State<KaraDomainAdminPanel>
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _redirectTimer?.cancel();
     _pulseCtrl.dispose();
     _apiDomCtrl.dispose();
     _webDomCtrl.dispose();
@@ -105,6 +112,7 @@ class _KaraDomainAdminPanelState extends State<KaraDomainAdminPanel>
         _currentWebBase = '${cfg['web_base'] ?? ''}';
         _currentMediaBase = '${cfg['media_base'] ?? ''}';
         _agent = ag;
+        _sslInfo = (res['ssl_info'] as Map?)?.cast<String, dynamic>() ?? _sslInfo;
         _loading = false;
         _error = null;
       });
@@ -124,22 +132,71 @@ class _KaraDomainAdminPanelState extends State<KaraDomainAdminPanel>
     }
   }
 
+  Future<void> _openSecureDomain(String url) async {
+    final target = url.trim().isNotEmpty ? url.trim() : _currentWebBase.trim();
+    final uri = Uri.tryParse(target);
+    if (uri == null || !uri.hasScheme) return;
+    _redirectTimer?.cancel();
+    setState(() => _redirectCountdown = 0);
+    await launchUrl(
+      uri,
+      mode: LaunchMode.platformDefault,
+      webOnlyWindowName: kIsWeb ? '_self' : null,
+    );
+  }
+
+  void _startAutoRedirect() {
+    if (_redirectDone) return;
+    final target = _currentWebBase.trim();
+    if (!target.startsWith('https://')) return;
+    // Skip auto-redirect if browser is already on this exact HTTPS host
+    if (kIsWeb && Uri.base.scheme == 'https') {
+      final tHost = Uri.tryParse(target)?.host ?? '';
+      if (tHost.isNotEmpty && Uri.base.host.toLowerCase() == tHost.toLowerCase()) {
+        return;
+      }
+    }
+    _redirectDone = true;
+    _redirectTimer?.cancel();
+    setState(() => _redirectCountdown = 4);
+    _redirectTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_redirectCountdown <= 1) {
+        t.cancel();
+        _openSecureDomain(target);
+      } else {
+        setState(() => _redirectCountdown -= 1);
+      }
+    });
+  }
+
   Future<void> _pollStatus() async {
     final app = context.read<AppProvider>();
+    final wasSslActive = _sslActive;
+    final prevState = '${_agent['state'] ?? ''}';
     try {
       final res = await app.api.adminDomainStatus();
       final cfg = (res['config'] as Map?)?.cast<String, dynamic>() ?? {};
       final ag = (res['agent'] as Map?)?.cast<String, dynamic>() ?? {};
+      final nextSsl = cfg['ssl_active'] == true;
+      final nextState = '${ag['state'] ?? ''}';
       if (!mounted) return;
       setState(() {
         _agent = ag;
-        _sslActive = cfg['ssl_active'] == true;
+        _sslActive = nextSsl;
         _currentApiBase = '${cfg['api_base'] ?? _currentApiBase}';
         _currentWebBase = '${cfg['web_base'] ?? _currentWebBase}';
         _currentMediaBase = '${cfg['media_base'] ?? _currentMediaBase}';
       });
       if (_sslActive) {
         await app.syncActiveDomain();
+        // Auto-redirect straight into the new HTTPS domain right after SSL finishes issuing
+        if (!wasSslActive || (prevState != 'active' && nextState == 'active')) {
+          _startAutoRedirect();
+        }
       }
       _ensurePolling();
     } catch (_) {
@@ -177,7 +234,7 @@ class _KaraDomainAdminPanelState extends State<KaraDomainAdminPanel>
         final allDns = res['all_dns_ok'] == true;
         if (allSsl) {
           _sslActive = true;
-          _okMsg = 'تمامی دامنه‌ها متصل به سرور و دارای گواهی SSL معتبر هستند ✅';
+          _okMsg = 'تمامی دامنه‌ها متصل به سرور و دارای گواهی SSL معتبر هستند.';
         } else if (allDns) {
           _okMsg = 'DNS تمامی دامنه‌ها تأیید شد! اکنون می‌توانید صدور خودکار SSL را بزنید.';
         } else {
@@ -413,7 +470,7 @@ class _KaraDomainAdminPanelState extends State<KaraDomainAdminPanel>
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                agentMsg,
+                                agentMsg.replaceAll('✅', '').trim(),
                                 style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, height: 1.5, color: subInk),
                               ),
                             ],
@@ -458,6 +515,73 @@ class _KaraDomainAdminPanelState extends State<KaraDomainAdminPanel>
               ),
             ),
             const SizedBox(height: 10),
+          ],
+
+          // 1.5) Auto-Redirect Banner (appears right after SSL finishes issuing)
+          if (_redirectCountdown > 0) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF047857), Color(0xFF10B981)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6)),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.rocket_launch_rounded, color: Colors.white, size: 22),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          'انتقال خودکار به دامنه امن تا ${faFormatInt(_redirectCountdown)} ثانیه دیگر...',
+                          style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12.6, fontWeight: FontWeight.w900, color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _openSecureDomain(_currentWebBase),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                          label: const Text('ورود فوری به اپ روی دامنه', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF047857),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: () {
+                          _redirectTimer?.cancel();
+                          setState(() => _redirectCountdown = 0);
+                        },
+                        child: const Text('لغو', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ).animate().fadeIn(duration: 240.ms).slideY(begin: -0.05, end: 0),
+            const SizedBox(height: 12),
+          ],
+
+          // 1.6) Smart SSL Certificate Details & Validity Duration Card
+          if (_sslActive) ...[
+            _buildSslDetailsCard(c, isDark, ink, subInk),
+            const SizedBox(height: 12),
           ],
 
           // 2) Active Endpoints Snapshot
@@ -930,7 +1054,11 @@ class _KaraDomainAdminPanelState extends State<KaraDomainAdminPanel>
             spacing: 7,
             runSpacing: 6,
             children: [
-              _diagChip(dnsOk ? 'DNS متصل ✓' : 'DNS نامعتبر', dnsOk ? const Color(0xFF10B981) : const Color(0xFFEF4444)),
+              _diagChip(
+                dnsOk ? 'DNS متصل' : 'DNS نامعتبر',
+                dnsOk ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                icon: dnsOk ? Icons.verified_rounded : Icons.error_outline_rounded,
+              ),
               _diagChip(
                 sslOk
                     ? 'SSL فعال${daysLeft != null ? ' (${faFormatInt(int.tryParse('$daysLeft') ?? 0)} روز)' : ''}'
@@ -949,13 +1077,177 @@ class _KaraDomainAdminPanelState extends State<KaraDomainAdminPanel>
     );
   }
 
-  Widget _diagChip(String label, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  Widget _buildSslDetailsCard(KaraColors c, bool isDark, Color ink, Color subInk) {
+    final daysLeft = int.tryParse('${_sslInfo['days_left'] ?? ''}');
+    final daysTotal = (int.tryParse('${_sslInfo['days_total'] ?? 90}') ?? 90).clamp(1, 3650);
+    final issuer = '${_sslInfo['issuer'] ?? "Let's Encrypt"}'.trim();
+    final issuedJ = faDigits('${_sslInfo['issued_jalali'] ?? ''}'.trim());
+    final expiresJ = faDigits('${_sslInfo['expires_jalali'] ?? ''}'.trim());
+    final progress = daysLeft != null ? (daysLeft / daysTotal).clamp(0.0, 1.0) : 1.0;
+    final statusCol = daysLeft == null
+        ? const Color(0xFF10B981)
+        : (daysLeft > 30
+            ? const Color(0xFF10B981)
+            : (daysLeft > 10 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)));
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: statusCol.withValues(alpha: 0.34), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: statusCol.withValues(alpha: isDark ? 0.16 : 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: statusCol.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.security_rounded, color: statusCol, size: 21),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('وضعیت و اعتبار گواهی SSL', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: ink)),
+                    const SizedBox(height: 1.5),
+                    Text('صادرکننده: $issuer', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, color: subInk)),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: statusCol.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.autorenew_rounded, size: 12.5, color: statusCol),
+                    const SizedBox(width: 4),
+                    Text('تمدید خودکار', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, fontWeight: FontWeight.w800, color: statusCol)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Text(
+                daysLeft != null
+                    ? '${faFormatInt(daysLeft)} روز باقی‌مانده از ${faFormatInt(daysTotal)} روز'
+                    : 'گواهی SSL معتبر و فعال است',
+                style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800, color: ink),
+              ),
+              const Spacer(),
+              Text(
+                daysLeft != null ? '${faFormatInt((progress * 100).round())}٪' : '۱۰۰٪',
+                style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w900, color: statusCol),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 8,
+              backgroundColor: c.surface,
+              valueColor: AlwaysStoppedAnimation<Color>(statusCol),
+            ),
+          ),
+          if (issuedJ.isNotEmpty || expiresJ.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (issuedJ.isNotEmpty)
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('تاریخ صدور', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, color: subInk)),
+                          const SizedBox(height: 2),
+                          Text(issuedJ, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: ink)),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (issuedJ.isNotEmpty && expiresJ.isNotEmpty) const SizedBox(width: 8),
+                if (expiresJ.isNotEmpty)
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('تاریخ انقضا', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, color: subInk)),
+                          const SizedBox(height: 2),
+                          Text(expiresJ, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: statusCol)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (_currentWebBase.startsWith('https://')) ...[
+            const SizedBox(height: 12),
+            KaraGlowPayButton(
+              icon: Icons.open_in_new_rounded,
+              colors: const [Color(0xFF047857), Color(0xFF10B981)],
+              label: 'باز کردن اپلیکیشن روی دامنه امن (HTTPS)',
+              onTap: () => _openSecureDomain(_currentWebBase),
+            ),
+          ],
+        ],
+      ),
+    ).animate(delay: 40.ms).fadeIn(duration: 280.ms).slideY(begin: 0.03, end: 0);
+  }
+
+  Widget _diagChip(String label, Color color, {IconData? icon}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.30)),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: color.withValues(alpha: 0.32)),
         ),
-        child: Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, fontWeight: FontWeight.w800, color: color)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 12.5, color: color),
+              const SizedBox(width: 4),
+            ],
+            Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w800, color: color)),
+          ],
+        ),
       );
 }

@@ -26,11 +26,12 @@ class KaraLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
-        painter: KaraLogoPainter(variant: variant, glass: glass),
+        painter: KaraLogoPainter(variant: variant, glass: glass, isDark: isDark),
       ),
     );
   }
@@ -45,7 +46,10 @@ class KaraLogoPainter extends CustomPainter {
   /// When true the monogram is drawn in white, for a dark or glassy background.
   final bool glass;
 
-  KaraLogoPainter({required this.variant, this.glass = false});
+  /// When true the badge uses a matte obsidian black surface; in light mode it uses crisp white.
+  final bool isDark;
+
+  KaraLogoPainter({required this.variant, this.glass = false, this.isDark = true});
 
   static const _gradColors = [
     Color(0xFFFF8C1A),
@@ -73,30 +77,48 @@ class KaraLogoPainter extends CustomPainter {
   void _paintBadge(Canvas canvas, double s) {
     final rect = Offset.zero & Size(s, s);
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(s * 0.25));
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFF1F222B), Color(0xFF13151B), Color(0xFF0C0E12)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(rect),
-    );
-    // Subtle hairline inner rim matching the matte obsidian app icon aesthetic.
-    canvas.drawRRect(
-      rrect.deflate(s * 0.008),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(0.8, s * 0.016)
-        ..shader = LinearGradient(
-          colors: [
-            Colors.white.withValues(alpha: 0.22),
-            Colors.white.withValues(alpha: 0.05),
-          ],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ).createShader(rect),
-    );
+    if (isDark) {
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..shader = const LinearGradient(
+            colors: [Color(0xFF1F222B), Color(0xFF13151B), Color(0xFF0C0E12)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ).createShader(rect),
+      );
+      canvas.drawRRect(
+        rrect.deflate(s * 0.008),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(0.8, s * 0.016)
+          ..shader = LinearGradient(
+            colors: [
+              Colors.white.withValues(alpha: 0.22),
+              Colors.white.withValues(alpha: 0.05),
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ).createShader(rect),
+      );
+    } else {
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..shader = const LinearGradient(
+            colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ).createShader(rect),
+      );
+      canvas.drawRRect(
+        rrect.deflate(s * 0.012),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(0.9, s * 0.022)
+          ..color = const Color(0xFFE2E8F0),
+      );
+    }
   }
 
   /// Draws the fused Latin "K" + Persian "ک" monogram inside a square of side [m].
@@ -152,7 +174,7 @@ class KaraLogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant KaraLogoPainter old) =>
-      old.variant != variant || old.glass != glass;
+      old.variant != variant || old.glass != glass || old.isDark != isDark;
 }
 
 /// The logo with the wordmark next to it — used in the app bars and headers.

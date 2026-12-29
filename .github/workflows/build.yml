@@ -84,6 +84,7 @@ jobs:
           cp pubspec.yaml /tmp/pubspec.yaml
           flutter create . --org app.kara --project-name kara --platforms=web
           cp /tmp/pubspec.yaml pubspec.yaml
+          python3 -c 'p="web/index.html"; s=open(p,encoding="utf-8").read(); tag="<script src=\"https://accounts.google.com/gsi/client\" async defer></script>"; open(p,"w",encoding="utf-8").write(s.replace("</head>", "  "+tag+"\n</head>", 1)) if tag not in s and "</head>" in s else None'
           flutter pub get
           flutter build web --release --base-href /
 
