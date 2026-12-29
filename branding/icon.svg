@@ -1,31 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#2b2b30"/>
-      <stop offset="0.5" stop-color="#111113"/>
-      <stop offset="1" stop-color="#000000"/>
+      <stop offset="0" stop-color="#1F222B"/>
+      <stop offset="0.52" stop-color="#13151B"/>
+      <stop offset="1" stop-color="#0C0E12"/>
     </linearGradient>
-    <linearGradient id="bolt" x1="360" y1="150" x2="680" y2="880" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#c6c6cf"/>
+    <linearGradient id="rim" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.05"/>
     </linearGradient>
-    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="0" stdDeviation="30" flood-color="#ffffff" flood-opacity="0.35"/>
-    </filter>
+    <linearGradient id="karaGrad" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8C1A"/>
+      <stop offset="0.5" stop-color="#FF6A24"/>
+      <stop offset="1" stop-color="#FF3B64"/>
+    </linearGradient>
   </defs>
 
-  <rect width="1024" height="1024" rx="232" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="256" fill="url(#bg)"/>
+  <rect x="8" y="8" width="1008" height="1008" rx="248" fill="none" stroke="url(#rim)" stroke-width="16"/>
 
-  <!-- speed motion lines -->
-  <g stroke="#ffffff" stroke-opacity="0.16" stroke-linecap="round" fill="none">
-    <path d="M150 470 H360" stroke-width="26"/>
-    <path d="M150 560 H300" stroke-width="26"/>
-    <path d="M150 650 H360" stroke-width="26"/>
+  <!-- KARA (K + ک) monogram centered at 62% scale -->
+  <g transform="translate(194.56, 194.56) scale(6.3488)">
+    <path fill="url(#karaGrad)" d="M8 10 H23 V40 L54 10 H70 L35.5 44.5 L62 71 H46 L23.5 48.5 L8 71 Z"/>
+    <path fill="url(#karaGrad)" d="M81 10 H93 L60.5 43 L79 62 Q90 73 85 82.5 Q80 90 67 90 H6 L17 78.5 H66 Q73.5 78.5 75 74 Q76.5 69.5 70 63 L49.5 42.5 Q45 38 50 33 Z"/>
   </g>
-
-  <!-- bold lightning "S/speed" monogram -->
-  <path d="M612 150 L372 548 H506 L452 874 L724 452 H566 Z"
-        fill="url(#bolt)" filter="url(#glow)"/>
-  <path d="M612 150 L372 548 H506 L452 874 L724 452 H566 Z"
-        fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="3"/>
 </svg>

@@ -12,6 +12,9 @@ class AppProvider extends ChangeNotifier {
   static const _keyIsAdmin = 'kara_is_admin';
   static const _keyBaseUrl = 'api_base_url';
   static const _keyBaseUrlAsked = 'api_base_url_asked';
+  static const _keyMediaBaseUrl = 'media_base_url';
+  static const _keyWebBaseUrl = 'web_base_url';
+  static const _keyDomainSsl = 'domain_ssl_active';
   // The app is sold to customers who each run their own server, so the API address is not
   // fixed at build time: the app asks for it on the first run (the installer prints it).
   static const _defaultBaseUrl = kIsWeb ? 'http://104.237.232.237:8080' : '';
@@ -27,6 +30,21 @@ class AppProvider extends ChangeNotifier {
   bool _isGuest = false;
   int _tabIndex = 0;
   bool _vpnEnabled = true;
+  String _mediaBaseUrl = '';
+  String _webBaseUrl = '';
+  bool _domainSslActive = false;
+
+  String get mediaBaseUrl => _mediaBaseUrl.isNotEmpty ? _mediaBaseUrl : baseUrl;
+  String get webBaseUrl => _webBaseUrl.isNotEmpty ? _webBaseUrl : baseUrl;
+  bool get domainSslActive => _domainSslActive;
+
+  String resolveMediaUrl(String raw) {
+    final s = raw.trim();
+    if (s.isEmpty) return '';
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
+    final b = mediaBaseUrl.replaceAll(RegExp(r'/+$'), '');
+    return s.startsWith('/') ? '$b$s' : '$b/$s';
+  }
 
   int get tabIndex => _tabIndex;
   bool get vpnEnabled => _vpnEnabled;
@@ -79,9 +97,51 @@ class AppProvider extends ChangeNotifier {
     _isGuest = _prefs.getBool(_keyGuest) ?? false;
     final rawBase = _prefs.getString(_keyBaseUrl) ?? '';
     final baseUrl = rawBase.isNotEmpty ? rawBase : _defaultBaseUrl;
+    _mediaBaseUrl = _prefs.getString(_keyMediaBaseUrl) ?? '';
+    _webBaseUrl = _prefs.getString(_keyWebBaseUrl) ?? '';
+    _domainSslActive = _prefs.getBool(_keyDomainSsl) ?? false;
     api = KaraApiClient(baseUrl: baseUrl);
     if (_token != null) api.token = _token;
     if (_adminToken != null) api.adminToken = _adminToken;
+    // Non-blocking background sync with server's active HTTPS domain
+    Future.microtask(syncActiveDomain);
+  }
+
+  /// Syncs active HTTPS domain settings (API / Web / Media) from the server so all
+  /// sections immediately use the configured domain & SSL certificate.
+  Future<void> syncActiveDomain() async {
+    if (baseUrl.isEmpty) return;
+    try {
+      final res = await api.getActiveDomain();
+      final m = '${res['media_base'] ?? ''}'.trim();
+      final w = '${res['web_base'] ?? ''}'.trim();
+      final a = '${res['api_base'] ?? ''}'.trim();
+      final ssl = res['ssl_active'] == true;
+      var changed = false;
+      if (m.isNotEmpty && m != _mediaBaseUrl) {
+        _mediaBaseUrl = m;
+        await _prefs.setString(_keyMediaBaseUrl, m);
+        changed = true;
+      }
+      if (w.isNotEmpty && w != _webBaseUrl) {
+        _webBaseUrl = w;
+        await _prefs.setString(_keyWebBaseUrl, w);
+        changed = true;
+      }
+      if (ssl != _domainSslActive) {
+        _domainSslActive = ssl;
+        await _prefs.setBool(_keyDomainSsl, ssl);
+        changed = true;
+      }
+      // Only switch API base automatically once SSL is verified active (prevents breaking login)
+      if (ssl && a.startsWith('https://') && a != baseUrl) {
+        await setBaseUrl(a);
+        return;
+      }
+      if (changed) notifyListeners();
+    } catch (_) {
+      // Keep current saved base URL silently.
+    }
   }
 
   Future<void> setIsAdmin(bool value) async {

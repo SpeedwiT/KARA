@@ -86,16 +86,26 @@ class _ShopScreenState extends State<ShopScreen> {
       } catch (_) {}
 
       final allProducts = <Map<String, dynamic>>[];
-      for (final cat in cats.take(6)) {
-        final cid = int.tryParse('${cat['id'] ?? ''}');
-        if (cid == null || cid <= 0) continue;
-        try {
-          final pr = await app.api.getShopProducts(cid);
-          final items = ((pr['items'] as List?) ?? const [])
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e));
-          allProducts.addAll(items);
-        } catch (_) {}
+      try {
+        // Fetch ALL active KARA shop products in one call (no 6-category cap!)
+        final prAll = await app.api.get('/api/shop/products', {'category_id': '0'});
+        final itemsAll = ((prAll['items'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e));
+        allProducts.addAll(itemsAll);
+      } catch (_) {
+        // Fallback: iterate through ALL categories
+        for (final cat in cats) {
+          final cid = int.tryParse('${cat['id'] ?? ''}');
+          if (cid == null || cid <= 0) continue;
+          try {
+            final pr = await app.api.getShopProducts(cid);
+            final items = ((pr['items'] as List?) ?? const [])
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e));
+            allProducts.addAll(items);
+          } catch (_) {}
+        }
       }
 
       List<Map<String, dynamic>> banners = [];
@@ -603,84 +613,139 @@ class _ShopScreenState extends State<ShopScreen> {
                   ),
                 ],
                 const SizedBox(height: 10),
-                // Row 3: Delivery city pill + sleek quick category pills
-                Row(
+                // Row 3: Delivery city pill + sleek quick category pills (zero clipping!)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     InkWell(
                       onTap: _pickDeliveryCity,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(13),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFF6B00).withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.30)),
+                          gradient: LinearGradient(
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                            colors: c.isDark
+                                ? [const Color(0xFFFF6B00).withValues(alpha: 0.22), c.surface]
+                                : [const Color(0xFFFFF7ED), Colors.white],
+                          ),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.34)),
                         ),
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.location_on_rounded, size: 15, color: Color(0xFFFF6B00)),
-                            const SizedBox(width: 4),
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF6B00).withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(Icons.location_on_rounded, size: 15, color: Color(0xFFFF6B00)),
+                            ),
+                            const SizedBox(width: 7),
                             Text(
                               'تحویل به $_deliveryCity',
-                              style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, fontWeight: FontWeight.w800, color: Color(0xFFEA580C)),
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: c.isDark ? const Color(0xFFFDBA74) : const Color(0xFFEA580C)),
                             ),
-                            const Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: Color(0xFFEA580C)),
+                            const Spacer(),
+                            Text(
+                              'تغییر شهر',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, fontWeight: FontWeight.w700, color: c.textSecondary),
+                            ),
+                            Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: c.textSecondary),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: SizedBox(
-                        height: 32,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          children: [
-                            _topPill('پیشنهاد ویژه', true, const Color(0xFFE11D48)),
-                            _topPill('ارسال سریع', false, const Color(0xFF0EA5E9)),
-                            _topPill('پرفروش‌ترین‌ها', false, const Color(0xFF10B981)),
-                          ],
-                        ),
-                      ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final pill in [
+                          (label: 'پیشنهاد ویژه', icon: Icons.local_fire_department_rounded, color: const Color(0xFFE11D48), active: true),
+                          (label: 'ارسال سریع', icon: Icons.bolt_rounded, color: const Color(0xFF0EA5E9), active: false),
+                          (label: 'پرفروش‌ترین‌ها', icon: Icons.workspace_premium_rounded, color: const Color(0xFF10B981), active: false),
+                        ]) ...[
+                          Expanded(
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+                              decoration: BoxDecoration(
+                                gradient: pill.active
+                                    ? LinearGradient(colors: [pill.color, pill.color.withValues(alpha: 0.85)])
+                                    : null,
+                                color: pill.active ? null : (c.isDark ? c.surface : const Color(0xFFF8FAFC)),
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(
+                                  color: pill.active ? pill.color : pill.color.withValues(alpha: 0.28),
+                                ),
+                                boxShadow: pill.active
+                                    ? [BoxShadow(color: pill.color.withValues(alpha: 0.26), blurRadius: 8, offset: const Offset(0, 2))]
+                                    : null,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(pill.icon, size: 13.5, color: pill.active ? Colors.white : pill.color),
+                                  const SizedBox(width: 3.5),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        pill.label,
+                                        style: TextStyle(
+                                          fontFamily: 'Shabnam',
+                                          fontSize: 10.2,
+                                          fontWeight: FontWeight.w800,
+                                          color: pill.active ? Colors.white : c.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          // Framed Quick Services Dock (6 glossy squircles, zero clipping)
+          // Framed Balanced 3x2 Quick Services Dock (zero clipping on any screen!)
           Container(
             margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
             decoration: BoxDecoration(
               color: c.card,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: c.cardBorder.withValues(alpha: 0.85)),
+              border: Border.all(color: c.cardBorder.withValues(alpha: 0.90)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: c.isDark ? 0.20 : 0.04),
+                  color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.045),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
               ],
             ),
-            child: SizedBox(
-              height: 82,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                children: [
-                  _circleShortcut('ارسال سریع', Icons.bolt_rounded, const Color(0xFFF59E0B), Colors.white, () => setState(() => _tab = 1)),
-                  _circleShortcut('شگفت‌انگیز', Icons.local_fire_department_rounded, const Color(0xFFE11D48), Colors.white, () {}),
-                  _circleShortcut('پست پیشتاز', Icons.local_post_office_rounded, const Color(0xFF0EA5E9), Colors.white, () {}),
-                  _circleShortcut('تیپاکس', Icons.local_shipping_rounded, const Color(0xFFFF6B00), Colors.white, () {}),
-                  _circleShortcut('ضمانت اصالت', Icons.verified_rounded, const Color(0xFF10B981), Colors.white, () {}),
-                  _circleShortcut('فروشنده شو', Icons.storefront_rounded, const Color(0xFF6366F1), Colors.white, () => Navigator.of(context).pushNamed('/my-shop')),
-                ],
-              ),
+            child: GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.08,
+              children: [
+                _quickTile(c, 'ارسال سریع', 'تحویل فوری', Icons.bolt_rounded, const Color(0xFFF59E0B), () => setState(() => _tab = 1)),
+                _quickTile(c, 'شگفت‌انگیز', 'تخفیف ویژه', Icons.local_fire_department_rounded, const Color(0xFFE11D48), () {}),
+                _quickTile(c, 'پست پیشتاز', 'ارسال کشوری', Icons.local_post_office_rounded, const Color(0xFF0EA5E9), () {}),
+                _quickTile(c, 'تیپاکس', 'درب تا درب', Icons.local_shipping_rounded, const Color(0xFFFF6B00), () {}),
+                _quickTile(c, 'ضمانت اصالت', '۱۰۰٪ اصلی', Icons.verified_rounded, const Color(0xFF10B981), () {}),
+                _quickTile(c, 'فروشنده شو', 'کسب درآمد', Icons.storefront_rounded, const Color(0xFF6366F1), () => Navigator.of(context).pushNamed('/my-shop')),
+              ],
             ),
           ),
           // Amazing Deals (شگفت‌انگیز کارا پی) red-crimson banner with live countdown
@@ -876,6 +941,68 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
         ),
       );
+
+  Widget _quickTile(KaraColors c, String title, String sub, IconData icon, Color accent, VoidCallback onTap) {
+    final isDark = c.isDark;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: isDark
+                  ? [accent.withValues(alpha: 0.16), c.surface]
+                  : [accent.withValues(alpha: 0.08), Colors.white],
+            ),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: accent.withValues(alpha: isDark ? 0.30 : 0.22)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [accent, accent.withValues(alpha: 0.78)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(color: accent.withValues(alpha: 0.30), blurRadius: 8, offset: const Offset(0, 3)),
+                  ],
+                ),
+                child: Icon(icon, color: Colors.white, size: 20),
+              ),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title,
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: c.textPrimary),
+                ),
+              ),
+              const SizedBox(height: 1),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  sub,
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 8.8, color: c.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _circleShortcut(String label, IconData icon, Color bg, Color fg, VoidCallback onTap) => GestureDetector(
         onTap: onTap,

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
+import '../../widgets/kara_dest_card_box.dart';
 import '../../widgets/kara_kit.dart';
 import '../stay/iran_locations.dart';
 import 'karapay_data.dart';
@@ -578,55 +579,18 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
                 Text('روش پرداخت باقی‌مانده', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
                 const SizedBox(height: 10),
                 if (_cards.isNotEmpty) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.4))),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.credit_card_rounded, color: Color(0xFFFF6B00), size: 19),
-                            const SizedBox(width: 6),
-                            Text('کارت به کارت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                            const Spacer(),
-                            IconButton(
-                              onPressed: () {
-                                Clipboard.setData(ClipboardData(text: '${_cards.first['card_number'] ?? ''}'));
-                                karaToast(context, 'شماره کارت کپی شد.');
-                              },
-                              icon: const Icon(Icons.copy_rounded, size: 18),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          _formatCard('${_cards.first['card_number'] ?? ''}'),
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(fontFamily: 'monospace', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary, letterSpacing: 1),
-                        ),
-                        Text(
-                          () {
-                            final b = '${_cards.first['bank_name'] ?? _cards.first['bank'] ?? ''}'.trim();
-                            final h = '${_cards.first['holder_name'] ?? _cards.first['holder'] ?? _cards.first['owner'] ?? ''}'.trim();
-                            if (b.isNotEmpty && h.isNotEmpty) return '$b — $h';
-                            return h.isNotEmpty ? h : b;
-                          }(),
-                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: _uploading ? null : _pickReceipt,
-                          icon: _uploading
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                              : Icon(_receiptUrl.isNotEmpty ? Icons.check_circle_rounded : Icons.upload_file_rounded),
-                          label: Text(
-                            _receiptUrl.isNotEmpty ? 'رسید واریزی آپلود شد (تغییر)' : 'آپلود تصویر فیش واریزی',
-                            style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800),
-                          ),
-                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                        ),
-                      ],
+                  KaraDestCardBox.fromMap(_cards.first),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _uploading ? null : _pickReceipt,
+                    icon: _uploading
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(_receiptUrl.isNotEmpty ? Icons.check_circle_rounded : Icons.upload_file_rounded),
+                    label: Text(
+                      _receiptUrl.isNotEmpty ? 'رسید واریزی آپلود شد (تغییر)' : 'آپلود تصویر فیش واریزی',
+                      style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800),
                     ),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                   ),
                 ] else
                   Text('برای تکمیل خرید، ابتدا کیف پول خود را از بخش کیف پول شارژ کنید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),

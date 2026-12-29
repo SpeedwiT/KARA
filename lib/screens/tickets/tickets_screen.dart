@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -29,13 +30,6 @@ class _TicketsScreenState extends State<TicketsScreen> with WidgetsBindingObserv
   String? _error;
   String _filter = 'all';
   Timer? _poll;
-
-  static const _filters = <String, String>{
-    'all': 'همه',
-    'open': 'باز',
-    'answered': 'پاسخ‌داده',
-    'closed': 'بسته',
-  };
 
   @override
   void initState() {
@@ -141,28 +135,160 @@ class _TicketsScreenState extends State<TicketsScreen> with WidgetsBindingObserv
       ).animate().scaleXY(begin: 0.85, end: 1, duration: 380.ms, curve: Curves.easeOutBack),
       body: Column(
         children: [
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              children: _filters.entries.map((e) {
-                final count = e.key == 'all' ? null : _counts[e.key];
-                return Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: KaraFilterTab(
-                    label: e.value,
-                    selected: _filter == e.key,
-                    count: count,
-                    onTap: () {
-                      setState(() => _filter = e.key);
-                      _load();
-                    },
+          Builder(builder: (context) {
+            final isDark = c.isDark;
+            final items = <(String key, String label, IconData icon, Color accent, int count)>[
+              (
+                'all',
+                'همه',
+                Icons.grid_view_rounded,
+                const Color(0xFFFF6B00),
+                _counts['all'] ?? ((_counts['open'] ?? 0) + (_counts['answered'] ?? 0) + (_counts['closed'] ?? 0)),
+              ),
+              ('open', 'باز', Icons.mark_chat_unread_rounded, const Color(0xFF10B981), _counts['open'] ?? 0),
+              ('answered', 'پاسخ‌داده', Icons.support_agent_rounded, const Color(0xFF0EA5E9), _counts['answered'] ?? 0),
+              ('closed', 'بسته', Icons.lock_rounded, const Color(0xFF64748B), _counts['closed'] ?? 0),
+            ];
+            final activeIdx = items.indexWhere((x) => x.$1 == _filter).clamp(0, items.length - 1);
+            final activeColor = items[activeIdx].$4;
+            return Container(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: isDark ? c.surface : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isDark ? c.cardBorder : const Color(0xFFE2E8F0),
+                  width: 1.0,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.05),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: LayoutBuilder(builder: (context, box) {
+                final segW = box.maxWidth / items.length;
+                return SizedBox(
+                  height: 54,
+                  child: Stack(
+                    children: [
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeOutCubic,
+                        top: 0,
+                        bottom: 0,
+                        right: activeIdx * segW,
+                        width: segW,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                              colors: [
+                                activeColor,
+                                activeColor.withValues(alpha: 0.84),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: activeColor.withValues(alpha: 0.34),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          for (final it in items)
+                            Expanded(
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    if (_filter == it.$1) return;
+                                    setState(() => _filter = it.$1);
+                                    _load();
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              it.$3,
+                                              size: 14,
+                                              color: _filter == it.$1 ? Colors.white : it.$4,
+                                            ),
+                                            if (it.$5 > 0) ...[
+                                              const SizedBox(width: 4),
+                                              AnimatedContainer(
+                                                duration: const Duration(milliseconds: 220),
+                                                padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1),
+                                                decoration: BoxDecoration(
+                                                  color: _filter == it.$1
+                                                      ? Colors.white.withValues(alpha: 0.26)
+                                                      : it.$4.withValues(alpha: isDark ? 0.22 : 0.13),
+                                                  borderRadius: BorderRadius.circular(99),
+                                                ),
+                                                child: Text(
+                                                  faFormatInt(it.$5),
+                                                  style: TextStyle(
+                                                    fontFamily: 'Poppins',
+                                                    fontFamilyFallback: const ['Shabnam'],
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w900,
+                                                    color: _filter == it.$1 ? Colors.white : it.$4,
+                                                    height: 1.2,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            it.$2,
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontFamily: 'Poppins',
+                                              fontFamilyFallback: const ['Shabnam'],
+                                              fontSize: 10.6,
+                                              fontWeight: _filter == it.$1 ? FontWeight.w900 : FontWeight.w700,
+                                              color: _filter == it.$1 ? Colors.white : c.textPrimary,
+                                              height: 1.15,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 );
-              }).toList(),
-            ),
-          ),
+              }),
+            ).animate().fadeIn(duration: 280.ms).slideY(begin: -0.05, end: 0, curve: Curves.easeOutCubic);
+          }),
           Expanded(
             child: _loading
                 ? Center(child: CircularProgressIndicator(color: c.primary))

@@ -9,6 +9,7 @@ import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_banner_fx.dart';
+import '../../widgets/kara_dest_card_box.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_saved_card_picker.dart';
 
@@ -55,11 +56,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
   }
 
   String _resolveUrl(String raw) {
-    final u = raw.trim();
-    if (u.isEmpty) return '';
-    if (u.startsWith('http://') || u.startsWith('https://')) return u;
-    final base = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
-    return u.startsWith('/') ? '$base$u' : '$base/$u';
+    return context.read<AppProvider>().resolveMediaUrl(raw);
   }
 
   Future<void> _load() async {
@@ -841,116 +838,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                 ),
                                 if (selGateway == 'card' && card != null) ...[
                                   const SizedBox(height: 12),
-                                  Container(
-                                    padding: const EdgeInsets.all(16),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [Color(0xFF0C4A6E), Color(0xFF0F172A), Color(0xFF1E293B)],
-                                        begin: Alignment.topRight,
-                                        end: Alignment.bottomLeft,
-                                      ),
-                                      borderRadius: BorderRadius.circular(18),
-                                      border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.45), width: 1.25),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(0xFF0284C7).withValues(alpha: 0.25),
-                                          blurRadius: 16,
-                                          offset: const Offset(0, 6),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              width: 32,
-                                              height: 32,
-                                              decoration: BoxDecoration(
-                                                color: Colors.white.withValues(alpha: 0.14),
-                                                borderRadius: BorderRadius.circular(9),
-                                              ),
-                                              child: const Icon(Icons.account_balance_rounded, color: Color(0xFF7DD3FC), size: 17),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              '${card['bank_name'] ?? 'کارت بانکی'}',
-                                              style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF7DD3FC), fontSize: 12.2, fontWeight: FontWeight.w900),
-                                            ),
-                                            const Spacer(),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                                              decoration: BoxDecoration(
-                                                color: Colors.white.withValues(alpha: 0.12),
-                                                borderRadius: BorderRadius.circular(99),
-                                              ),
-                                              child: Text(
-                                                '${card['holder_name'] ?? card['holder'] ?? ''}',
-                                                style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.6, fontWeight: FontWeight.w800),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 16),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.28),
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                                          ),
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              fmtCard('${card['card_number'] ?? ''}'),
-                                              textDirection: TextDirection.ltr,
-                                              style: const TextStyle(
-                                                fontFamily: 'Poppins',
-                                                color: Colors.white,
-                                                fontSize: 17,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 1.4,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Row(
-                                          children: [
-                                            Text(
-                                              'شماره کارت مقصد کارا',
-                                              style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.6), fontSize: 10),
-                                            ),
-                                            const Spacer(),
-                                            GestureDetector(
-                                              onTap: () {
-                                                HapticFeedback.selectionClick();
-                                                Clipboard.setData(ClipboardData(text: '${card['card_number'] ?? ''}'));
-                                                karaToast(context, 'شماره کارت کپی شد');
-                                              },
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.28),
-                                                  borderRadius: BorderRadius.circular(10),
-                                                  border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.55)),
-                                                ),
-                                                child: const Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Icon(Icons.copy_rounded, color: Colors.white, size: 13.5),
-                                                    SizedBox(width: 5),
-                                                    Text('کپی شماره کارت', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.4, fontWeight: FontWeight.w900)),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                  KaraDestCardBox.fromMap(card),
                                   const SizedBox(height: 10),
                                   KaraSavedCardPicker(
                                     controller: payerCardCtrl,
@@ -2391,10 +2279,7 @@ class _VirtualOrdersTrackingSheetState extends State<_VirtualOrdersTrackingSheet
                               if ('${o['delivery_file_url'] ?? ''}'.trim().isNotEmpty) ...[
                                 Builder(builder: (_) {
                                   final rawF = '${o['delivery_file_url']}'.trim();
-                                  final base = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
-                                  final fullUrl = (rawF.startsWith('http://') || rawF.startsWith('https://'))
-                                      ? rawF
-                                      : (rawF.startsWith('/') ? '$base$rawF' : '$base/$rawF');
+                                  final fullUrl = context.read<AppProvider>().resolveMediaUrl(rawF);
                                   final fName = '${o['delivery_file_name'] ?? ''}'.trim().isNotEmpty
                                       ? '${o['delivery_file_name']}'
                                       : rawF.split('/').last;

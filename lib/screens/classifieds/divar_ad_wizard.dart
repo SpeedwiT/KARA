@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -7,6 +9,9 @@ import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_kit.dart';
+import '../../widgets/kara_banner_fx.dart';
+import '../../widgets/kara_dest_card_box.dart';
+import '../../widgets/kara_saved_card_picker.dart';
 import '../stay/iran_osm_map.dart';
 import 'divar_data.dart';
 import 'divar_map_picker.dart';
@@ -23,6 +28,243 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
   int _step = 0; // 0: photos+intro, 1: category+specs, 2: location, 3: price+contact
   bool _uploading = false;
   bool _submitting = false;
+  bool _feeEnabled = false;
+  bool _bumpEnabled = false;
+  bool _wantBump = false;
+  int _defaultAdFee = 0;
+  int _bumpFee = 0;
+  Map<String, int> _catFees = {};
+
+  int get _currentCategoryFee {
+    if (!_feeEnabled) return 0;
+    return _catFees[_category] ?? _defaultAdFee;
+  }
+
+  int get _totalPayableFee {
+    return _currentCategoryFee + ((_bumpEnabled && _wantBump) ? _bumpFee : 0);
+  }
+
+  Future<void> _loadAdPricing() async {
+    try {
+      final pr = await context.read<AppProvider>().api.get('/api/classifieds/pricing');
+      if (!mounted) return;
+      final rawCats = pr['category_fees'];
+      final mapped = <String, int>{};
+      if (rawCats is Map) {
+        for (final e in rawCats.entries) {
+          mapped['${e.key}'] = int.tryParse('${e.value}') ?? 0;
+        }
+      }
+      setState(() {
+        _feeEnabled = pr['fee_enabled'] == true;
+        _bumpEnabled = pr['bump_enabled'] == true;
+        _defaultAdFee = int.tryParse('${pr['default_fee'] ?? 0}') ?? 0;
+        _bumpFee = int.tryParse('${pr['bump_fee'] ?? 0}') ?? 0;
+        _catFees = mapped;
+      });
+    } catch (_) {}
+  }
+
+  Future<bool> _openAdPaymentSheet(int adId, int total) async {
+    final api = context.read<AppProvider>().api;
+    int walletBal = 0;
+    List<Map<String, dynamic>> cards = [];
+    try {
+      final w = await api.get('/api/wallet');
+      walletBal = int.tryParse('${w['balance'] ?? 0}') ?? 0;
+      final rawC = w['cards'];
+      if (rawC is List) {
+        cards = rawC.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+    } catch (_) {}
+    if (!mounted) return false;
+    String method = walletBal >= total ? 'wallet' : (cards.isNotEmpty ? 'card' : 'wallet');
+    String receiptUrl = '';
+    Uint8List? receiptBytes;
+    bool uploading = false;
+    bool busy = false;
+    final payerCtrl = TextEditingController();
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
+
+    final paid = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.90),
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+              border: Border(top: BorderSide(color: c.cardBorder)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
+                  const SizedBox(height: 12),
+                  Text('پرداخت هزینه آگهی${_wantBump ? ' + نردبان ⭐' : ''}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                  const SizedBox(height: 6),
+                  Text('مبلغ قابل پرداخت: ${faFormatInt(total)} تومان', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setS(() => method = 'wallet'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: method == 'wallet' ? const Color(0xFF10B981).withValues(alpha: 0.16) : c.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: method == 'wallet' ? const Color(0xFF10B981) : c.cardBorder),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(Icons.account_balance_wallet_rounded, color: method == 'wallet' ? const Color(0xFF10B981) : c.textSecondary, size: 20),
+                                const SizedBox(height: 3),
+                                Text('کیف‌پول', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                                Text('${faFormatInt(walletBal)} ت', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, color: c.textSecondary)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (cards.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setS(() => method = 'card'),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(
+                                color: method == 'card' ? const Color(0xFF0EA5E9).withValues(alpha: 0.16) : c.surface,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: method == 'card' ? const Color(0xFF0EA5E9) : c.cardBorder),
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(Icons.credit_card_rounded, color: method == 'card' ? const Color(0xFF0EA5E9) : c.textSecondary, size: 20),
+                                  const SizedBox(height: 3),
+                                  Text('کارت‌به‌کارت', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                                  Text('ثبت رسید', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, color: c.textSecondary)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (method == 'card' && cards.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    KaraDestCardBox.fromMap(cards.first, payableLabel: '${faFormatInt(total)} تومان'),
+                    const SizedBox(height: 10),
+                    KaraSavedCardPicker(controller: payerCtrl, dark: isDark, onSelected: () => setS(() {})),
+                    TextField(
+                      controller: payerCtrl,
+                      keyboardType: TextInputType.number,
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: 'Poppins', color: c.textPrimary, fontWeight: FontWeight.w700),
+                      decoration: InputDecoration(
+                        labelText: 'شماره کارت واریزکننده',
+                        filled: true,
+                        fillColor: c.surface,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    GestureDetector(
+                      onTap: uploading
+                          ? null
+                          : () async {
+                              final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1280, imageQuality: 84);
+                              if (x == null) return;
+                              final bytes = await x.readAsBytes();
+                              setS(() {
+                                receiptBytes = bytes;
+                                uploading = true;
+                              });
+                              try {
+                                final up = await api.uploadBytes('/api/forms/upload', 'file', bytes, filename: x.name.isNotEmpty ? x.name : 'receipt.jpg');
+                                final u = '${up['url'] ?? ''}'.trim();
+                                if (u.isNotEmpty) setS(() => receiptUrl = u);
+                              } catch (_) {
+                                if (mounted) karaToast(context, 'آپلود رسید ناموفق بود.', error: true);
+                              } finally {
+                                if (ctx.mounted) setS(() => uploading = false);
+                              }
+                            },
+                      child: Container(
+                        height: receiptBytes != null ? 110 : 54,
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: receiptUrl.isNotEmpty ? const Color(0xFF10B981) : const Color(0xFF0EA5E9).withValues(alpha: 0.45)),
+                        ),
+                        child: receiptBytes != null
+                            ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(receiptBytes!, fit: BoxFit.cover))
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.upload_file_rounded, color: Color(0xFF0EA5E9), size: 20),
+                                  const SizedBox(width: 7),
+                                  Text(uploading ? 'در حال آپلود...' : 'آپلود تصویر رسید واریز', style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary, fontSize: 11.6, fontWeight: FontWeight.w800)),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  KaraGlowPayButton(
+                    loading: busy || uploading,
+                    icon: method == 'card' ? Icons.upload_file_rounded : Icons.verified_rounded,
+                    colors: const [Color(0xFF059669), Color(0xFF10B981)],
+                    label: busy
+                        ? 'در حال پرداخت...'
+                        : (method == 'card'
+                            ? (receiptUrl.isEmpty ? 'ابتدا تصویر رسید را آپلود کنید' : 'پرداخت ${faFormatInt(total)} تومان')
+                            : 'پرداخت آنی ${faFormatInt(total)} تومان'),
+                    onTap: (busy || uploading)
+                        ? null
+                        : () async {
+                            if (method == 'card' && receiptUrl.isEmpty) {
+                              karaToast(context, 'ابتدا تصویر رسید واریز را آپلود کنید.', error: true);
+                              return;
+                            }
+                            setS(() => busy = true);
+                            try {
+                              await api.post('/api/classifieds/$adId/pay', {
+                                'method': method,
+                                'bump': _wantBump,
+                                if (method == 'card') 'receipt_url': receiptUrl,
+                                if (method == 'card') 'payer_card': payerCtrl.text.trim(),
+                              });
+                              if (!ctx.mounted) return;
+                              Navigator.pop(ctx, true);
+                            } catch (e) {
+                              if (mounted) karaToast(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+                              if (ctx.mounted) setS(() => busy = false);
+                            }
+                          },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    payerCtrl.dispose();
+    return paid == true;
+  }
 
   final _titleCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
@@ -42,6 +284,7 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
   @override
   void initState() {
     super.initState();
+    _loadAdPricing();
     final phone = context.read<AppProvider>().phone ?? '';
     if (phone.isNotEmpty && !phone.contains('@')) {
       _phoneCtrl.text = phone;
@@ -613,6 +856,16 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
           : await context.read<AppProvider>().api.createClassified(payload);
       if (!mounted) return;
       final adId = res['id'] ?? exId ?? (res['ad'] is Map ? (res['ad'] as Map)['id'] : null);
+      final adIntId = int.tryParse('${adId ?? 0}') ?? 0;
+      if (exId == null && adIntId > 0 && _totalPayableFee > 0) {
+        final okPaid = await _openAdPaymentSheet(adIntId, _totalPayableFee);
+        if (!mounted) return;
+        if (okPaid) {
+          await _showSubmittedSuccessDialog(adId: adId, isRenew: false);
+        }
+        if (mounted) Navigator.pop(context, true);
+        return;
+      }
       await _showSubmittedSuccessDialog(adId: adId, isRenew: exId != null);
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -1632,6 +1885,122 @@ class _DivarAdWizardScreenState extends State<DivarAdWizardScreen> {
           ],
         ),
       ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0),
+
+      // Smart Ad Registration Fee & Bump Card (only when enabled by admin)
+      if (widget.existingAd == null && (_feeEnabled || _bumpEnabled)) ...[
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: _totalPayableFee > 0
+                  ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+                  : const Color(0xFF10B981).withValues(alpha: 0.35),
+            ),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.payments_rounded, size: 17, color: Color(0xFFF59E0B)),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text('هزینه ثبت و نردبان آگهی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: (_currentCategoryFee > 0 ? const Color(0xFFF59E0B) : const Color(0xFF10B981)).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      _currentCategoryFee > 0 ? '${faFormatInt(_currentCategoryFee)} ت' : 'رایگان',
+                      style: TextStyle(
+                        fontFamily: 'Shabnam',
+                        fontSize: 10.6,
+                        fontWeight: FontWeight.w800,
+                        color: _currentCategoryFee > 0 ? const Color(0xFFD97706) : const Color(0xFF10B981),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_bumpEnabled) ...[
+                const SizedBox(height: 10),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _wantBump = !_wantBump),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: _wantBump
+                          ? const Color(0xFF0EA5E9).withValues(alpha: 0.14)
+                          : c.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _wantBump ? const Color(0xFF0EA5E9) : c.cardBorder,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _wantBump ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                          color: _wantBump ? const Color(0xFF0EA5E9) : c.textSecondary,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('نردبان کردن هم‌زمان آگهی ⭐', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                              Text('نمایش ویژه در بالای لیست آگهی‌ها پس از تأیید', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: c.textSecondary)),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '+${faFormatInt(_bumpFee)} ت',
+                          style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0EA5E9)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (_totalPayableFee > 0) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('جمع قابل پرداخت:', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                      Text('${faFormatInt(_totalPayableFee)} تومان', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12.6, fontWeight: FontWeight.w900, color: Color(0xFF10B981))),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.05, end: 0),
+      ],
 
       // Smart Price Card
       Container(

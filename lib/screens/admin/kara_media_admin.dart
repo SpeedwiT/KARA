@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/any_file_picker.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_kit.dart';
@@ -26,10 +27,11 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
   static const _igPink = Color(0xFFE1306C);
 
   bool _loading = true;
-  int _tab = 0; // 0: Videos, 1: Categories, 2: Subscription Settings
+  int _tab = 0; // 0: Videos, 1: Categories/Subcategories, 2: Seasons/Series, 3: Subscription
   String _selectedCatFilter = 'all';
 
   List<Map<String, dynamic>> _cats = [];
+  List<Map<String, dynamic>> _seasons = [];
   List<Map<String, dynamic>> _items = [];
   List<Map<String, dynamic>> _plans = [];
   bool _globalFree = false;
@@ -57,10 +59,12 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
       if (!mounted) return;
       final settings = res['settings'] is Map ? Map<String, dynamic>.from(res['settings']) : <String, dynamic>{};
       final rawCats = (res['categories'] as List?) ?? const [];
+      final rawSeasons = (res['seasons'] as List?) ?? const [];
       final rawItems = (res['items'] as List?) ?? const [];
       final rawPlans = (res['plans'] as List?) ?? const [];
       setState(() {
         _cats = rawCats.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _seasons = rawSeasons.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _items = rawItems.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _plans = rawPlans.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _globalFree = res['global_free'] == true;
@@ -77,6 +81,38 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
   String _catTitle(String id) {
     final hit = _cats.where((c) => '${c['id']}' == id);
     return hit.isNotEmpty ? '${hit.first['title'] ?? 'بدون دسته'}' : 'بدون دسته';
+  }
+
+  List<Map<String, dynamic>> get _rootCats =>
+      _cats.where((c) => '${c['parent_id'] ?? ''}'.trim().isEmpty).toList();
+
+  List<Map<String, dynamic>> _subcatsOf(String parentId) =>
+      _cats.where((c) => '${c['parent_id'] ?? ''}'.trim() == parentId).toList();
+
+  Future<void> _deleteSeason(String id, String title) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف فصل', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+        content: Text('آیا از حذف «$title» مطمئن هستید؟ (ویدیوهای آن باقی می‌مانند)', style: const TextStyle(fontFamily: 'Shabnam')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف', style: TextStyle(fontFamily: 'Shabnam'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف', style: TextStyle(fontFamily: 'Shabnam')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await context.read<AppProvider>().api.delete('/api/admin/media/season/$id');
+      if (mounted) karaToast(context, 'فصل حذف شد.');
+      await _load();
+    } catch (_) {
+      if (mounted) karaToast(context, 'حذف فصل ناموفق بود.', error: true);
+    }
   }
 
   Future<void> _deleteCategory(String id, String title) async {
@@ -132,10 +168,17 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
     }
   }
 
-  Future<void> _openCategorySheet([Map<String, dynamic>? existing]) async {
+  Future<void> _openCategorySheet([Map<String, dynamic>? existing, String defaultParentId = '']) async {
     final titleCtrl = TextEditingController(text: '${existing?['title'] ?? ''}');
     final descCtrl = TextEditingController(text: '${existing?['desc'] ?? existing?['description'] ?? ''}');
+    final coverCtrl = TextEditingController(text: '${existing?['cover_url'] ?? ''}');
+    final editingId = '${existing?['id'] ?? ''}';
+    String parentId = existing != null ? '${existing['parent_id'] ?? ''}'.trim() : defaultParentId;
+    Uint8List? previewBytes;
+    bool uploadingCover = false;
     bool saving = false;
+
+    final possibleParents = _rootCats.where((r) => '${r['id']}' != editingId).toList();
 
     await showModalBottomSheet<void>(
       context: context,
@@ -144,81 +187,841 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) {
           final c = KaraColors.of(ctx);
+          final isDark = c.isDark;
+          final lineCol = isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0);
+          final resolvedCover = _resolveUrl(coverCtrl.text);
+          final hasCover = previewBytes != null || resolvedCover.isNotEmpty;
+
           return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
             padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(ctx).viewInsets.bottom + 22),
             decoration: BoxDecoration(
               color: c.card,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border(top: BorderSide(color: lineCol)),
+            ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(gradient: const LinearGradient(colors: _igGrad), borderRadius: BorderRadius.circular(12)),
+                        child: Icon(parentId.isNotEmpty ? Icons.subdirectory_arrow_left_rounded : Icons.create_new_folder_rounded, color: Colors.white, size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          existing != null
+                              ? (parentId.isNotEmpty ? 'ویرایش زیردسته' : 'ویرایش دسته‌بندی')
+                              : (parentId.isNotEmpty ? 'ایجاد زیردسته جدید' : 'ایجاد دسته‌بندی جدید'),
+                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                        ),
+                      ),
+                      IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close_rounded, color: c.textSecondary)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Cover Upload from Gallery with instant preview
+                  GestureDetector(
+                    onTap: uploadingCover
+                        ? null
+                        : () async {
+                            final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1080, imageQuality: 84);
+                            if (x == null) return;
+                            final bytes = await x.readAsBytes();
+                            setS(() {
+                              previewBytes = bytes;
+                              uploadingCover = true;
+                            });
+                            try {
+                              final up = await context.read<AppProvider>().api.uploadBytes(
+                                    '/api/forms/upload',
+                                    'file',
+                                    bytes,
+                                    filename: x.name.isNotEmpty ? x.name : 'cat_cover.jpg',
+                                  );
+                              final u = '${up['url'] ?? ''}'.trim();
+                              if (u.isNotEmpty) {
+                                setS(() => coverCtrl.text = u);
+                                if (mounted) karaToast(context, 'کاور از گالری آپلود شد ✓');
+                              }
+                            } catch (_) {
+                              if (mounted) karaToast(context, 'آپلود کاور ناموفق بود.', error: true);
+                            } finally {
+                              if (ctx.mounted) setS(() => uploadingCover = false);
+                            }
+                          },
+                    child: Container(
+                      height: hasCover ? 148 : 88,
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: hasCover ? const Color(0xFF10B981).withValues(alpha: 0.7) : _igPink.withValues(alpha: 0.45),
+                          width: 1.3,
+                        ),
+                      ),
+                      child: hasCover
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(15),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (previewBytes != null)
+                                    Image.memory(previewBytes!, fit: BoxFit.cover)
+                                  else
+                                    Image.network(resolvedCover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.broken_image_rounded, color: c.textSecondary)),
+                                  Positioned(
+                                    bottom: 8,
+                                    right: 8,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: uploadingCover ? const Color(0xFF7C3AED) : const Color(0xFF10B981),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        uploadingCover ? 'در حال آپلود...' : 'کاور آماده ✓',
+                                        style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    bottom: 8,
+                                    left: 8,
+                                    child: GestureDetector(
+                                      onTap: () => setS(() {
+                                        previewBytes = null;
+                                        coverCtrl.clear();
+                                      }),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(color: const Color(0xFFEF4444).withValues(alpha: 0.9), shape: BoxShape.circle),
+                                        child: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 15),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.add_photo_alternate_rounded, color: _igPink, size: 28),
+                                const SizedBox(height: 5),
+                                Text('آپلود تصویر کاور از گالری (اختیاری)', style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary, fontSize: 11.8, fontWeight: FontWeight.w800)),
+                              ],
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Parent Category Picker (to create Subcategory!)
+                  if (possibleParents.isNotEmpty) ...[
+                    Text('جایگاه دسته‌بندی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w800, color: c.textSecondary)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: [
+                        _catChip(c, 'دسته اصلی', parentId.isEmpty, () => setS(() => parentId = '')),
+                        ...possibleParents.map((p) {
+                          final pid = '${p['id']}';
+                          return _catChip(c, 'زیردسته: ${p['title']}', parentId == pid, () => setS(() => parentId = pid));
+                        }),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  TextField(
+                    controller: titleCtrl,
+                    style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: parentId.isNotEmpty ? 'نام زیردسته *' : 'نام دسته‌بندی *',
+                      hintText: parentId.isNotEmpty ? 'مثلاً: سریال‌ها، دوره مقدماتی...' : 'مثلاً: آموزش‌ها، فیلم و سریال...',
+                      prefixIcon: const Icon(Icons.category_rounded, color: _igPink),
+                      filled: true,
+                      fillColor: c.surface,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descCtrl,
+                    style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'توضیح کوتاه (اختیاری)',
+                      prefixIcon: Icon(Icons.short_text_rounded, color: c.textSecondary),
+                      filled: true,
+                      fillColor: c.surface,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  KaraGlowPayButton(
+                    loading: saving || uploadingCover,
+                    icon: Icons.check_circle_rounded,
+                    colors: const [Color(0xFF833AB4), Color(0xFFE1306C)],
+                    label: uploadingCover
+                        ? 'در حال آپلود کاور...'
+                        : (saving
+                            ? 'در حال ذخیره...'
+                            : (parentId.isNotEmpty ? 'ثبت زیردسته' : 'ثبت دسته‌بندی')),
+                    onTap: (saving || uploadingCover)
+                        ? null
+                        : () async {
+                            final t = titleCtrl.text.trim();
+                            if (t.isEmpty) {
+                              karaToast(context, 'نام دسته‌بندی الزامی است.', error: true);
+                              return;
+                            }
+                            setS(() => saving = true);
+                            try {
+                              await context.read<AppProvider>().api.post('/api/admin/media/category', {
+                                if (existing?['id'] != null) 'id': '${existing!['id']}',
+                                'parent_id': parentId,
+                                'title': t,
+                                'desc': descCtrl.text.trim(),
+                                'cover_url': coverCtrl.text.trim(),
+                              });
+                              if (!mounted) return;
+                              Navigator.pop(ctx);
+                              karaToast(context, parentId.isNotEmpty ? 'زیردسته ذخیره شد ✓' : 'دسته‌بندی ذخیره شد ✓');
+                              await _load();
+                            } catch (_) {
+                              setS(() => saving = false);
+                              if (mounted) karaToast(context, 'ذخیره دسته‌بندی ناموفق بود.', error: true);
+                            }
+                          },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openSeasonSheet([Map<String, dynamic>? existing]) async {
+    if (_cats.isEmpty) {
+      karaToast(context, 'ابتدا حداقل یک دسته‌بندی بسازید.', error: true);
+      setState(() => _tab = 1);
+      return;
+    }
+    final titleCtrl = TextEditingController(text: '${existing?['title'] ?? 'فصل اول'}');
+    final descCtrl = TextEditingController(text: '${existing?['desc'] ?? ''}');
+    final orderCtrl = TextEditingController(text: '${existing?['order'] ?? (_seasons.length + 1)}');
+    final coverCtrl = TextEditingController(text: '${existing?['cover_url'] ?? ''}');
+    String catId = '${existing?['category_id'] ?? _cats.first['id']}';
+    bool isFree = existing?['is_free'] == true;
+    bool uploadingCover = false;
+    bool saving = false;
+    Uint8List? previewBytes;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final c = KaraColors.of(ctx);
+          final isDark = c.isDark;
+          final lineCol = isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0);
+          final resolvedCover = _resolveUrl(coverCtrl.text);
+          final hasCover = previewBytes != null || resolvedCover.isNotEmpty;
+
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+            padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(ctx).viewInsets.bottom + 22),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border(top: BorderSide(color: lineCol)),
+            ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF9333EA)]),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.layers_rounded, color: Colors.white, size: 21),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(existing == null ? 'ایجاد فصل جدید سریال' : 'ویرایش فصل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                            Text('پس از ساخت فصل، می‌توانید چند ویدیو را یکجا آپلود کنید', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary)),
+                          ],
+                        ),
+                      ),
+                      IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close_rounded, color: c.textSecondary)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Cover upload from gallery
+                  GestureDetector(
+                    onTap: uploadingCover
+                        ? null
+                        : () async {
+                            final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1080, imageQuality: 84);
+                            if (x == null) return;
+                            final bytes = await x.readAsBytes();
+                            setS(() {
+                              previewBytes = bytes;
+                              uploadingCover = true;
+                            });
+                            try {
+                              final up = await context.read<AppProvider>().api.uploadBytes(
+                                    '/api/forms/upload',
+                                    'file',
+                                    bytes,
+                                    filename: x.name.isNotEmpty ? x.name : 'season.jpg',
+                                  );
+                              final u = '${up['url'] ?? ''}'.trim();
+                              if (u.isNotEmpty) {
+                                setS(() => coverCtrl.text = u);
+                                if (mounted) karaToast(context, 'کاور فصل آپلود شد ✓');
+                              }
+                            } catch (_) {
+                              if (mounted) karaToast(context, 'آپلود کاور ناموفق بود.', error: true);
+                            } finally {
+                              if (ctx.mounted) setS(() => uploadingCover = false);
+                            }
+                          },
+                    child: Container(
+                      height: hasCover ? 140 : 80,
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: hasCover ? const Color(0xFF10B981) : const Color(0xFF7C3AED).withValues(alpha: 0.45)),
+                      ),
+                      child: hasCover
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(15),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (previewBytes != null)
+                                    Image.memory(previewBytes!, fit: BoxFit.cover)
+                                  else
+                                    Image.network(resolvedCover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.broken_image_rounded, color: c.textSecondary)),
+                                  Positioned(
+                                    bottom: 7,
+                                    left: 7,
+                                    child: GestureDetector(
+                                      onTap: () => setS(() {
+                                        previewBytes = null;
+                                        coverCtrl.clear();
+                                      }),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(color: const Color(0xFFEF4444).withValues(alpha: 0.9), shape: BoxShape.circle),
+                                        child: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 15),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.add_photo_alternate_rounded, color: Color(0xFF7C3AED), size: 22),
+                                const SizedBox(width: 8),
+                                Text('کاور فصل از گالری (اختیاری)', style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary, fontSize: 11.8, fontWeight: FontWeight.w800)),
+                              ],
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextField(
+                          controller: titleCtrl,
+                          style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary),
+                          decoration: InputDecoration(
+                            labelText: 'عنوان فصل *',
+                            hintText: 'مثلاً: فصل اول — مقدمات',
+                            filled: true,
+                            fillColor: c.surface,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: lineCol)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: lineCol)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 1,
+                        child: TextField(
+                          controller: orderCtrl,
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontFamily: 'Poppins', color: c.textPrimary, fontWeight: FontWeight.w800),
+                          decoration: InputDecoration(
+                            labelText: 'شماره',
+                            filled: true,
+                            fillColor: c.surface,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: lineCol)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: lineCol)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text('انتخاب دسته یا زیردسته *', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: c.textSecondary)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: _cats.map((cat) {
+                      final cid = '${cat['id']}';
+                      final isSub = '${cat['parent_id'] ?? ''}'.trim().isNotEmpty;
+                      final lbl = isSub ? '↳ ${cat['title']}' : '${cat['title']}';
+                      return _catChip(c, lbl, catId == cid, () => setS(() => catId = cid));
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 2,
+                    style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'توضیحات فصل (اختیاری)',
+                      filled: true,
+                      fillColor: c.surface,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: lineCol)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: lineCol)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13), side: BorderSide(color: lineCol)),
+                    tileColor: c.surface,
+                    activeColor: const Color(0xFF10B981),
+                    title: Text('کل فصل رایگان باشد', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                    value: isFree,
+                    onChanged: (v) => setS(() => isFree = v),
+                  ),
+                  const SizedBox(height: 14),
+                  KaraGlowPayButton(
+                    loading: saving || uploadingCover,
+                    icon: Icons.layers_rounded,
+                    colors: const [Color(0xFF4F46E5), Color(0xFF9333EA)],
+                    label: saving ? 'در حال ذخیره...' : (existing == null ? 'ایجاد فصل' : 'ذخیره تغییرات فصل'),
+                    onTap: (saving || uploadingCover)
+                        ? null
+                        : () async {
+                            if (titleCtrl.text.trim().isEmpty) {
+                              karaToast(context, 'عنوان فصل الزامی است.', error: true);
+                              return;
+                            }
+                            setS(() => saving = true);
+                            try {
+                              await context.read<AppProvider>().api.post('/api/admin/media/season', {
+                                if (existing?['id'] != null) 'id': '${existing!['id']}',
+                                'category_id': catId,
+                                'title': titleCtrl.text.trim(),
+                                'desc': descCtrl.text.trim(),
+                                'cover_url': coverCtrl.text.trim(),
+                                'order': int.tryParse(orderCtrl.text.trim()) ?? 1,
+                                'is_free': isFree,
+                              });
+                              if (!mounted) return;
+                              Navigator.pop(ctx);
+                              karaToast(context, 'فصل ذخیره شد ✓');
+                              await _load();
+                            } catch (_) {
+                              setS(() => saving = false);
+                              if (mounted) karaToast(context, 'ذخیره فصل ناموفق بود.', error: true);
+                            }
+                          },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openBatchUploadSheet(Map<String, dynamic> season) async {
+    final seasonId = '${season['id']}';
+    final catId = '${season['category_id'] ?? ''}';
+    final seasonTitle = '${season['title'] ?? 'فصل'}';
+    final existingCount = _items.where((it) => '${it['season_id'] ?? ''}' == seasonId).length;
+    final queue = <Map<String, dynamic>>[]; // {name, bytes, titleCtrl, ep, sizeLabel, progress, status, url, duration, error}
+    bool uploading = false;
+    bool isFree = season['is_free'] == true;
+
+    String cleanEpTitle(String fname, int epNum) {
+      final dot = fname.lastIndexOf('.');
+      final stem = (dot > 0 ? fname.substring(0, dot) : fname).replaceAll('_', ' ').replaceAll('-', ' ').trim();
+      return stem.isNotEmpty ? stem : 'قسمت $epNum';
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final c = KaraColors.of(ctx);
+          final isDark = c.isDark;
+          final lineCol = isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0);
+          final doneCount = queue.where((q) => q['status'] == 'done').length;
+          final overall = queue.isEmpty
+              ? 0.0
+              : queue.fold<double>(0.0, (acc, q) => acc + ((q['progress'] as num?)?.toDouble() ?? 0.0)) / queue.length;
+
+          Future<void> pickFiles() async {
+            final files = await pickMultipleVideoFiles();
+            if (files.isEmpty) return;
+            setS(() {
+              for (final f in files) {
+                final epNum = existingCount + queue.length + 1;
+                final mb = f.bytes.length / (1024 * 1024);
+                final sizeLabel = mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(f.bytes.length ~/ 1024)} KB';
+                queue.add({
+                  'name': f.name,
+                  'bytes': f.bytes,
+                  'titleCtrl': TextEditingController(text: cleanEpTitle(f.name, epNum)),
+                  'ep': epNum,
+                  'sizeLabel': sizeLabel,
+                  'progress': 0.0,
+                  'status': 'queued', // queued | uploading | done | error
+                  'url': '',
+                  'duration': '',
+                  'error': '',
+                });
+              }
+            });
+          }
+
+          Future<void> startBatch() async {
+            if (queue.isEmpty || uploading) return;
+            setS(() => uploading = true);
+            final api = context.read<AppProvider>().api;
+            final batchPayload = <Map<String, dynamic>>[];
+            try {
+              for (var i = 0; i < queue.length; i++) {
+                final q = queue[i];
+                if (q['status'] == 'done' && '${q['url']}'.isNotEmpty) {
+                  batchPayload.add({
+                    'title': (q['titleCtrl'] as TextEditingController).text.trim(),
+                    'episode_number': q['ep'],
+                    'url': q['url'],
+                    'duration': q['duration'],
+                    'is_free': isFree,
+                  });
+                  continue;
+                }
+                setS(() {
+                  q['status'] = 'uploading';
+                  q['progress'] = 0.02;
+                  q['error'] = '';
+                });
+                try {
+                  final bytes = q['bytes'] as Uint8List;
+                  final totalBytes = bytes.length;
+                  const chunkSize = 2 * 1024 * 1024;
+                  final totalChunks = (totalBytes / chunkSize).ceil().clamp(1, 100000);
+                  final uploadId = '${DateTime.now().millisecondsSinceEpoch}_${i}_${totalBytes % 99991}';
+                  Map<String, dynamic> finalRes = const {};
+                  for (var idx = 0; idx < totalChunks; idx++) {
+                    final start = idx * chunkSize;
+                    final end = (start + chunkSize) > totalBytes ? totalBytes : (start + chunkSize);
+                    final slice = bytes.sublist(start, end);
+                    Map<String, dynamic>? chunkRes;
+                    Object? lastErr;
+                    for (var attempt = 0; attempt < 3; attempt++) {
+                      try {
+                        chunkRes = await api.uploadBytes(
+                          '/api/admin/virtual/upload-chunk',
+                          'file',
+                          slice,
+                          filename: 'chunk_$idx.part',
+                          fields: {
+                            'upload_id': uploadId,
+                            'chunk_index': '$idx',
+                            'total_chunks': '$totalChunks',
+                            'filename': '${q['name']}',
+                          },
+                        );
+                        lastErr = null;
+                        break;
+                      } catch (err) {
+                        lastErr = err;
+                        await Future<void>.delayed(Duration(milliseconds: 500 * (attempt + 1)));
+                      }
+                    }
+                    if (lastErr != null || chunkRes == null) {
+                      throw Exception('بخش ${idx + 1} از $totalChunks ناموفق');
+                    }
+                    finalRes = chunkRes;
+                    if (ctx.mounted) {
+                      setS(() => q['progress'] = (end / totalBytes).clamp(0.02, 0.99));
+                    }
+                  }
+                  final u = '${finalRes['url'] ?? ''}'.trim();
+                  if (u.isEmpty) throw Exception('آدرس فایل برگردانده نشد');
+                  final dur = '${finalRes['duration'] ?? ''}'.trim();
+                  setS(() {
+                    q['url'] = u;
+                    q['duration'] = dur;
+                    q['progress'] = 1.0;
+                    q['status'] = 'done';
+                  });
+                  batchPayload.add({
+                    'title': (q['titleCtrl'] as TextEditingController).text.trim(),
+                    'episode_number': q['ep'],
+                    'url': u,
+                    'duration': dur,
+                    'is_free': isFree,
+                  });
+                } catch (e) {
+                  setS(() {
+                    q['status'] = 'error';
+                    q['error'] = e.toString().replaceFirst('Exception: ', '');
+                  });
+                }
+              }
+
+              if (batchPayload.isNotEmpty) {
+                await api.post('/api/admin/media/items/batch', {
+                  'season_id': seasonId,
+                  'category_id': catId,
+                  'is_free': isFree,
+                  'items': batchPayload,
+                });
+                if (!mounted) return;
+                Navigator.pop(ctx);
+                karaToast(context, '${faFormatInt(batchPayload.length)} قسمت با موفقیت در «$seasonTitle» ثبت شد ✓');
+                await _load();
+              } else {
+                setS(() => uploading = false);
+                if (mounted) karaToast(context, 'هیچ فایلی با موفقیت آپلود نشد.', error: true);
+              }
+            } catch (_) {
+              setS(() => uploading = false);
+              if (mounted) karaToast(context, 'خطا در ثبت گروهی قسمت‌ها.', error: true);
+            }
+          }
+
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.92),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border(top: BorderSide(color: lineCol)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
-                const SizedBox(height: 14),
-                Text(
-                  existing == null ? 'ایجاد دسته‌بندی جدید' : 'ویرایش دسته‌بندی',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: titleCtrl,
-                  style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary),
-                  decoration: InputDecoration(
-                    labelText: 'نام دسته‌بندی *',
-                    hintText: 'مثلاً: آموزش‌ها، ریلزها، پشت‌صحنه...',
-                    prefixIcon: const Icon(Icons.category_rounded, color: _igPink),
-                    filled: true,
-                    fillColor: c.surface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFFEC4899)]),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.video_library_rounded, color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('آپلود گروهی — $seasonTitle', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 14.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                          Text('چند ویدیو را یکجا انتخاب کنید تا به‌ترتیب قسمت آپلود شوند', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: uploading ? null : () => Navigator.pop(ctx),
+                      icon: Icon(Icons.close_rounded, color: c.textSecondary),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 10),
-                TextField(
-                  controller: descCtrl,
-                  style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary),
-                  decoration: InputDecoration(
-                    labelText: 'توضیح کوتاه (اختیاری)',
-                    prefixIcon: Icon(Icons.short_text_rounded, color: c.textSecondary),
-                    filled: true,
-                    fillColor: c.surface,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          final t = titleCtrl.text.trim();
-                          if (t.isEmpty) {
-                            karaToast(context, 'نام دسته‌بندی الزامی است.', error: true);
-                            return;
-                          }
-                          setS(() => saving = true);
-                          try {
-                            await context.read<AppProvider>().api.post('/api/admin/media/category', {
-                              if (existing?['id'] != null) 'id': '${existing!['id']}',
-                              'title': t,
-                              'desc': descCtrl.text.trim(),
-                            });
-                            if (!mounted) return;
-                            Navigator.pop(ctx);
-                            karaToast(context, 'دسته‌بندی ذخیره شد.');
-                            await _load();
-                          } catch (_) {
-                            setS(() => saving = false);
-                            if (mounted) karaToast(context, 'ذخیره دسته‌بندی ناموفق بود.', error: true);
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _igPink,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(48),
+                OutlinedButton.icon(
+                  onPressed: uploading ? null : pickFiles,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF7C3AED),
+                    side: BorderSide(color: const Color(0xFF7C3AED).withValues(alpha: 0.55), width: 1.25),
+                    minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: Text(saving ? 'در حال ذخیره...' : 'ثبت دسته‌بندی', style: const TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+                  icon: const Icon(Icons.add_to_queue_rounded),
+                  label: Text(
+                    queue.isEmpty ? 'انتخاب چند ویدیو از گالری / دستگاه' : 'افزودن ویدیوهای بیشتر (${faFormatInt(queue.length)} انتخاب‌شده)',
+                    style: const TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900),
+                  ),
+                ),
+                if (queue.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(13), border: Border.all(color: lineCol)),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('پیشرفت کل فصل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                            Text('${faFormatInt(doneCount)} / ${faFormatInt(queue.length)} قسمت  •  ${faFormatInt((overall * 100).round())}٪', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: const Color(0xFF7C3AED))),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: LinearProgressIndicator(
+                            value: overall.clamp(0.0, 1.0),
+                            minHeight: 7,
+                            backgroundColor: lineCol,
+                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF7C3AED)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: queue.length,
+                      itemBuilder: (_, i) {
+                        final q = queue[i];
+                        final st = '${q['status']}';
+                        final prog = ((q['progress'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 1.0);
+                        final stColor = st == 'done'
+                            ? const Color(0xFF10B981)
+                            : (st == 'error' ? const Color(0xFFEF4444) : (st == 'uploading' ? const Color(0xFF0EA5E9) : c.textSecondary));
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: st == 'done' || st == 'error' || st == 'uploading' ? stColor.withValues(alpha: 0.55) : lineCol),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(color: stColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
+                                    child: Text('قسمت ${faFormatInt(q['ep'] as int)}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w900, color: stColor)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text('${q['sizeLabel']}${('${q['duration']}'.isNotEmpty) ? ' • ${q['duration']}' : ''}', style: TextStyle(fontFamily: 'Poppins', fontSize: 10, color: c.textSecondary)),
+                                  ),
+                                  Text(
+                                    st == 'done' ? '✓ ۱۰۰٪' : (st == 'error' ? 'خطا' : '${faFormatInt((prog * 100).round())}٪'),
+                                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, fontWeight: FontWeight.w900, color: stColor),
+                                  ),
+                                  if (!uploading)
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFFEF4444)),
+                                      onPressed: () => setS(() => queue.removeAt(i)),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: q['titleCtrl'] as TextEditingController,
+                                enabled: !uploading,
+                                style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, color: c.textPrimary),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  labelText: 'عنوان قسمت',
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: lineCol)),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: lineCol)),
+                                ),
+                              ),
+                              if (st == 'uploading' || st == 'done') ...[
+                                const SizedBox(height: 6),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: LinearProgressIndicator(
+                                    value: prog,
+                                    minHeight: 5,
+                                    backgroundColor: lineCol,
+                                    valueColor: AlwaysStoppedAnimation<Color>(stColor),
+                                  ),
+                                ),
+                              ],
+                              if ('${q['error']}'.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text('${q['error']}', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: Color(0xFFEF4444))),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ] else
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 28),
+                    child: Center(child: Text('هنوز ویدیویی انتخاب نشده است.', style: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 12))),
+                  ),
+                const SizedBox(height: 12),
+                KaraGlowPayButton(
+                  loading: uploading,
+                  icon: Icons.cloud_upload_rounded,
+                  colors: queue.isEmpty ? const [Color(0xFF64748B), Color(0xFF475569)] : const [Color(0xFF4F46E5), Color(0xFFEC4899)],
+                  label: uploading
+                      ? 'در حال آپلود قسمت‌ها... ${faFormatInt((overall * 100).round())}٪'
+                      : (queue.isEmpty ? 'ابتدا ویدیوها را انتخاب کنید' : 'شروع آپلود و ثبت ${faFormatInt(queue.length)} قسمت'),
+                  onTap: (uploading || queue.isEmpty) ? null : startBatch,
                 ),
               ],
             ),
@@ -963,7 +1766,9 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                       ),
                     ),
                     ElevatedButton.icon(
-                      onPressed: _tab == 1 ? () => _openCategorySheet() : () => _openVideoSheet(),
+                      onPressed: _tab == 1
+                          ? () => _openCategorySheet()
+                          : (_tab == 2 ? () => _openSeasonSheet() : () => _openVideoSheet()),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: const Color(0xFF833AB4),
@@ -971,8 +1776,8 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      icon: Icon(_tab == 1 ? Icons.create_new_folder_rounded : Icons.add_rounded, size: 17),
-                      label: Text(_tab == 1 ? 'دسته' : 'ویدیو', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w900)),
+                      icon: Icon(_tab == 1 ? Icons.create_new_folder_rounded : (_tab == 2 ? Icons.layers_rounded : Icons.add_rounded), size: 17),
+                      label: Text(_tab == 1 ? 'دسته' : (_tab == 2 ? 'فصل' : 'ویدیو'), style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w900)),
                     ),
                   ],
                 ),
@@ -983,7 +1788,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
                     const SizedBox(width: 7),
                     _kpi('دسته‌ها', faFormatInt(_cats.length)),
                     const SizedBox(width: 7),
-                    _kpi('رایگان', faFormatInt(freeCount)),
+                    _kpi('فصل‌ها', faFormatInt(_seasons.length)),
                     const SizedBox(width: 7),
                     _kpi('ویژه', faFormatInt(vipCount)),
                   ],
@@ -999,9 +1804,10 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
             decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
             child: Row(
               children: [
-                _tabBtn(c, 0, 'ویدیوها', Icons.grid_on_rounded),
-                _tabBtn(c, 1, 'دسته‌بندی‌ها', Icons.folder_rounded),
-                _tabBtn(c, 2, 'اشتراک', Icons.workspace_premium_rounded),
+                _tabBtn(c, 0, 'ویدیو', Icons.grid_on_rounded),
+                _tabBtn(c, 1, 'دسته‌ها', Icons.folder_rounded),
+                _tabBtn(c, 2, 'فصل‌ها', Icons.layers_rounded),
+                _tabBtn(c, 3, 'اشتراک', Icons.workspace_premium_rounded),
               ],
             ),
           ),
@@ -1013,6 +1819,8 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
             _buildVideosTab(c)
           else if (_tab == 1)
             _buildCategoriesTab(c)
+          else if (_tab == 2)
+            _buildSeasonsTab(c)
           else
             _buildSettingsTab(c),
         ],
@@ -1192,6 +2000,7 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
       );
 
   Widget _buildCategoriesTab(KaraColors c) {
+    final roots = _rootCats;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1204,39 +2013,204 @@ class _KaraMediaAdminPanelState extends State<KaraMediaAdminPanel> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           icon: const Icon(Icons.create_new_folder_rounded),
-          label: const Text('افزودن دسته‌بندی جدید', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+          label: const Text('افزودن دسته‌بندی اصلی جدید', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
         ),
         const SizedBox(height: 12),
-        if (_cats.isEmpty)
+        if (roots.isEmpty)
           const KaraEmpty(icon: Icons.folder_open_rounded, title: 'دسته‌بندی وجود ندارد', message: 'برای مرتب‌سازی ویدیوها یک دسته‌بندی بسازید.')
         else
-          ..._cats.map((cat) {
+          ...roots.map((cat) {
             final id = '${cat['id']}';
-            final count = _items.where((it) => '${it['category_id']}' == id).length;
+            final subs = _subcatsOf(id);
+            final descIds = {id, ...subs.map((s) => '${s['id']}')};
+            final count = _items.where((it) => descIds.contains('${it['category_id']}')).length;
+            final cover = _resolveUrl('${cat['cover_url'] ?? ''}');
             return Container(
-              margin: const EdgeInsets.only(bottom: 10),
+              margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
-              child: Row(
+              decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(gradient: const LinearGradient(colors: _igGrad), borderRadius: BorderRadius.circular(13)),
-                    child: const Icon(Icons.video_collection_rounded, color: Colors.white, size: 21),
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: Container(
+                          width: 46,
+                          height: 46,
+                          decoration: const BoxDecoration(gradient: LinearGradient(colors: _igGrad)),
+                          child: cover.isNotEmpty
+                              ? Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.video_collection_rounded, color: Colors.white, size: 22))
+                              : const Icon(Icons.video_collection_rounded, color: Colors.white, size: 22),
+                        ),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${cat['title']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                            Text('${faFormatInt(count)} ویدیو  •  ${faFormatInt(subs.length)} زیردسته', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, color: c.textSecondary)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'افزودن زیردسته',
+                        icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF7C3AED), size: 21),
+                        onPressed: () => _openCategorySheet(null, id),
+                      ),
+                      IconButton(icon: const Icon(Icons.edit_rounded, color: Color(0xFF0EA5E9), size: 19), onPressed: () => _openCategorySheet(cat)),
+                      IconButton(icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 19), onPressed: () => _deleteCategory(id, '${cat['title']}')),
+                    ],
                   ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${cat['title']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                        Text('${faFormatInt(count)} ویدیو', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary)),
-                      ],
+                  if (subs.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    ...subs.map((sub) {
+                      final sid = '${sub['id']}';
+                      final scount = _items.where((it) => '${it['category_id']}' == sid).length;
+                      final scover = _resolveUrl('${sub['cover_url'] ?? ''}');
+                      return Container(
+                        margin: const EdgeInsets.only(top: 6, right: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: c.cardBorder),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.subdirectory_arrow_left_rounded, size: 16, color: Color(0xFF7C3AED)),
+                            const SizedBox(width: 6),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(9),
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                color: const Color(0xFF7C3AED).withValues(alpha: 0.14),
+                                child: scover.isNotEmpty
+                                    ? Image.network(scover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.folder_copy_rounded, color: Color(0xFF7C3AED), size: 16))
+                                    : const Icon(Icons.folder_copy_rounded, color: Color(0xFF7C3AED), size: 16),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('${sub['title']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                                  Text('${faFormatInt(scount)} ویدیو', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: c.textSecondary)),
+                                ],
+                              ),
+                            ),
+                            IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 30, minHeight: 30), icon: const Icon(Icons.edit_rounded, color: Color(0xFF0EA5E9), size: 17), onPressed: () => _openCategorySheet(sub)),
+                            IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 30, minHeight: 30), icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 17), onPressed: () => _deleteCategory(sid, '${sub['title']}')),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildSeasonsTab(KaraColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KaraGlowPayButton(
+          icon: Icons.layers_rounded,
+          colors: const [Color(0xFF4F46E5), Color(0xFF9333EA)],
+          label: 'ایجاد فصل جدید سریال',
+          onTap: () => _openSeasonSheet(),
+        ),
+        const SizedBox(height: 12),
+        if (_seasons.isEmpty)
+          const KaraEmpty(
+            icon: Icons.layers_outlined,
+            title: 'هنوز فصلی ساخته نشده',
+            message: 'برای فصل‌بندی سریال‌ها و آپلود گروهی قسمت‌ها یک فصل جدید ایجاد کنید.',
+          )
+        else
+          ..._seasons.map((s) {
+            final sid = '${s['id']}';
+            final eps = _items.where((it) => '${it['season_id'] ?? ''}' == sid).toList();
+            final cover = _resolveUrl('${s['cover_url'] ?? ''}');
+            final catLbl = _catTitle('${s['category_id'] ?? ''}');
+            final sFree = s['is_free'] == true;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF9333EA)])),
+                          child: cover.isNotEmpty
+                              ? Image.network(cover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.layers_rounded, color: Colors.white, size: 24))
+                              : const Icon(Icons.layers_rounded, color: Colors.white, size: 24),
+                        ),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text('${s['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.8, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: (sFree ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(sFree ? 'رایگان' : 'VIP', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9, fontWeight: FontWeight.w800, color: sFree ? const Color(0xFF10B981) : const Color(0xFFD97706))),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text('$catLbl  •  ${faFormatInt(eps.length)} قسمت', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, color: c.textSecondary)),
+                            if ('${s['desc'] ?? ''}'.trim().isNotEmpty)
+                              Text('${s['desc']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, color: c.textSecondary)),
+                          ],
+                        ),
+                      ),
+                      IconButton(icon: const Icon(Icons.edit_rounded, color: Color(0xFF0EA5E9), size: 19), onPressed: () => _openSeasonSheet(s)),
+                      IconButton(icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 19), onPressed: () => _deleteSeason(sid, '${s['title']}')),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: () => _openBatchUploadSheet(s),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF7C3AED),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      minimumSize: const Size.fromHeight(42),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
+                    icon: const Icon(Icons.video_library_rounded, size: 18),
+                    label: const Text('آپلود گروهی چند ویدیو برای این فصل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, fontWeight: FontWeight.w900)),
                   ),
-                  IconButton(icon: const Icon(Icons.edit_rounded, color: Color(0xFF0EA5E9), size: 20), onPressed: () => _openCategorySheet(cat)),
-                  IconButton(icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 20), onPressed: () => _deleteCategory(id, '${cat['title']}')),
                 ],
               ),
             );

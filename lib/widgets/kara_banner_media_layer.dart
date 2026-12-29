@@ -1,0 +1,215 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+/// Reusable Smart Photo & Video layer for Home Screen Promo Banners.
+/// Supports:
+/// - Auto smart-fit (`smart_cover`, `contain_blur` blurred backdrop for mismatched aspect ratios, `fill`)
+/// - 6 cinematic animations (`none`, `ken_burns`, `pan_lr`, `float_pulse`, `parallax_zoom`, `shimmer_glow`)
+/// - Looping muted inline video playback
+/// - Adjustable blend opacity + readability scrim
+class KaraBannerMediaLayer extends StatefulWidget {
+  final String url;
+  final String mediaType; // 'image' | 'video'
+  final String fitMode; // 'smart_cover' | 'contain_blur' | 'fill'
+  final String animMode; // 'none' | 'ken_burns' | 'pan_lr' | 'float_pulse' | 'parallax_zoom' | 'shimmer_glow'
+  final double opacity;
+  final double progress; // 0..1 repeating animation tick from parent banner
+
+  const KaraBannerMediaLayer({
+    super.key,
+    required this.url,
+    required this.mediaType,
+    this.fitMode = 'smart_cover',
+    this.animMode = 'ken_burns',
+    this.opacity = 0.78,
+    this.progress = 0.0,
+  });
+
+  @override
+  State<KaraBannerMediaLayer> createState() => _KaraBannerMediaLayerState();
+}
+
+class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
+  VideoPlayerController? _vc;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.mediaType == 'video' && widget.url.isNotEmpty) {
+      _initVideo();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant KaraBannerMediaLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url || oldWidget.mediaType != widget.mediaType) {
+      _disposeVideo();
+      if (widget.mediaType == 'video' && widget.url.isNotEmpty) {
+        _initVideo();
+      }
+    }
+  }
+
+  Future<void> _initVideo() async {
+    final uri = Uri.tryParse(widget.url);
+    if (uri == null) return;
+    try {
+      final ctrl = VideoPlayerController.networkUrl(uri);
+      _vc = ctrl;
+      await ctrl.initialize();
+      await ctrl.setVolume(0);
+      await ctrl.setLooping(true);
+      await ctrl.play();
+      if (mounted && _vc == ctrl) {
+        setState(() => _ready = true);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _ready = false);
+    }
+  }
+
+  void _disposeVideo() {
+    _vc?.dispose();
+    _vc = null;
+    _ready = false;
+  }
+
+  @override
+  void dispose() {
+    _disposeVideo();
+    super.dispose();
+  }
+
+  Widget _mediaCore({required BoxFit fit}) {
+    if (widget.mediaType == 'video') {
+      final vc = _vc;
+      if (!_ready || vc == null) return const SizedBox.shrink();
+      final ar = vc.value.aspectRatio > 0 ? vc.value.aspectRatio : 16 / 9;
+      if (fit == BoxFit.fill) {
+        return SizedBox.expand(child: VideoPlayer(vc));
+      }
+      return FittedBox(
+        fit: fit,
+        child: SizedBox(
+          width: ar * 200,
+          height: 200,
+          child: VideoPlayer(vc),
+        ),
+      );
+    }
+    return Image.network(
+      widget.url,
+      fit: fit,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.url.trim().isEmpty || widget.mediaType == 'none') {
+      return const SizedBox.shrink();
+    }
+    final t = Curves.easeInOutSine.transform(widget.progress.clamp(0.0, 1.0));
+    double scale = 1.0;
+    double dx = 0.0;
+    double dy = 0.0;
+
+    switch (widget.animMode) {
+      case 'ken_burns':
+        scale = 1.02 + t * 0.13;
+        dx = -6.0 + t * 12.0;
+        dy = -3.0 + t * 6.0;
+        break;
+      case 'pan_lr':
+        scale = 1.12;
+        dx = -16.0 + t * 32.0;
+        break;
+      case 'float_pulse':
+        scale = 1.0 + math.sin(t * math.pi) * 0.08;
+        dy = math.sin(t * math.pi * 2) * 3.5;
+        break;
+      case 'parallax_zoom':
+        scale = 1.06 + t * 0.10;
+        dx = 10.0 - t * 20.0;
+        dy = -5.0 + t * 10.0;
+        break;
+      default:
+        scale = 1.0;
+    }
+
+    final Widget content = widget.fitMode == 'contain_blur'
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              // Blurred ambient backdrop so mismatched sizes look studio-grade
+              ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: Transform.scale(
+                  scale: 1.18,
+                  child: _mediaCore(fit: BoxFit.cover),
+                ),
+              ),
+              Container(color: Colors.black.withValues(alpha: 0.18)),
+              Center(child: _mediaCore(fit: BoxFit.contain)),
+            ],
+          )
+        : _mediaCore(fit: widget.fitMode == 'fill' ? BoxFit.fill : BoxFit.cover);
+
+    return Positioned.fill(
+      child: RepaintBoundary(
+        child: Opacity(
+          opacity: widget.opacity.clamp(0.15, 1.0),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Transform.translate(
+                offset: Offset(dx, dy),
+                child: Transform.scale(
+                  scale: scale,
+                  child: content,
+                ),
+              ),
+              // Subtle shimmer light sweep when shimmer_glow is selected
+              if (widget.animMode == 'shimmer_glow')
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment(-1.6 + t * 3.2, -0.6),
+                        end: Alignment(-0.8 + t * 3.2, 0.6),
+                        colors: [
+                          Colors.white.withValues(alpha: 0.0),
+                          Colors.white.withValues(alpha: 0.22),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              // Readability scrim so banner title/CTA stay razor-sharp
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerRight,
+                    end: Alignment.centerLeft,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.56),
+                      Colors.black.withValues(alpha: 0.22),
+                      Colors.black.withValues(alpha: 0.08),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -492,8 +492,15 @@ class KaraApiClient {
   Future<Map<String, dynamic>> adminModerateStay(int id, Map<String, dynamic> data) async =>
       _post('/api/admin/stays/$id/moderate', data);
 
-  Future<Map<String, dynamic>> adminUpdateBookingStatus(int id, String status) async =>
-      _post('/api/admin/bookings/$id/status', {'status': status});
+  Future<Map<String, dynamic>> adminUpdateBookingStatus(
+    int id,
+    String status, {
+    String adminNote = '',
+  }) async =>
+      _post('/api/admin/bookings/$id/status', {
+        'status': status,
+        if (adminNote.isNotEmpty) 'admin_note': adminNote,
+      });
 
   Future<Map<String, dynamic>> bookHotel(Map<String, dynamic> data) async =>
       _post('/api/hotels/book', data);
@@ -546,6 +553,18 @@ class KaraApiClient {
 
   /// The admin's live sessions (device, ip, expiry).
   Future<Map<String, dynamic>> adminSessions() => _get('/api/admin/sessions');
+
+  Future<Map<String, dynamic>> adminRevokeSession(int id) =>
+      _post('/api/admin/sessions/$id/revoke', const {});
+
+  Future<Map<String, dynamic>> adminBlockSession(int id, {String reason = ''}) =>
+      _post('/api/admin/sessions/$id/block', {if (reason.isNotEmpty) 'reason': reason});
+
+  Future<Map<String, dynamic>> adminUnblockDevice({String deviceId = '', String ip = ''}) =>
+      _post('/api/admin/security/unblock', {
+        if (deviceId.isNotEmpty) 'device_id': deviceId,
+        if (ip.isNotEmpty) 'ip': ip,
+      });
 
   /// Change the panel password. Every other session is revoked afterwards.
   Future<Map<String, dynamic>> adminChangePassword(String newPassword, {String? currentPassword}) =>
@@ -675,4 +694,57 @@ class KaraApiClient {
   /// Reject an order: the buyer is refunded.
   Future<Map<String, dynamic>> adminRejectShopOrder(int serviceId, String reason) async =>
       _post('/api/admin/shop/orders/$serviceId/reject', {'reason': reason});
+
+  // ------------------------------------------------------------------ smart domain & SSL
+
+  Future<Map<String, dynamic>> getActiveDomain() async => _get('/api/domain/active');
+
+  Future<Map<String, dynamic>> adminGetDomain() async => _get('/api/admin/domain');
+
+  Future<Map<String, dynamic>> adminCheckDomain(Map<String, dynamic> body) async =>
+      _post('/api/admin/domain/check', body);
+
+  Future<Map<String, dynamic>> adminProvisionDomain(Map<String, dynamic> body) async =>
+      _post('/api/admin/domain/provision', body);
+
+  Future<Map<String, dynamic>> adminDomainStatus() async => _get('/api/admin/domain/status');
+
+  Future<Map<String, dynamic>> adminResetDomain() async =>
+      _post('/api/admin/domain/reset-ip', const {});
+
+  // ------------------------------------------------------------------ smart backups
+
+  Future<Map<String, dynamic>> adminBackupsList() async => _get('/api/admin/backups');
+
+  Future<Map<String, dynamic>> adminBackupCreate() async =>
+      _post('/api/admin/backups/create', const {});
+
+  Future<Map<String, dynamic>> adminBackupRestore(String name) async =>
+      _post('/api/admin/backups/restore', {'name': name});
+
+  Future<Map<String, dynamic>> adminBackupDelete(String name) async {
+    final res = await http.delete(
+      Uri.parse('$baseUrl/api/admin/backups/${Uri.encodeComponent(name)}'),
+      headers: _headers(admin: true),
+    );
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> adminBackupUpload(
+    List<int> bytes,
+    String filename, {
+    bool apply = false,
+  }) async =>
+      uploadBytes(
+        '/api/admin/backups/upload',
+        'file',
+        bytes,
+        filename: filename,
+        fields: {'apply': apply ? 'true' : 'false'},
+      );
+
+  String adminBackupDownloadUrl(String name) {
+    final tok = Uri.encodeQueryComponent(adminToken ?? '');
+    return '$baseUrl/api/admin/backups/download/${Uri.encodeComponent(name)}?token=$tok';
+  }
 }

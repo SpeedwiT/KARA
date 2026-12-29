@@ -27,7 +27,7 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
   String? _error;
   Timer? _liveTimer;
 
-  String _segment = 'all'; // all | forex | gold | crypto
+  String _segment = 'all'; // all | forex | gold | coins | crypto
   final _searchCtrl = TextEditingController();
   final _calcCtrl = TextEditingController(text: '100');
   final _scrollCtrl = ScrollController();
@@ -125,6 +125,9 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
     for (final m in _list(d['gold'])) {
       list.add({...m, 'code': '${m['code'] ?? m['symbol'] ?? m['name'] ?? 'GOLD'}'.toUpperCase(), '_group': 'gold'});
     }
+    for (final m in _list(d['coins'])) {
+      list.add({...m, 'code': '${m['code'] ?? m['symbol'] ?? m['name'] ?? 'COIN'}'.toUpperCase(), '_group': 'coins'});
+    }
     for (final m in _list(d['crypto'])) {
       list.add({...m, 'code': '${m['symbol'] ?? m['code'] ?? ''}'.toUpperCase(), '_group': 'crypto'});
     }
@@ -167,7 +170,7 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
                   onChanged: (_) => setS(() {}),
                   style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, color: c.textPrimary),
                   decoration: InputDecoration(
-                    hintText: 'جستجو نام یا نماد (مثلاً USD, BTC, یورو)...',
+                    hintText: 'جستجو نام یا نماد (مثلاً USD, BTC, TRX, سکه)...',
                     prefixIcon: const Icon(Icons.search_rounded),
                     filled: true,
                     fillColor: c.card,
@@ -522,7 +525,7 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
                         onChanged: (_) => setState(() {}),
                         style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, color: c.textPrimary),
                         decoration: InputDecoration(
-                          hintText: 'جستجوی سریع ارز، طلا یا رمزارز...',
+                          hintText: 'جستجوی سریع ارز، طلا، سکه یا رمزارز...',
                           prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFFF6B00), size: 20),
                           filled: true,
                           fillColor: c.card,
@@ -540,6 +543,7 @@ class _RatesScreenState extends State<RatesScreen> with SingleTickerProviderStat
                             _segChip('all', 'همه بازارها'),
                             _segChip('forex', 'ارزهای خارجی'),
                             _segChip('gold', 'طلا و نقره'),
+                            _segChip('coins', 'سکه'),
                             _segChip('crypto', 'رمزارزها'),
                           ],
                         ),
@@ -741,22 +745,84 @@ class _CurrencyLogo extends StatelessWidget {
     String? url;
     String? fallbackUrl;
 
-    // 1. Silver (checked before gold since backend groups silver under `gold`)
+    // 1. Iranian Coins (royal gold coin emblem with distinct label + outer rim)
+    if (group == 'coins' ||
+        upper == 'SEKEE' ||
+        upper == 'SEKEB' ||
+        upper == 'NIM' ||
+        upper == 'ROB' ||
+        upper == 'GERAMI' ||
+        name.contains('سکه')) {
+      final (String shortLbl, List<Color> grad, Color rim) = switch (upper) {
+        'SEKEE' => ('امامی', const [Color(0xFFFDE68A), Color(0xFFF59E0B), Color(0xFFB45309)], const Color(0xFFFFD166)),
+        'SEKEB' => ('بهار', const [Color(0xFFFef08A), Color(0xFFEAB308), Color(0xFFA16207)], const Color(0xFFFDE047)),
+        'NIM' => ('نیم', const [Color(0xFFFED7AA), Color(0xFFEA580C), Color(0xFF9A3412)], const Color(0xFFFDBA74)),
+        'ROB' => ('ربع', const [Color(0xFFFDE68A), Color(0xFFD97706), Color(0xFF92400E)], const Color(0xFFFCD34D)),
+        'GERAMI' => ('گرمی', const [Color(0xFFFEF3C7), Color(0xFFCA8A04), Color(0xFF854D0E)], const Color(0xFFFDE68A)),
+        _ => ('سکه', const [Color(0xFFFDE68A), Color(0xFFF59E0B), Color(0xFFB45309)], const Color(0xFFFFD166)),
+      };
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            center: const Alignment(-0.3, -0.35),
+            radius: 0.95,
+            colors: grad,
+          ),
+          border: Border.all(color: rim, width: size >= 34 ? 2.0 : 1.3),
+          boxShadow: [
+            BoxShadow(color: grad[1].withValues(alpha: 0.42), blurRadius: 8, offset: const Offset(0, 2)),
+          ],
+        ),
+        child: Container(
+          margin: EdgeInsets.all(size * 0.1),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 0.9),
+          ),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Text(
+                shortLbl,
+                style: TextStyle(
+                  fontFamily: 'Shabnam',
+                  fontSize: size * 0.27,
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFF451A03),
+                  height: 1.0,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    // 2. Silver (checked before gold since backend groups silver under `gold`)
     if (upper.contains('SILVER') || upper.contains('XAG') || name.contains('نقره')) {
       url = 'https://img.icons8.com/fluency/96/silver-bars.png';
     }
-    // 2. Gold & Coins
+    // 3. Gold bars
     else if (group == 'gold' ||
         upper.contains('GOLD') ||
         upper.contains('XAU') ||
-        name.contains('طلا') ||
-        name.contains('سکه')) {
+        name.contains('طلا')) {
       url = 'https://img.icons8.com/fluency/96/gold-bars.png';
     }
-    // 3. Crypto (real coin logo only)
+    // 4. Crypto (official brand logo with styled fallback badge)
     else if (group == 'crypto') {
       if (upper == 'TON') {
         url = 'https://cdn.jsdelivr.net/gh/trustwallet/assets@master/blockchains/ton/info/logo.png';
+      } else if (upper == 'TRX') {
+        url = 'https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/trx.png';
+        fallbackUrl = 'https://cdn.jsdelivr.net/gh/trustwallet/assets@master/blockchains/tron/info/logo.png';
+      } else if (upper == 'LTC') {
+        url = 'https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/ltc.png';
+        fallbackUrl = 'https://cdn.jsdelivr.net/gh/trustwallet/assets@master/blockchains/litecoin/info/logo.png';
       } else {
         url = 'https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/${upper.toLowerCase()}.png';
         final tw = _trustWalletChains[upper];
@@ -765,7 +831,7 @@ class _CurrencyLogo extends StatelessWidget {
         }
       }
     }
-    // 4. Fiat flags
+    // 5. Fiat flags
     else if (_fiatFlags.containsKey(upper)) {
       final iso = _fiatFlags[upper]!;
       url = upper == 'EUR'
@@ -779,6 +845,28 @@ class _CurrencyLogo extends StatelessWidget {
     }
 
     final isMetal = url.contains('icons8.com');
+    Widget brandFallback() {
+      if (upper == 'TRX') {
+        return Container(
+          width: size,
+          height: size,
+          decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFEF0027)),
+          alignment: Alignment.center,
+          child: Text('TRX', style: TextStyle(fontFamily: 'Poppins', fontSize: size * 0.27, fontWeight: FontWeight.w900, color: Colors.white)),
+        );
+      }
+      if (upper == 'LTC') {
+        return Container(
+          width: size,
+          height: size,
+          decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF345D9D)),
+          alignment: Alignment.center,
+          child: Text('Ł', style: TextStyle(fontFamily: 'Poppins', fontSize: size * 0.52, fontWeight: FontWeight.w900, color: Colors.white)),
+        );
+      }
+      return SizedBox(width: size, height: size);
+    }
+
     Widget buildImg(String src, {String? next}) {
       return Image.network(
         src,
@@ -789,7 +877,7 @@ class _CurrencyLogo extends StatelessWidget {
           if (next != null) {
             return buildImg(next);
           }
-          return SizedBox(width: size, height: size);
+          return brandFallback();
         },
       );
     }

@@ -11,11 +11,19 @@ import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
+import '../../widgets/kara_dest_card_box.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_saved_card_picker.dart';
 
 class VpnScreen extends StatefulWidget {
-  const VpnScreen({super.key});
+  final String? initialServiceId;
+  final int initialTab;
+
+  const VpnScreen({
+    super.key,
+    this.initialServiceId,
+    this.initialTab = 0,
+  });
 
   @override
   State<VpnScreen> createState() => _VpnScreenState();
@@ -32,6 +40,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
   bool _connected = false;
   bool _connecting = false;
   int _tab = 0; // 0: خرید سرویس, 1: سرویس‌های من
+  bool _autoOpenedInitial = false;
   String _selectedProtocol = 'V2Ray';
   late AnimationController _pulseCtrl;
 
@@ -46,6 +55,9 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.initialTab != 0 || (widget.initialServiceId?.isNotEmpty ?? false)) {
+      _tab = 1;
+    }
     _pulseCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat(reverse: true);
     _loadData();
     _startPolling();
@@ -122,6 +134,29 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
         });
         if (newlyAdded != null && mounted) {
           _showNewServiceCelebration(newlyAdded);
+        }
+        // Smart deep-open: jump straight into the exact service config sheet
+        final wantId = (widget.initialServiceId ?? '').trim();
+        if (!_autoOpenedInitial && wantId.isNotEmpty && svcs.isNotEmpty && mounted) {
+          Map<String, dynamic>? match;
+          for (final item in svcs) {
+            final ids = [
+              '${item['id'] ?? ''}'.trim(),
+              '${item['service_id'] ?? ''}'.trim(),
+              '${item['username'] ?? ''}'.trim(),
+              '${item['code'] ?? ''}'.trim(),
+            ];
+            if (ids.contains(wantId)) {
+              match = item;
+              break;
+            }
+          }
+          if (match != null) {
+            _autoOpenedInitial = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _openServiceDetail(match!);
+            });
+          }
         }
       }
     } catch (_) {
@@ -350,7 +385,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
       appBar: AppBar(
         backgroundColor: c.bg,
         surfaceTintColor: Colors.transparent,
-        title: Text(_vpnEnabled ? 'قندشکن' : 'سرویس‌های من', style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
+        title: Text(_vpnEnabled ? 'قندشکن' : 'سرویس‌های خریداری‌شده من', style: TextStyle(color: c.textPrimary, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.bold)),
         centerTitle: true,
       ),
       body: _loading
@@ -392,7 +427,7 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                                 BoxShadow(color: c.primary.withValues(alpha: 0.32), blurRadius: 12, offset: const Offset(0, 4)),
                               ],
                             ),
-                            child: const Icon(Icons.shield_rounded, color: Colors.white, size: 26),
+                            child: Icon(_vpnEnabled ? Icons.shield_rounded : Icons.inventory_2_rounded, color: Colors.white, size: 26),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -400,14 +435,16 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _vpnEnabled ? 'سرویس‌های امن کارا' : 'مدیریت سرویس‌های شما',
+                                  _vpnEnabled ? 'سرویس‌های امن کارا' : 'سرویس‌های خریداری‌شده شما',
                                   style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14.5, fontWeight: FontWeight.w800, color: c.textPrimary),
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
                                   activeCount > 0
                                       ? '${faFormatInt(activeCount)} سرویس فعال • مصرف کل: ${faDigits(totalUsed.toStringAsFixed(totalUsed == 0 ? 0 : 1))} GB'
-                                      : 'پروتکل‌های پرسرعت V2Ray، WireGuard و OpenVPN',
+                                      : (_vpnEnabled
+                                          ? 'پروتکل‌های پرسرعت V2Ray، WireGuard و OpenVPN'
+                                          : 'مشاهده و مدیریت سرویس‌های خریداری‌شده شما'),
                                   style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary),
                                 ),
                               ],
@@ -418,27 +455,301 @@ class _VpnScreenState extends State<VpnScreen> with TickerProviderStateMixin, Wi
                     ).animate().fadeIn(duration: 260.ms).slideY(begin: -0.05, end: 0);
                   }),
                   if (!_vpnEnabled)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: c.warning.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: c.warning.withValues(alpha: 0.4)),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.pause_circle_outline_rounded, color: c.warning, size: 22),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'فروش و تمدید سرویس‌های جدید موقتاً متوقف شده است. سرویس‌های قبلی شما همچنان قابل مشاهده و مدیریت هستند.',
-                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, height: 1.6, color: c.textPrimary),
+                    AnimatedBuilder(
+                      animation: _pulseCtrl,
+                      builder: (context, _) {
+                        final pulse = _pulseCtrl.value;
+                        final isDark = c.isDark;
+                        final ink = c.textPrimary;
+                        final subInk = c.textSecondary;
+                        const amber = Color(0xFFF59E0B);
+                        const deepOrange = Color(0xFFEA580C);
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            gradient: LinearGradient(
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                              colors: isDark
+                                  ? [
+                                      amber.withValues(alpha: 0.16),
+                                      deepOrange.withValues(alpha: 0.08),
+                                      c.card,
+                                    ]
+                                  : [
+                                      const Color(0xFFFFFBEB),
+                                      const Color(0xFFFFF7ED),
+                                      Colors.white,
+                                    ],
+                            ),
+                            border: Border.all(
+                              color: amber.withValues(alpha: 0.30 + pulse * 0.25),
+                              width: 1.25,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: amber.withValues(alpha: (isDark ? 0.20 : 0.16) + pulse * 0.08),
+                                blurRadius: 18 + pulse * 8,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(19),
+                            child: Stack(
+                              children: [
+                                // Soft ambient glow circle
+                                Positioned(
+                                  top: -28,
+                                  left: -24,
+                                  child: Container(
+                                    width: 96,
+                                    height: 96,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: amber.withValues(alpha: 0.08 + pulse * 0.07),
+                                    ),
+                                  ),
+                                ),
+                                // Right RTL accent stripe
+                                Positioned(
+                                  top: 12,
+                                  bottom: 12,
+                                  right: 0,
+                                  child: Container(
+                                    width: 4,
+                                    decoration: BoxDecoration(
+                                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(6)),
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [amber, deepOrange],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(14, 14, 16, 13),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          // Pulsing status orb
+                                          SizedBox(
+                                            width: 48,
+                                            height: 48,
+                                            child: Stack(
+                                              alignment: Alignment.center,
+                                              children: [
+                                                Container(
+                                                  width: 42 + pulse * 6,
+                                                  height: 42 + pulse * 6,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    color: amber.withValues(alpha: 0.14 + (1 - pulse) * 0.12),
+                                                  ),
+                                                ),
+                                                Container(
+                                                  width: 38,
+                                                  height: 38,
+                                                  decoration: BoxDecoration(
+                                                    borderRadius: BorderRadius.circular(13),
+                                                    gradient: LinearGradient(
+                                                      begin: Alignment.topRight,
+                                                      end: Alignment.bottomLeft,
+                                                      colors: [amber, deepOrange],
+                                                    ),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: deepOrange.withValues(alpha: 0.35),
+                                                        blurRadius: 10,
+                                                        offset: const Offset(0, 3),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  child: const Icon(
+                                                    Icons.pause_rounded,
+                                                    color: Colors.white,
+                                                    size: 22,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                      decoration: BoxDecoration(
+                                                        color: amber.withValues(alpha: isDark ? 0.22 : 0.15),
+                                                        borderRadius: BorderRadius.circular(20),
+                                                        border: Border.all(
+                                                          color: amber.withValues(alpha: 0.40),
+                                                          width: 0.8,
+                                                        ),
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        children: [
+                                                          Container(
+                                                            width: 6.5,
+                                                            height: 6.5,
+                                                            decoration: BoxDecoration(
+                                                              shape: BoxShape.circle,
+                                                              color: deepOrange.withValues(alpha: 0.55 + pulse * 0.45),
+                                                              boxShadow: [
+                                                                BoxShadow(
+                                                                  color: deepOrange.withValues(alpha: pulse * 0.65),
+                                                                  blurRadius: 6,
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                          const SizedBox(width: 5),
+                                                          Text(
+                                                            'توقف موقت فروش',
+                                                            style: TextStyle(
+                                                              fontFamily: 'Poppins',
+                                                              fontFamilyFallback: const ['Shabnam'],
+                                                              fontSize: 10,
+                                                              fontWeight: FontWeight.w800,
+                                                              color: isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  'ثبت و تمدید سرویس جدید موقتاً غیرفعال است',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Poppins',
+                                                    fontFamilyFallback: const ['Shabnam'],
+                                                    fontSize: 12.6,
+                                                    fontWeight: FontWeight.w900,
+                                                    height: 1.45,
+                                                    color: ink,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  'سرویس‌های خریداری‌شده قبلی شما همچنان فعال، قابل مشاهده و مدیریت هستند.',
+                                                  style: TextStyle(
+                                                    fontFamily: 'Poppins',
+                                                    fontFamilyFallback: const ['Shabnam'],
+                                                    fontSize: 11.2,
+                                                    height: 1.6,
+                                                    color: subInk,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 11),
+                                      Container(
+                                        padding: const EdgeInsets.only(top: 10),
+                                        decoration: BoxDecoration(
+                                          border: Border(
+                                            top: BorderSide(
+                                              color: amber.withValues(alpha: isDark ? 0.18 : 0.22),
+                                              width: 0.9,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Wrap(
+                                          spacing: 8,
+                                          runSpacing: 6,
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.18 : 0.11),
+                                                borderRadius: BorderRadius.circular(10),
+                                                border: Border.all(
+                                                  color: const Color(0xFF10B981).withValues(alpha: 0.30),
+                                                  width: 0.8,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.verified_rounded, size: 13.5, color: Color(0xFF10B981)),
+                                                  const SizedBox(width: 5),
+                                                  Text(
+                                                    'سرویس‌های قبلی فعال',
+                                                    style: TextStyle(
+                                                      fontFamily: 'Poppins',
+                                                      fontFamilyFallback: const ['Shabnam'],
+                                                      fontSize: 10.3,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF0EA5E9).withValues(alpha: isDark ? 0.18 : 0.10),
+                                                borderRadius: BorderRadius.circular(10),
+                                                border: Border.all(
+                                                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.28),
+                                                  width: 0.8,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.tune_rounded, size: 13.5, color: Color(0xFF0EA5E9)),
+                                                  const SizedBox(width: 5),
+                                                  Text(
+                                                    'مدیریت و جزئیات در دسترس',
+                                                    style: TextStyle(
+                                                      fontFamily: 'Poppins',
+                                                      fontFamilyFallback: const ['Shabnam'],
+                                                      fontSize: 10.3,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     )
+                        .animate(onPlay: (ctrl) => ctrl.repeat())
+                        .shimmer(
+                          delay: 1400.ms,
+                          duration: 1800.ms,
+                          color: const Color(0xFFF59E0B).withValues(alpha: c.isDark ? 0.16 : 0.22),
+                          angle: 0.45,
+                        )
+                        .animate()
+                        .fadeIn(duration: 360.ms)
+                        .slideY(begin: -0.06, end: 0, curve: Curves.easeOutCubic)
                   else
                     // Animated Sliding Pill Segmented Control
                     Container(
@@ -2338,54 +2649,9 @@ class _PlanPurchaseSheetState extends State<_PlanPurchaseSheet> {
                         border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.45), width: 1.2),
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.credit_card_rounded, color: Color(0xFF34D399), size: 19),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  () {
-                                    final b = '${_cards.first['bank_name'] ?? _cards.first['bank'] ?? ''}'.trim();
-                                    final h = '${_cards.first['holder_name'] ?? _cards.first['holder'] ?? _cards.first['owner'] ?? ''}'.trim();
-                                    if (b.isNotEmpty && h.isNotEmpty) return '$b — $h';
-                                    if (h.isNotEmpty) return h;
-                                    if (b.isNotEmpty) return b;
-                                    return 'کارت بانکی';
-                                  }(),
-                                  style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () {
-                                  Clipboard.setData(ClipboardData(text: '${_cards.first['card_number'] ?? _cards.first['number'] ?? ''}'));
-                                  karaToast(context, 'شماره کارت کپی شد.');
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.copy_rounded, size: 13, color: Colors.white),
-                                      SizedBox(width: 4),
-                                      Text('کپی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Center(
-                            child: Text(
-                              _formatCardNumber('${_cards.first['card_number'] ?? _cards.first['number'] ?? ''}'),
-                              textDirection: TextDirection.ltr,
-                              style: const TextStyle(fontFamily: 'monospace', fontSize: 16.5, fontWeight: FontWeight.w900, color: Color(0xFFFACC15), letterSpacing: 1.4),
-                            ),
-                          ),
+                          KaraDestCardBox.fromMap(_cards.first),
                           const SizedBox(height: 12),
                           KaraSavedCardPicker(
                             controller: _payerCardCtrl,
@@ -2578,7 +2844,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
 
   Future<void> _renew() async {
     if (!widget.vpnEnabled) {
-      karaToast(context, 'فروش و تمدید سرویس‌های قندشکن موقتاً متوقف شده است.', error: true);
+      karaToast(context, 'ثبت و تمدید سرویس‌های جدید موقتاً متوقف شده است.', error: true);
       return;
     }
     await showModalBottomSheet(

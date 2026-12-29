@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +10,9 @@ import '../../theme/kara/kara_colors.dart';
 import '../../theme/kara/kara_logo.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_pay_logo.dart';
+import '../../widgets/kara_duotone_tile.dart';
 import '../../widgets/kara_banner_fx.dart';
+import '../../widgets/kara_banner_media_layer.dart';
 import '../../widgets/kara_update_banner.dart';
 import '../virtual/virtual_products_screen.dart';
 import 'my_services_screen.dart';
@@ -172,6 +175,11 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: _iconFromKey(item['icon']?.toString()),
             actionType: '${item['action_type'] ?? 'none'}',
             actionTarget: '${item['action_target'] ?? ''}',
+            mediaUrl: '${item['media_url'] ?? ''}'.trim(),
+            mediaType: '${item['media_type'] ?? 'none'}'.trim(),
+            mediaFit: '${item['media_fit'] ?? 'smart_cover'}'.trim(),
+            mediaAnim: '${item['media_anim'] ?? 'ken_burns'}'.trim(),
+            mediaOpacity: (num.tryParse('${item['media_opacity'] ?? 0.78}') ?? 0.78).toDouble().clamp(0.15, 1.0),
           ));
         }
       }
@@ -485,6 +493,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     try {
       final data = await app.api.getDashboard();
+      if (data.containsKey('vpn_enabled')) {
+        app.setVpnEnabled(data['vpn_enabled'] != false);
+      }
       if (data['is_admin'] == true) {
         await app.setIsAdmin(true);
       } else if (data['is_admin'] == false && (app.api.adminToken == null || app.api.adminToken!.isEmpty)) {
@@ -581,13 +592,23 @@ class _HomeScreenState extends State<HomeScreen> {
           }();
 
     final tiles = <_ServiceTileData>[
-      _ServiceTileData(
-        label: app.vpnEnabled ? 'قندشکن' : 'سرویس من',
-        icon: app.vpnEnabled ? Icons.shield_rounded : Icons.inventory_2_rounded,
-        color: const Color(0xFF3B82F6),
-        customLogo: KaraModuleLogo.vpn(size: 46, showBorderGlow: true),
-        onTap: () => _goTab(1),
-      ),
+      if (app.vpnEnabled)
+        _ServiceTileData(
+          label: 'قندشکن',
+          icon: Icons.shield_rounded,
+          color: const Color(0xFF3B82F6),
+          customLogo: KaraModuleLogo.vpn(size: 46, showBorderGlow: true),
+          onTap: () => _goTab(1),
+        )
+      else
+        _ServiceTileData(
+          label: 'سرویس‌های من',
+          icon: Icons.inventory_2_rounded,
+          color: const Color(0xFF2563EB),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const MyServicesScreen()),
+          ),
+        ),
       _ServiceTileData(
         label: 'مولتی‌مدیا',
         icon: Icons.movie_creation_rounded,
@@ -1338,6 +1359,11 @@ class _PromoBanner {
   final String actionTarget;
   final String badge;
   final String style;
+  final String mediaUrl;
+  final String mediaType;
+  final String mediaFit;
+  final String mediaAnim;
+  final double mediaOpacity;
 
   const _PromoBanner({
     required this.title,
@@ -1349,6 +1375,11 @@ class _PromoBanner {
     required this.actionTarget,
     this.badge = '',
     this.style = 'aurora',
+    this.mediaUrl = '',
+    this.mediaType = 'none',
+    this.mediaFit = 'smart_cover',
+    this.mediaAnim = 'ken_burns',
+    this.mediaOpacity = 0.78,
   });
 }
 
@@ -1421,6 +1452,15 @@ class _BannerCardState extends State<_BannerCard> with SingleTickerProviderState
             ),
             child: Stack(
               children: [
+                if (banner.mediaUrl.isNotEmpty && banner.mediaType != 'none')
+                  KaraBannerMediaLayer(
+                    url: context.read<AppProvider>().resolveMediaUrl(banner.mediaUrl),
+                    mediaType: banner.mediaType,
+                    fitMode: banner.mediaFit,
+                    animMode: banner.mediaAnim,
+                    opacity: banner.mediaOpacity,
+                    progress: _anim.value,
+                  ),
                 KaraBannerFxLayer(
                   style: banner.style,
                   progress: _anim.value,
@@ -1581,48 +1621,16 @@ class _SquircleTile extends StatelessWidget {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: tileBg,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0),
-                  ),
-                  boxShadow: isDark
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                ),
-                child: Center(
-                  child: data.customLogo ??
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [data.color, data.color.withValues(alpha: 0.72)],
-                            begin: Alignment.topRight,
-                            end: Alignment.bottomLeft,
-                          ),
-                          borderRadius: BorderRadius.circular(15),
-                          boxShadow: [
-                            BoxShadow(
-                              color: data.color.withValues(alpha: isDark ? 0.38 : 0.32),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Icon(data.icon, color: Colors.white, size: 24),
-                      ),
-                ),
+              KaraSquircleCover(
+                isDark: isDark,
+                size: 78,
+                child: data.customLogo ??
+                    KaraDuotoneIcon(
+                      icon: data.icon,
+                      color: data.color,
+                      size: 44,
+                      isDark: isDark,
+                    ),
               ),
               if (data.badge != null)
                 Positioned(
@@ -2414,7 +2422,17 @@ class _KaraGlobalSearchSheetState extends State<_KaraGlobalSearchSheet> {
                 '${p['description'] ?? ''}'.toLowerCase().contains(q))
             .toList();
 
-    const quickTags = ['هوش مصنوعی', 'دلار', 'اقامتگاه', 'قندشکن', 'کارا پی', 'مولتی‌مدیا'];
+    final quickTags = <(String label, IconData icon, Color color)>[
+      ('هوش مصنوعی', Icons.auto_awesome_rounded, const Color(0xFF7C3AED)),
+      ('دلار', Icons.currency_exchange_rounded, const Color(0xFFD97706)),
+      ('اقامتگاه', Icons.villa_rounded, const Color(0xFF0D9488)),
+      if (widget.vpnEnabled) ('قندشکن', Icons.shield_rounded, const Color(0xFF4F46E5)),
+      ('کارا پی', Icons.shopping_bag_rounded, const Color(0xFFE11D48)),
+      ('مولتی‌مدیا', Icons.play_circle_rounded, const Color(0xFFDB2777)),
+    ];
+    final isDark = c.isDark;
+    final tagSelectedAny = quickTags.any((t) => t.$1.toLowerCase() == q);
+    final showSuggestions = q.isEmpty || tagSelectedAny;
 
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
@@ -2472,33 +2490,209 @@ class _KaraGlobalSearchSheetState extends State<_KaraGlobalSearchSheet> {
               ],
             ),
           ),
-          if (q.isEmpty)
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: quickTags
-                    .map((tg) => GestureDetector(
-                          onTap: () {
-                            _ctrl.text = tg;
-                            setState(() {});
-                          },
-                          child: Container(
-                            margin: const EdgeInsets.only(left: 7),
-                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFF6B00).withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(99),
-                              border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.25)),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: !showSuggestions
+                ? const SizedBox.shrink()
+                : Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: isDark
+                            ? [
+                                c.surface,
+                                c.card,
+                              ]
+                            : [
+                                const Color(0xFFF8FAFC),
+                                Colors.white,
+                              ],
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: isDark
+                            ? c.cardBorder
+                            : const Color(0xFFE2E8F0),
+                        width: 1.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFFFF6B00), Color(0xFFF59E0B)],
+                                ),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: const Icon(
+                                Icons.bolt_rounded,
+                                color: Colors.white,
+                                size: 14,
+                              ),
                             ),
-                            child: Text(tg, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, fontWeight: FontWeight.w800, color: Color(0xFFEA580C))),
-                          ),
-                        ))
-                    .toList(),
-              ),
-            ),
-          const SizedBox(height: 8),
+                            const SizedBox(width: 7),
+                            Text(
+                              'پیشنهادهای سریع',
+                              style: TextStyle(
+                                fontFamily: 'Shabnam',
+                                fontSize: 11.4,
+                                fontWeight: FontWeight.w800,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF6B00).withValues(alpha: isDark ? 0.20 : 0.10),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: const Color(0xFFFF6B00).withValues(alpha: 0.24),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Text(
+                                '${faFormatInt(quickTags.length)} بخش',
+                                style: TextStyle(
+                                  fontFamily: 'Shabnam',
+                                  fontSize: 9.8,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark ? const Color(0xFFFDBA74) : const Color(0xFFEA580C),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 9),
+                        Wrap(
+                          spacing: 7,
+                          runSpacing: 7,
+                          children: [
+                            for (int i = 0; i < quickTags.length; i++)
+                              Builder(builder: (context) {
+                                final item = quickTags[i];
+                                final tg = item.$1;
+                                final icon = item.$2;
+                                final accent = item.$3;
+                                final active = q == tg.toLowerCase();
+                                return Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      if (active) {
+                                        _ctrl.clear();
+                                      } else {
+                                        _ctrl.value = TextEditingValue(
+                                          text: tg,
+                                          selection: TextSelection.collapsed(offset: tg.length),
+                                        );
+                                      }
+                                      setState(() {});
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 220),
+                                      curve: Curves.easeOutCubic,
+                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        gradient: active
+                                            ? LinearGradient(
+                                                begin: Alignment.topRight,
+                                                end: Alignment.bottomLeft,
+                                                colors: [
+                                                  accent,
+                                                  accent.withValues(alpha: 0.82),
+                                                ],
+                                              )
+                                            : null,
+                                        color: active
+                                            ? null
+                                            : (isDark
+                                                ? accent.withValues(alpha: 0.14)
+                                                : Colors.white),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: active
+                                              ? accent
+                                              : accent.withValues(alpha: isDark ? 0.34 : 0.24),
+                                          width: active ? 1.2 : 0.95,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: accent.withValues(alpha: active ? 0.30 : (isDark ? 0.10 : 0.06)),
+                                            blurRadius: active ? 10 : 5,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          AnimatedContainer(
+                                            duration: const Duration(milliseconds: 220),
+                                            width: 21,
+                                            height: 21,
+                                            decoration: BoxDecoration(
+                                              color: active
+                                                  ? Colors.white.withValues(alpha: 0.24)
+                                                  : accent.withValues(alpha: isDark ? 0.24 : 0.12),
+                                              borderRadius: BorderRadius.circular(7),
+                                            ),
+                                            child: Icon(
+                                              icon,
+                                              size: 13,
+                                              color: active ? Colors.white : accent,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            tg,
+                                            style: TextStyle(
+                                              fontFamily: 'Shabnam',
+                                              fontSize: 10.9,
+                                              fontWeight: FontWeight.w800,
+                                              color: active ? Colors.white : c.textPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                    .animate(delay: (35 * i).ms)
+                                    .fadeIn(duration: 240.ms)
+                                    .scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1), curve: Curves.easeOutBack);
+                              }),
+                          ],
+                        ),
+                      ],
+                    ),
+                  )
+                    .animate()
+                    .fadeIn(duration: 260.ms)
+                    .slideY(begin: -0.04, end: 0, curve: Curves.easeOutCubic),
+          ),
+          const SizedBox(height: 6),
           Divider(height: 1, color: c.cardBorder),
           Flexible(
             child: ListView(

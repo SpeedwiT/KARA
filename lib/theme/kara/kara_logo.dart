@@ -2,22 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// The KARA mark: a geometric "K" built from three angular shards.
+/// The KARA mark: a sleek geometric monogram fusing Latin "K" and Persian "ک" (کارا).
 ///
-/// It is drawn with a painter rather than shipped as a bitmap, so it stays sharp at every
-/// size and can be recoloured for the light and the dark theme.
-///
-/// The geometry is the same as the brand files (`docs/logo.svg`, `docs/icon.svg`) and as
-/// the launcher icon, so the mark looks the same everywhere it appears.
+/// Drawn with a [CustomPainter] so it stays razor-sharp at every size and adapts cleanly
+/// to light, dark, and glass surfaces. Matches `branding/icon.svg` and the app launcher icon.
 class KaraLogo extends StatelessWidget {
-  /// The side of the badge (the square that holds the mark). The mark itself is 62% of it.
+  /// The side of the badge (the square that holds the mark).
   final double size;
 
-  /// `badge` — the app icon look: a gradient rounded square with the mark inside it.
-  /// `mark` — the bare shards, for headers and list rows.
+  /// `badge` — the app icon look: a matte obsidian rounded square with the gradient mark inside.
+  /// `mark` — the bare K + ک monogram, for headers and list rows.
   final KaraLogoVariant variant;
 
-  /// Draws the mark in white instead of the brand orange, for a dark background.
+  /// Draws the mark in white instead of the brand gradient, for a dark or glassy background.
   final bool glass;
 
   const KaraLogo({
@@ -41,22 +38,20 @@ class KaraLogo extends StatelessWidget {
 
 enum KaraLogoVariant { badge, mark }
 
-/// Paints the KARA "K" — three shards that read as a letterform but stay geometric.
+/// Paints the KARA "K + ک" monogram — clean geometric fusion representing speed & Kara (کارا).
 class KaraLogoPainter extends CustomPainter {
   final KaraLogoVariant variant;
 
-  /// When true the shards are drawn in white, for a dark or glassy background.
+  /// When true the monogram is drawn in white, for a dark or glassy background.
   final bool glass;
 
   KaraLogoPainter({required this.variant, this.glass = false});
 
-  static const _orange = Color(0xFFFF6B00);
-  static const _orangeLight = Color(0xFFFFA04D);
-  static const _orangeDeep = Color(0xFFD94E04);
-
-  /// The ink colour of the mark inside the badge. The mark is dark on the orange badge,
-  /// the same way the launcher icon and the brand files are.
-  static const _ink = Color(0xFF0B0E14);
+  static const _gradColors = [
+    Color(0xFFFF8C1A),
+    Color(0xFFFF6A24),
+    Color(0xFFFF3B64),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -64,79 +59,95 @@ class KaraLogoPainter extends CustomPainter {
 
     if (variant == KaraLogoVariant.badge) {
       _paintBadge(canvas, s);
-      // The mark sits in the middle of the badge, in ink so it reads against the orange.
       final side = s * 0.62;
       canvas.save();
       canvas.translate((s - side) / 2, (s - side) / 2);
-      _paintMark(canvas, side, const [_ink, _ink, _ink]);
+      _paintMark(canvas, side, useWhite: glass);
       canvas.restore();
       return;
     }
 
-    _paintMark(canvas, s, glass ? const [Colors.white, Colors.white, Colors.white] : const [_orangeDeep, _orangeLight, _orange]);
+    _paintMark(canvas, s, useWhite: glass);
   }
 
   void _paintBadge(Canvas canvas, double s) {
     final rect = Offset.zero & Size(s, s);
-    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(s * 0.28));
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(s * 0.25));
     canvas.drawRRect(
       rrect,
       Paint()
         ..shader = const LinearGradient(
-          colors: [Color(0xFFFF8A3D), _orange, Color(0xFFE25500)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
+          colors: [Color(0xFF1F222B), Color(0xFF13151B), Color(0xFF0C0E12)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ).createShader(rect),
     );
-    // A soft highlight along the top edge gives the badge a lit, dimensional look.
-    canvas.save();
-    canvas.clipRRect(rrect);
+    // Subtle hairline inner rim matching the matte obsidian app icon aesthetic.
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(-s * 0.2, -s * 0.9, s * 1.4, s * 1.4),
-        Radius.circular(s * 0.4),
-      ),
+      rrect.deflate(s * 0.008),
       Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.8, s * 0.016)
         ..shader = LinearGradient(
           colors: [
             Colors.white.withValues(alpha: 0.22),
-            Colors.white.withValues(alpha: 0.0),
+            Colors.white.withValues(alpha: 0.05),
           ],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-        ).createShader(Rect.fromLTWH(0, 0, s, s)),
+        ).createShader(rect),
     );
-    canvas.restore();
   }
 
-  /// The three shards, in a box of side [m]. [tones] gives each shard its colour.
-  void _paintMark(Canvas canvas, double m, List<Color> tones) {
-    // The stem — a vertical bar.
-    final stem = Path()
-      ..moveTo(m * 0.0, m * 0.0)
-      ..lineTo(m * 0.30, m * 0.0)
-      ..lineTo(m * 0.30, m * 1.0)
-      ..lineTo(m * 0.0, m * 1.0)
-      ..close();
-    canvas.drawPath(stem, Paint()..color = tones[0]);
+  /// Draws the fused Latin "K" + Persian "ک" monogram inside a square of side [m].
+  void _paintMark(Canvas canvas, double m, {required bool useWhite}) {
+    double px(double v) => m * (v / 100.0);
 
-    // The upper arm — a diagonal shard running up to the right.
-    final upper = Path()
-      ..moveTo(m * 0.32, m * 0.5)
-      ..lineTo(m * 0.80, m * 0.0)
-      ..lineTo(m * 1.0, m * 0.0)
-      ..lineTo(m * 0.52, m * 0.5)
+    // 1. Latin "K" on the left side.
+    final kPath = Path()
+      ..moveTo(px(8), px(10))
+      ..lineTo(px(23), px(10))
+      ..lineTo(px(23), px(40))
+      ..lineTo(px(54), px(10))
+      ..lineTo(px(70), px(10))
+      ..lineTo(px(35.5), px(44.5))
+      ..lineTo(px(62), px(71))
+      ..lineTo(px(46), px(71))
+      ..lineTo(px(23.5), px(48.5))
+      ..lineTo(px(8), px(71))
       ..close();
-    canvas.drawPath(upper, Paint()..color = tones[1]);
 
-    // The lower arm — the mirror of it, running down to the right.
-    final lower = Path()
-      ..moveTo(m * 0.32, m * 0.5)
-      ..lineTo(m * 0.80, m * 1.0)
-      ..lineTo(m * 1.0, m * 1.0)
-      ..lineTo(m * 0.52, m * 0.5)
+    // 2. Persian "ک" wrapping seamlessly around the right & bottom baseline.
+    final kafPath = Path()
+      ..moveTo(px(81), px(10))
+      ..lineTo(px(93), px(10))
+      ..lineTo(px(60.5), px(43))
+      ..lineTo(px(79), px(62))
+      ..quadraticBezierTo(px(90), px(73), px(85), px(82.5))
+      ..quadraticBezierTo(px(80), px(90), px(67), px(90))
+      ..lineTo(px(6), px(90))
+      ..lineTo(px(17), px(78.5))
+      ..lineTo(px(66), px(78.5))
+      ..quadraticBezierTo(px(73.5), px(78.5), px(75), px(74))
+      ..quadraticBezierTo(px(76.5), px(69.5), px(70), px(63))
+      ..lineTo(px(49.5), px(42.5))
+      ..quadraticBezierTo(px(45), px(38), px(50), px(33))
       ..close();
-    canvas.drawPath(lower, Paint()..color = tones[2]);
+
+    final Paint paint;
+    if (useWhite) {
+      paint = Paint()..color = Colors.white;
+    } else {
+      paint = Paint()
+        ..shader = const LinearGradient(
+          colors: _gradColors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(Rect.fromLTWH(0, 0, m, m));
+    }
+
+    canvas.drawPath(kPath, paint);
+    canvas.drawPath(kafPath, paint);
   }
 
   @override

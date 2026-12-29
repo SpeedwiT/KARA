@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../widgets/kara_dest_card_box.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_saved_card_picker.dart';
 
@@ -597,6 +598,7 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
     final cardNumber = card != null ? (card['card_number']?.toString() ?? '') : '';
     final bankName = card != null ? (card['bank_name']?.toString() ?? '') : '';
     final holderName = card != null ? (card['holder_name']?.toString() ?? '') : '';
+    final sheba = card != null ? (card['sheba']?.toString() ?? '') : '';
     final bankLabel = [bankName, holderName].where((s) => s.isNotEmpty).join(' — ');
     showModalBottomSheet(
       context: context,
@@ -608,6 +610,9 @@ class _WalletScreenState extends State<WalletScreen> with WidgetsBindingObserver
         gateways: available,
         cardNumber: cardNumber.isNotEmpty ? cardNumber : _destinationCard,
         bankLabel: bankLabel.isNotEmpty ? bankLabel : _destinationBank,
+        bankName: bankName,
+        holderName: holderName,
+        sheba: sheba,
       ),
     ).then((_) {
       if (mounted) _loadWallet();
@@ -1833,12 +1838,18 @@ class _DepositSheet extends StatefulWidget {
   final List<_Gateway> gateways;
   final String cardNumber;
   final String bankLabel;
+  final String bankName;
+  final String holderName;
+  final String sheba;
 
   const _DepositSheet({
     required this.initialMethod,
     required this.gateways,
     required this.cardNumber,
     required this.bankLabel,
+    this.bankName = '',
+    this.holderName = '',
+    this.sheba = '',
   });
 
   @override
@@ -2543,62 +2554,19 @@ class _DepositSheetState extends State<_DepositSheet> {
 
   Widget _buildCard(KaraColors c) {
     final amount = _amount;
+    final splitLabel = widget.bankLabel.split('—').map((e) => e.trim()).toList();
+    final effBank = widget.bankName.trim().isNotEmpty ? widget.bankName.trim() : (splitLabel.isNotEmpty ? splitLabel.first : '');
+    final effHolder = widget.holderName.trim().isNotEmpty ? widget.holderName.trim() : (splitLabel.length > 1 ? splitLabel.sublist(1).join(' — ') : '');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: c.cardBorder),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('شماره کارت مقصد', style: TextStyle(color: c.textSecondary, fontSize: 11, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Text(
-                        _formatCardDash(widget.cardNumber),
-                        textAlign: TextAlign.right,
-                        style: TextStyle(color: c.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1.0, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => _copy(widget.cardNumber.replaceAll(RegExp(r'[^0-9]'), ''), 'شماره کارت'),
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: c.glass,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: c.cardBorder),
-                      ),
-                      child: Icon(Icons.copy_rounded, size: 16, color: c.primary),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(widget.bankLabel, style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('مبلغ قابل واریز', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'])),
-                  Text(
-                    amount == null ? '—' : '${_toman(amount)} تومان',
-                    style: TextStyle(color: c.success, fontSize: 13.5, fontWeight: FontWeight.bold, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        KaraDestCardBox(
+          cardNumber: widget.cardNumber,
+          bankName: effBank,
+          holderName: effHolder,
+          sheba: widget.sheba,
+          payableLabel: amount == null ? null : '${_toman(amount)} تومان',
+          caption: 'شماره کارت مقصد کارا',
         ),
         const SizedBox(height: 12),
         Container(

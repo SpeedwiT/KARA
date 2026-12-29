@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +11,7 @@ import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_banner_fx.dart';
+import '../../widgets/kara_dest_card_box.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_saved_card_picker.dart';
 
@@ -37,12 +40,15 @@ class _MediaScreenState extends State<MediaScreen> {
   List<Map<String, dynamic>> _cards = [];
   int _monthlyPrice = 0;
   String _selectedCat = 'all';
+  String _selectedSubCat = 'all';
+  String _selectedSeason = 'all';
   String _query = '';
   final TextEditingController _searchCtrl = TextEditingController();
   final Set<String> _liked = {};
   final Set<String> _saved = {};
 
   List<Map<String, dynamic>> _cats = [];
+  List<Map<String, dynamic>> _seasons = [];
   List<Map<String, dynamic>> _items = [];
   List<Map<String, dynamic>> _plans = [];
 
@@ -59,11 +65,7 @@ class _MediaScreenState extends State<MediaScreen> {
   }
 
   String _resolveUrl(String raw) {
-    final u = raw.trim();
-    if (u.isEmpty) return '';
-    if (u.startsWith('http://') || u.startsWith('https://')) return u;
-    final base = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
-    return u.startsWith('/') ? '$base$u' : '$base/$u';
+    return context.read<AppProvider>().resolveMediaUrl(raw);
   }
 
   Future<void> _load() async {
@@ -86,10 +88,12 @@ class _MediaScreenState extends State<MediaScreen> {
       } catch (_) {}
       if (!mounted) return;
       final rawCats = (cRes['items'] as List?) ?? (cRes['categories'] as List?) ?? const [];
+      final rawSeasons = (cRes['seasons'] as List?) ?? const [];
       final rawItems = (iRes['items'] as List?) ?? const [];
       final rawPlans = (cRes['plans'] as List?) ?? const [];
       setState(() {
         _cats = rawCats.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _seasons = rawSeasons.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _items = rawItems.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _plans = rawPlans.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _globalFree = cRes['global_free'] == true;
@@ -453,96 +457,7 @@ class _MediaScreenState extends State<MediaScreen> {
                                 ),
                                 if (selGateway == 'card' && card != null) ...[
                                   const SizedBox(height: 12),
-                                  Container(
-                                    padding: const EdgeInsets.all(15),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(colors: [Color(0xFF0C4A6E), Color(0xFF0F172A)], begin: Alignment.topRight, end: Alignment.bottomLeft),
-                                      borderRadius: BorderRadius.circular(18),
-                                      border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4)),
-                                      boxShadow: [BoxShadow(color: const Color(0xFF0284C7).withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 6))],
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.account_balance_rounded, color: Color(0xFF7DD3FC), size: 16),
-                                            const SizedBox(width: 6),
-                                            Text('${card['bank_name'] ?? 'کارت بانکی'}', style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF7DD3FC), fontSize: 11.2, fontWeight: FontWeight.w900)),
-                                            const Spacer(),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: Colors.white.withValues(alpha: 0.1),
-                                                borderRadius: BorderRadius.circular(99),
-                                                border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-                                              ),
-                                              child: Text(
-                                                '${card['holder_name'] ?? card['holder'] ?? ''}',
-                                                style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.6, fontWeight: FontWeight.w800),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 16),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.28),
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                                          ),
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child: Text(
-                                              fmtCard('${card['card_number'] ?? ''}'),
-                                              textDirection: TextDirection.ltr,
-                                              style: const TextStyle(
-                                                fontFamily: 'Poppins',
-                                                color: Colors.white,
-                                                fontSize: 17,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 1.4,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Row(
-                                          children: [
-                                            Text(
-                                              'شماره کارت مقصد کارا',
-                                              style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.6), fontSize: 10),
-                                            ),
-                                            const Spacer(),
-                                            GestureDetector(
-                                              onTap: () {
-                                                HapticFeedback.selectionClick();
-                                                Clipboard.setData(ClipboardData(text: '${card['card_number'] ?? ''}'));
-                                                karaToast(context, 'شماره کارت کپی شد');
-                                              },
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.28),
-                                                  borderRadius: BorderRadius.circular(10),
-                                                  border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.55)),
-                                                ),
-                                                child: const Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Icon(Icons.copy_rounded, color: Colors.white, size: 13.5),
-                                                    SizedBox(width: 5),
-                                                    Text('کپی شماره کارت', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.4, fontWeight: FontWeight.w900)),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                  KaraDestCardBox.fromMap(card),
                                   const SizedBox(height: 10),
                                   KaraSavedCardPicker(
                                     controller: payerCardCtrl,
@@ -1277,11 +1192,26 @@ class _MediaScreenState extends State<MediaScreen> {
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    final rootCats = _cats.where((cat) => '${cat['parent_id'] ?? ''}'.trim().isEmpty).toList();
+    final subCats = _selectedCat == 'all'
+        ? const <Map<String, dynamic>>[]
+        : _cats.where((cat) => '${cat['parent_id'] ?? ''}'.trim() == _selectedCat).toList();
+    final allowedCatIds = _selectedSubCat != 'all'
+        ? {_selectedSubCat}
+        : (_selectedCat == 'all'
+            ? null
+            : {_selectedCat, ...subCats.map((s) => '${s['id']}')});
+    final visibleSeasons = _seasons.where((s) {
+      if (allowedCatIds == null) return true;
+      return allowedCatIds.contains('${s['category_id'] ?? ''}');
+    }).toList();
+
     final filtered = _items.where((it) {
-      final catOk = _selectedCat == 'all' || '${it['category_id']}' == _selectedCat;
+      final catOk = allowedCatIds == null || allowedCatIds.contains('${it['category_id']}');
+      final seasonOk = _selectedSeason == 'all' || '${it['season_id'] ?? ''}' == _selectedSeason;
       final q = _query.trim();
       final qOk = q.isEmpty || '${it['title'] ?? ''}'.contains(q) || '${it['desc'] ?? ''}'.contains(q);
-      return catOk && qOk;
+      return catOk && seasonOk && qOk;
     }).toList();
 
     return Directionality(
@@ -1310,7 +1240,7 @@ class _MediaScreenState extends State<MediaScreen> {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 36),
             children: [
-              // Instagram Story-Style Category Bar
+              // Instagram Story-Style Root Category Bar (with cover photos!)
               Container(
                 color: c.card,
                 padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
@@ -1321,15 +1251,104 @@ class _MediaScreenState extends State<MediaScreen> {
                     physics: const BouncingScrollPhysics(),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     children: [
-                      _storyCircle(c, 'همه', Icons.grid_view_rounded, _selectedCat == 'all', () => setState(() => _selectedCat = 'all')),
-                      ..._cats.map((cat) {
+                      _storyCircle(
+                        c,
+                        'همه',
+                        Icons.grid_view_rounded,
+                        _selectedCat == 'all',
+                        () => setState(() {
+                          _selectedCat = 'all';
+                          _selectedSubCat = 'all';
+                          _selectedSeason = 'all';
+                        }),
+                      ),
+                      ...rootCats.map((cat) {
                         final id = '${cat['id']}';
-                        return _storyCircle(c, '${cat['title']}', Icons.video_collection_rounded, _selectedCat == id, () => setState(() => _selectedCat = id));
+                        final cover = _resolveUrl('${cat['cover_url'] ?? ''}');
+                        return _storyCircle(
+                          c,
+                          '${cat['title']}',
+                          Icons.video_collection_rounded,
+                          _selectedCat == id,
+                          () => setState(() {
+                            _selectedCat = id;
+                            _selectedSubCat = 'all';
+                            _selectedSeason = 'all';
+                          }),
+                          coverUrl: cover,
+                        );
                       }),
                     ],
                   ),
                 ),
               ),
+              if (subCats.isNotEmpty)
+                Container(
+                  color: c.card,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _subPill(c, 'همه زیردسته‌ها', _selectedSubCat == 'all', () => setState(() {
+                          _selectedSubCat = 'all';
+                          _selectedSeason = 'all';
+                        })),
+                        ...subCats.map((sub) {
+                          final sid = '${sub['id']}';
+                          return _subPill(c, '${sub['title']}', _selectedSubCat == sid, () => setState(() {
+                            _selectedSubCat = sid;
+                            _selectedSeason = 'all';
+                          }));
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
+              if (visibleSeasons.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.3)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.layers_rounded, size: 15, color: Color(0xFF7C3AED)),
+                          const SizedBox(width: 5),
+                          Text('فصل‌های سریال / مجموعه', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        child: Row(
+                          children: [
+                            _subPill(c, 'همه فصل‌ها', _selectedSeason == 'all', () => setState(() => _selectedSeason = 'all'), accent: const Color(0xFF7C3AED)),
+                            ...visibleSeasons.map((s) {
+                              final sid = '${s['id']}';
+                              final epCnt = int.tryParse('${s['episodes_count'] ?? 0}') ?? 0;
+                              return _subPill(
+                                c,
+                                '${s['title']} (${faFormatInt(epCnt)})',
+                                _selectedSeason == sid,
+                                () => setState(() => _selectedSeason = sid),
+                                accent: const Color(0xFF7C3AED),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Divider(height: 1, color: c.cardBorder),
 
               // Sleek Animated Smart Search Bar
@@ -1498,7 +1517,36 @@ class _MediaScreenState extends State<MediaScreen> {
     );
   }
 
-  Widget _storyCircle(KaraColors c, String label, IconData icon, bool sel, VoidCallback onTap) {
+  Widget _subPill(KaraColors c, String label, bool sel, VoidCallback onTap, {Color accent = _igPink}) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        margin: const EdgeInsets.only(left: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+        decoration: BoxDecoration(
+          color: sel ? accent : c.surface,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: sel ? accent : c.cardBorder),
+          boxShadow: sel ? [BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 8, offset: const Offset(0, 2))] : const [],
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Shabnam',
+            fontSize: 10.6,
+            fontWeight: sel ? FontWeight.w900 : FontWeight.w700,
+            color: sel ? Colors.white : c.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _storyCircle(KaraColors c, String label, IconData icon, bool sel, VoidCallback onTap, {String coverUrl = ''}) {
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
@@ -1534,7 +1582,11 @@ class _MediaScreenState extends State<MediaScreen> {
                     color: c.surface,
                     border: Border.all(color: c.card, width: 2.2),
                   ),
-                  child: Icon(icon, color: sel ? _igPink : c.textSecondary, size: 25),
+                  child: ClipOval(
+                    child: coverUrl.isNotEmpty
+                        ? Image.network(coverUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(icon, color: sel ? _igPink : c.textSecondary, size: 25))
+                        : Icon(icon, color: sel ? _igPink : c.textSecondary, size: 25),
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
@@ -1566,6 +1618,12 @@ class _MediaScreenState extends State<MediaScreen> {
     final thumb = _resolveUrl('${it['thumb_url'] ?? ''}');
     final duration = '${it['duration'] ?? ''}'.trim();
     final caption = '${it['desc'] ?? ''}'.trim();
+    final seasonId = '${it['season_id'] ?? ''}'.trim();
+    final epNum = int.tryParse('${it['episode_number'] ?? 0}') ?? 0;
+    final seasonHit = seasonId.isEmpty ? null : _seasons.where((s) => '${s['id']}' == seasonId).firstOrNull;
+    final subHeader = seasonHit != null
+        ? '${seasonHit['title']}${epNum > 0 ? ' • قسمت ${faFormatInt(epNum)}' : ''}'
+        : _catTitle('${it['category_id']}');
 
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
@@ -1594,7 +1652,7 @@ class _MediaScreenState extends State<MediaScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('${it['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                      Text(_catTitle('${it['category_id']}'), style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary)),
+                      Text(subHeader, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: seasonHit != null ? const Color(0xFF7C3AED) : c.textSecondary, fontWeight: seasonHit != null ? FontWeight.w800 : FontWeight.w500)),
                     ],
                   ),
                 ),
@@ -1735,6 +1793,23 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
   bool _error = false;
   bool _showControls = true;
   bool _muted = false;
+  bool _usedFallback = false;
+  double _speed = 1.0;
+  double? _scrubMs;
+  Duration _lastPos = Duration.zero;
+  Timer? _hideTimer;
+  String? _skipBadge;
+  Timer? _skipTimer;
+
+  static const _speeds = <double>[1.0, 1.25, 1.5, 2.0];
+
+  String _streamUrl(String raw) {
+    final m = RegExp(r'^(https?://[^/]+)?/static/uploads/virtual/([a-zA-Z0-9._-]+\.(mp4|mov|m4v|webm))$', caseSensitive: false).firstMatch(raw.trim());
+    if (m == null) return raw;
+    final origin = m.group(1) ?? '';
+    final fname = m.group(2)!;
+    return '$origin/api/media/stream/$fname';
+  }
 
   @override
   void initState() {
@@ -1742,37 +1817,105 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
     _initPlayer();
   }
 
-  Future<void> _initPlayer() async {
+  void _scheduleAutoHide() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(milliseconds: 3200), () {
+      final ctrl = _ctrl;
+      if (!mounted || ctrl == null || _scrubMs != null) return;
+      if (ctrl.value.isPlaying && !ctrl.value.isBuffering && _showControls) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _revealControls({bool autoHide = true}) {
+    if (!_showControls && mounted) {
+      setState(() => _showControls = true);
+    }
+    if (autoHide) _scheduleAutoHide();
+  }
+
+  void _showSkip(String label) {
+    _skipTimer?.cancel();
+    setState(() => _skipBadge = label);
+    _skipTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted) setState(() => _skipBadge = null);
+    });
+  }
+
+  Future<void> _seekBy(int deltaSeconds) async {
+    final ctrl = _ctrl;
+    if (ctrl == null || !_ready) return;
+    final cur = ctrl.value.position;
+    final dur = ctrl.value.duration;
+    var next = cur + Duration(seconds: deltaSeconds);
+    if (next < Duration.zero) next = Duration.zero;
+    if (dur > Duration.zero && next > dur) next = dur;
+    await ctrl.seekTo(next);
+    _showSkip(deltaSeconds > 0 ? '+${deltaSeconds}s' : '${deltaSeconds}s');
+    _scheduleAutoHide();
+  }
+
+  Future<void> _cycleSpeed() async {
+    final ctrl = _ctrl;
+    if (ctrl == null || !_ready) return;
+    final idx = _speeds.indexOf(_speed);
+    final next = _speeds[(idx + 1) % _speeds.length];
+    _speed = next;
+    await ctrl.setPlaybackSpeed(next);
+    if (mounted) setState(() {});
+    _scheduleAutoHide();
+  }
+
+  Future<void> _initPlayer({bool fallback = false}) async {
+    _hideTimer?.cancel();
+    if (_ctrl != null && _ctrl!.value.isInitialized) {
+      _lastPos = _ctrl!.value.position;
+    }
     setState(() {
       _ready = false;
       _error = false;
+      _showControls = true;
     });
-    final uri = Uri.tryParse(widget.url);
+    final targetStr = fallback ? widget.url : _streamUrl(widget.url);
+    final uri = Uri.tryParse(targetStr);
     if (uri == null) {
       if (mounted) setState(() => _error = true);
       return;
     }
     try {
       final old = _ctrl;
-      final ctrl = VideoPlayerController.networkUrl(uri);
+      final ctrl = VideoPlayerController.networkUrl(
+        uri,
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
+      );
       _ctrl = ctrl;
       await old?.dispose();
       await ctrl.initialize();
-      ctrl.addListener(_onTick);
+      if (_lastPos > Duration.zero && (ctrl.value.duration == Duration.zero || _lastPos < ctrl.value.duration)) {
+        await ctrl.seekTo(_lastPos);
+      }
+      if (_muted) await ctrl.setVolume(0);
+      if (_speed != 1.0) await ctrl.setPlaybackSpeed(_speed);
       await ctrl.play();
-      if (mounted) setState(() => _ready = true);
+      if (mounted) {
+        setState(() => _ready = true);
+        _scheduleAutoHide();
+      }
     } catch (_) {
+      if (!fallback && !_usedFallback && targetStr != widget.url) {
+        _usedFallback = true;
+        await _initPlayer(fallback: true);
+        return;
+      }
       if (mounted) setState(() => _error = true);
     }
   }
 
-  void _onTick() {
-    if (mounted) setState(() {});
-  }
-
   @override
   void dispose() {
-    _ctrl?.removeListener(_onTick);
+    _hideTimer?.cancel();
+    _skipTimer?.cancel();
     _ctrl?.dispose();
     super.dispose();
   }
@@ -1786,9 +1929,17 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
+  double _bufferedFraction(VideoPlayerValue val, double durMs) {
+    if (durMs <= 0 || val.buffered.isEmpty) return 0;
+    final maxEnd = val.buffered.fold<int>(0, (prev, r) => r.end.inMilliseconds > prev ? r.end.inMilliseconds : prev);
+    return (maxEnd / durMs).clamp(0.0, 1.0);
+  }
+
   void _openFullscreen() {
     final ctrl = _ctrl;
     if (ctrl == null || !_ready) return;
+    _hideTimer?.cancel();
+    double? fsScrub;
     showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -1797,101 +1948,147 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
       pageBuilder: (ctx, _, __) => Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
-          child: StatefulBuilder(
-            builder: (ctx, setFs) => Stack(
-              children: [
-                Center(
-                  child: AspectRatio(
-                    aspectRatio: ctrl.value.aspectRatio > 0 ? ctrl.value.aspectRatio : 16 / 9,
-                    child: VideoPlayer(ctrl),
-                  ),
-                ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  left: 8,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+          child: ValueListenableBuilder<VideoPlayerValue>(
+            valueListenable: ctrl,
+            builder: (ctx, val, _) {
+              final durMs = (val.duration.inMilliseconds > 0 ? val.duration.inMilliseconds : 1).toDouble();
+              final posMs = (fsScrub ?? val.position.inMilliseconds.toDouble()).clamp(0.0, durMs);
+              final bufFrac = _bufferedFraction(val, durMs);
+              return StatefulBuilder(
+                builder: (ctx, setFs) => Stack(
+                  children: [
+                    Center(
+                      child: AspectRatio(
+                        aspectRatio: val.aspectRatio > 0 ? val.aspectRatio : 16 / 9,
+                        child: RepaintBoundary(child: VideoPlayer(ctrl)),
                       ),
-                      Expanded(
-                        child: Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  bottom: 18,
-                  left: 16,
-                  right: 16,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white12),
                     ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          icon: Icon(ctrl.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 26),
-                          onPressed: () {
-                            ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
-                            setFs(() {});
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderTheme.of(ctx).copyWith(
-                              trackHeight: 3,
-                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                            ),
-                            child: Slider(
-                              value: ctrl.value.position.inMilliseconds.toDouble().clamp(0, (ctrl.value.duration.inMilliseconds > 0 ? ctrl.value.duration.inMilliseconds : 1).toDouble()),
-                              max: (ctrl.value.duration.inMilliseconds > 0 ? ctrl.value.duration.inMilliseconds : 1).toDouble(),
-                              activeColor: const Color(0xFFE1306C),
-                              inactiveColor: Colors.white24,
-                              onChanged: (v) {
-                                ctrl.seekTo(Duration(milliseconds: v.round()));
-                                setFs(() {});
-                              },
-                            ),
+                    if (val.isBuffering && !val.isCompleted)
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFFE1306C))),
+                              SizedBox(width: 8),
+                              Text('در حال بافر...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11)),
+                            ],
                           ),
                         ),
-                        Text(
-                          '${_fmt(ctrl.value.position)} / ${_fmt(ctrl.value.duration)}',
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(fontFamily: 'Poppins', color: Colors.white70, fontSize: 10),
-                        ),
-                      ],
+                      ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      left: 8,
+                      child: Row(
+                        children: [
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                          ),
+                          Expanded(
+                            child: Text(
+                              widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      bottom: 18,
+                      left: 16,
+                      right: 16,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.70),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              icon: Icon(val.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 26),
+                              onPressed: () {
+                                val.isPlaying ? ctrl.pause() : ctrl.play();
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Stack(
+                                alignment: Alignment.centerLeft,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(2),
+                                      child: LinearProgressIndicator(
+                                        value: bufFrac,
+                                        minHeight: 3,
+                                        backgroundColor: Colors.white12,
+                                        valueColor: const AlwaysStoppedAnimation<Color>(Colors.white38),
+                                      ),
+                                    ),
+                                  ),
+                                  SliderTheme(
+                                    data: SliderTheme.of(ctx).copyWith(
+                                      trackHeight: 3,
+                                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                      activeTrackColor: const Color(0xFFE1306C),
+                                      inactiveTrackColor: Colors.transparent,
+                                    ),
+                                    child: Slider(
+                                      value: posMs,
+                                      max: durMs,
+                                      activeColor: const Color(0xFFE1306C),
+                                      inactiveColor: Colors.transparent,
+                                      onChanged: (v) => setFs(() => fsScrub = v),
+                                      onChangeEnd: (v) {
+                                        fsScrub = null;
+                                        ctrl.seekTo(Duration(milliseconds: v.round()));
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              '${_fmt(Duration(milliseconds: posMs.round()))} / ${_fmt(val.duration)}',
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(fontFamily: 'Poppins', color: Colors.white70, fontSize: 10),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),
-    );
+    ).then((_) {
+      if (mounted) _scheduleAutoHide();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final ctrl = _ctrl;
-    final val = ctrl?.value;
-    final posMs = (val?.position.inMilliseconds ?? 0).toDouble();
-    final durMs = ((val?.duration.inMilliseconds ?? 0) > 0 ? val!.duration.inMilliseconds : 1).toDouble();
-    final ratio = (val != null && _ready && val.aspectRatio > 0) ? val.aspectRatio.clamp(0.75, 2.2) : 16 / 9;
+    final ratio = (ctrl != null && _ready && ctrl.value.aspectRatio > 0)
+        ? ctrl.value.aspectRatio.clamp(0.75, 2.2)
+        : 16 / 9;
 
     return Container(
       color: Colors.black,
@@ -1900,18 +2097,34 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () {
-            if (_ready) setState(() => _showControls = !_showControls);
+            if (!_ready) return;
+            if (_showControls) {
+              _hideTimer?.cancel();
+              setState(() => _showControls = false);
+            } else {
+              _revealControls();
+            }
+          },
+          onDoubleTapDown: (d) {
+            if (!_ready) return;
+            final w = context.size?.width ?? 360;
+            if (d.localPosition.dx < w / 2) {
+              _seekBy(-10);
+            } else {
+              _seekBy(10);
+            }
           },
           child: Stack(
             fit: StackFit.expand,
             children: [
+              // Isolated VideoPlayer surface — never rebuilt by position ticks!
               if (_ready && ctrl != null)
-                FittedBox(
-                  fit: BoxFit.contain,
-                  child: SizedBox(
-                    width: ctrl.value.size.width > 0 ? ctrl.value.size.width : 1280,
-                    height: ctrl.value.size.height > 0 ? ctrl.value.size.height : 720,
-                    child: VideoPlayer(ctrl),
+                RepaintBoundary(
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: ctrl.value.aspectRatio > 0 ? ctrl.value.aspectRatio : 16 / 9,
+                      child: VideoPlayer(ctrl),
+                    ),
                   ),
                 )
               else if (widget.thumbUrl.isNotEmpty)
@@ -1926,7 +2139,7 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                       children: [
                         SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 2.6, color: Color(0xFFE1306C))),
                         SizedBox(height: 8),
-                        Text('در حال بارگذاری ویدیو...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                        Text('در حال اتصال و آماده‌سازی پخش روان...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.8, fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),
@@ -1940,119 +2153,273 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.error_outline_rounded, color: Color(0xFFF87171), size: 34),
+                        const Icon(Icons.wifi_off_rounded, color: Color(0xFFF87171), size: 34),
                         const SizedBox(height: 8),
-                        const Text('پخش ویدیو ناموفق بود', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 8),
+                        const Text('ارتباط پخش ویدیو قطع شد', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        const Text('با تلاش مجدد از ادامه ویدیو پخش می‌شود', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.4)),
+                        const SizedBox(height: 10),
                         OutlinedButton.icon(
-                          onPressed: _initPlayer,
+                          onPressed: () => _initPlayer(fallback: _usedFallback),
                           style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white30)),
                           icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: const Text('تلاش مجدد', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11)),
+                          label: const Text('ادامه پخش', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11)),
                         ),
                       ],
                     ),
                   ),
                 ),
 
-              if (_ready && ctrl != null && _showControls) ...[
-                Container(color: Colors.black.withValues(alpha: 0.25)),
-                // Center Play / Pause button
+              // Double-tap seek feedback badge
+              if (_skipBadge != null)
                 Center(
-                  child: GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
-                      setState(() {});
-                    },
-                    child: Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.black.withValues(alpha: 0.55),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.4),
-                      ),
-                      child: Icon(
-                        ctrl.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: 32,
-                      ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Text(
+                      _skipBadge!,
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
-                // Bottom Controls Bar
-                Positioned(
-                  left: 8,
-                  right: 8,
-                  bottom: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.68),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-                    ),
-                    child: Row(
+
+              // ValueListenableBuilder isolates ALL high-frequency updates from VideoPlayer surface
+              if (_ready && ctrl != null)
+                ValueListenableBuilder<VideoPlayerValue>(
+                  valueListenable: ctrl,
+                  builder: (context, val, _) {
+                    final durMs = (val.duration.inMilliseconds > 0 ? val.duration.inMilliseconds : 1).toDouble();
+                    final posMs = (_scrubMs ?? val.position.inMilliseconds.toDouble()).clamp(0.0, durMs);
+                    final bufFrac = _bufferedFraction(val, durMs);
+                    final showOverlay = _showControls || !val.isPlaying || val.isCompleted;
+                    return Stack(
+                      fit: StackFit.expand,
                       children: [
-                        GestureDetector(
-                          onTap: () {
-                            _muted = !_muted;
-                            ctrl.setVolume(_muted ? 0 : 1);
-                            setState(() {});
-                          },
-                          child: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 19),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              trackHeight: 2.8,
-                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-                              overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+                        // Smart buffering indicator (only visible when genuinely stalling)
+                        if (val.isBuffering && !val.isCompleted)
+                          IgnorePointer(
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.68),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.white12),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2.1, color: Color(0xFFE1306C))),
+                                    SizedBox(width: 8),
+                                    Text('در حال بافر...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.6, fontWeight: FontWeight.w700)),
+                                  ],
+                                ),
+                              ),
                             ),
-                            child: Slider(
-                              value: posMs.clamp(0, durMs),
-                              max: durMs,
-                              activeColor: const Color(0xFFE1306C),
-                              inactiveColor: Colors.white24,
-                              onChanged: (v) => ctrl.seekTo(Duration(milliseconds: v.round())),
+                          ),
+                        // Auto-hiding controls overlay
+                        IgnorePointer(
+                          ignoring: !showOverlay,
+                          child: AnimatedOpacity(
+                            opacity: showOverlay ? 1.0 : 0.0,
+                            duration: const Duration(milliseconds: 220),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Container(color: Colors.black.withValues(alpha: 0.24)),
+                                // Center controls (-10s | Play/Pause | +10s)
+                                if (!(val.isBuffering && !val.isCompleted))
+                                  Center(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        GestureDetector(
+                                          onTap: () => _seekBy(-10),
+                                          child: Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: Colors.black.withValues(alpha: 0.48),
+                                              border: Border.all(color: Colors.white24),
+                                            ),
+                                            child: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 22),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 16),
+                                        GestureDetector(
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            if (val.isPlaying) {
+                                              ctrl.pause();
+                                              _hideTimer?.cancel();
+                                            } else {
+                                              ctrl.play();
+                                              _scheduleAutoHide();
+                                            }
+                                          },
+                                          child: Container(
+                                            width: 56,
+                                            height: 56,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: Colors.black.withValues(alpha: 0.58),
+                                              border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 1.4),
+                                            ),
+                                            child: Icon(
+                                              val.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                              color: Colors.white,
+                                              size: 32,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 16),
+                                        GestureDetector(
+                                          onTap: () => _seekBy(10),
+                                          child: Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: Colors.black.withValues(alpha: 0.48),
+                                              border: Border.all(color: Colors.white24),
+                                            ),
+                                            child: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 22),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                // Bottom Controls Bar with buffered track & debounced seek
+                                Positioned(
+                                  left: 8,
+                                  right: 8,
+                                  bottom: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.72),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        GestureDetector(
+                                          onTap: () {
+                                            _muted = !_muted;
+                                            ctrl.setVolume(_muted ? 0 : 1);
+                                            setState(() {});
+                                            _scheduleAutoHide();
+                                          },
+                                          child: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 18.5),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Stack(
+                                            alignment: Alignment.centerLeft,
+                                            children: [
+                                              Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 9),
+                                                child: ClipRRect(
+                                                  borderRadius: BorderRadius.circular(2),
+                                                  child: LinearProgressIndicator(
+                                                    value: bufFrac,
+                                                    minHeight: 2.8,
+                                                    backgroundColor: Colors.white12,
+                                                    valueColor: const AlwaysStoppedAnimation<Color>(Colors.white38),
+                                                  ),
+                                                ),
+                                              ),
+                                              SliderTheme(
+                                                data: SliderTheme.of(context).copyWith(
+                                                  trackHeight: 2.8,
+                                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                                                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+                                                  activeTrackColor: const Color(0xFFE1306C),
+                                                  inactiveTrackColor: Colors.transparent,
+                                                ),
+                                                child: Slider(
+                                                  value: posMs,
+                                                  max: durMs,
+                                                  activeColor: const Color(0xFFE1306C),
+                                                  inactiveColor: Colors.transparent,
+                                                  onChangeStart: (_) {
+                                                    _hideTimer?.cancel();
+                                                  },
+                                                  onChanged: (v) {
+                                                    setState(() => _scrubMs = v);
+                                                  },
+                                                  onChangeEnd: (v) {
+                                                    _scrubMs = null;
+                                                    ctrl.seekTo(Duration(milliseconds: v.round()));
+                                                    _scheduleAutoHide();
+                                                  },
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Text(
+                                          '${_fmt(Duration(milliseconds: posMs.round()))} / ${_fmt(val.duration)}',
+                                          textDirection: TextDirection.ltr,
+                                          style: const TextStyle(fontFamily: 'Poppins', color: Colors.white70, fontSize: 8.9, fontWeight: FontWeight.w600),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        GestureDetector(
+                                          onTap: _cycleSpeed,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: _speed == 1.0 ? Colors.white12 : const Color(0xFFE1306C),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              '${_speed == _speed.roundToDouble() ? _speed.toInt() : _speed}x',
+                                              textDirection: TextDirection.ltr,
+                                              style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 8.8, fontWeight: FontWeight.w800),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        GestureDetector(
+                                          onTap: _openFullscreen,
+                                          child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 19.5),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (widget.onClose != null)
+                                  Positioned(
+                                    top: 8,
+                                    left: 8,
+                                    child: GestureDetector(
+                                      onTap: widget.onClose,
+                                      child: Container(
+                                        width: 30,
+                                        height: 30,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: Colors.black.withValues(alpha: 0.6),
+                                          border: Border.all(color: Colors.white24),
+                                        ),
+                                        child: const Icon(Icons.close_rounded, color: Colors.white, size: 17),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
-                        Text(
-                          '${_fmt(val!.position)} / ${_fmt(val.duration)}',
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(fontFamily: 'Poppins', color: Colors.white70, fontSize: 9.2, fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(width: 7),
-                        GestureDetector(
-                          onTap: _openFullscreen,
-                          child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 20),
-                        ),
                       ],
-                    ),
-                  ),
+                    );
+                  },
                 ),
-                if (widget.onClose != null)
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: GestureDetector(
-                      onTap: widget.onClose,
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.black.withValues(alpha: 0.6),
-                          border: Border.all(color: Colors.white24),
-                        ),
-                        child: const Icon(Icons.close_rounded, color: Colors.white, size: 17),
-                      ),
-                    ),
-                  ),
-              ],
             ],
           ),
         ),

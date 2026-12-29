@@ -37,7 +37,6 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
     'ticket': 'تیکت جدید',
   };
 
-  final _apiBaseCtrl = TextEditingController();
   final _apiKeyCtrl = TextEditingController();
   final _senderCtrl = TextEditingController();
   final _testPhoneCtrl = TextEditingController();
@@ -78,7 +77,6 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
 
   @override
   void dispose() {
-    _apiBaseCtrl.dispose();
     _apiKeyCtrl.dispose();
     _senderCtrl.dispose();
     _testPhoneCtrl.dispose();
@@ -95,7 +93,6 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
       if (!mounted) return;
       setState(() {
         _provider = '${settings['kara_sms_provider'] ?? 'kavenegar'}';
-        _apiBaseCtrl.text = '${settings['kara_api_base'] ?? ''}';
         _senderCtrl.text = '${settings['kara_sms_sender'] ?? ''}';
         _enabled = settings['kara_sms_enabled'] == true;
         _keySet = settings['kara_sms_api_key_set'] == true;
@@ -144,7 +141,6 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
     });
     try {
       final settings = <String, dynamic>{
-        'kara_api_base': _apiBaseCtrl.text.trim(),
         'kara_sms_provider': _provider,
         'kara_sms_sender': _senderCtrl.text.trim(),
         'kara_sms_enabled': _enabled,
@@ -233,56 +229,6 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
           _OkBanner(message: _ok!),
           const SizedBox(height: 12),
         ],
-
-        // ---- the API address -----------------------------------------------
-        KaraCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const KaraSectionTitle(title: 'آدرس API کارا', icon: Icons.dns_rounded),
-              const SizedBox(height: 12),
-              Text(
-                'این آدرس در اپلیکیشن و روی سرور برای دانلود نسخه جدید و ساخت لینک‌ها استفاده می‌شود. اگر دامنه یا پورت عوض شد، همین‌جا اصلاحش کنید.',
-                style: TextStyle(color: c.textSecondary, fontSize: 12, height: 1.8, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _apiBaseCtrl,
-                keyboardType: TextInputType.url,
-                style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                decoration: InputDecoration(
-                  hintText: 'https://kara.example.com',
-                  hintStyle: TextStyle(color: c.textSecondary.withValues(alpha: 0.7), fontSize: 12.5, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-                  filled: true,
-                  fillColor: c.bg,
-                  prefixIcon: Icon(Icons.link_rounded, color: c.primary, size: 19),
-                  suffixIcon: IconButton(
-                    tooltip: 'کپی',
-                    icon: Icon(Icons.copy_rounded, size: 17, color: c.textSecondary),
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: _apiBaseCtrl.text.trim()));
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('آدرس کپی شد', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']))),
-                      );
-                    },
-                  ),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                ),
-              ),
-              const SizedBox(height: 10),
-              _Label(c: c, text: 'آدرس فعلی که اپ استفاده می‌کند'),
-              const SizedBox(height: 4),
-              SelectableText(
-                context.read<AppProvider>().baseUrl.isEmpty
-                    ? 'هنوز تنظیم نشده'
-                    : context.read<AppProvider>().baseUrl,
-                style: TextStyle(color: c.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam']),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
 
         // ---- the provider -------------------------------------------------
         KaraCard(
