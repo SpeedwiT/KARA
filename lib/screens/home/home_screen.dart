@@ -596,37 +596,26 @@ class _HomeScreenState extends State<HomeScreen> {
         _ServiceTileData(
           label: 'قندشکن',
           icon: Icons.shield_rounded,
-          color: const Color(0xFF3B82F6),
-          customLogo: KaraModuleLogo.vpn(size: 46, showBorderGlow: true),
-          onTap: () => _goTab(1),
-        )
-      else
-        _ServiceTileData(
-          label: 'سرویس‌های من',
-          icon: Icons.inventory_2_rounded,
           color: const Color(0xFF2563EB),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const MyServicesScreen()),
-          ),
+          onTap: () => _goTab(1),
         ),
       _ServiceTileData(
         label: 'مولتی‌مدیا',
-        icon: Icons.movie_creation_rounded,
+        icon: Icons.play_circle_filled_rounded,
         color: const Color(0xFFE11D48),
-        customLogo: KaraModuleLogo.media(size: 46, showBorderGlow: true),
         onTap: () => _openRoute('/media'),
       ),
       _ServiceTileData(
         label: 'نرخ ارز',
         icon: Icons.currency_exchange_rounded,
-        color: const Color(0xFFFBBF24),
-        customLogo: KaraModuleLogo.rates(size: 46, showBorderGlow: true),
+        color: const Color(0xFFF59E0B),
         onTap: () => _openRoute('/rates'),
       ),
       _ServiceTileData(
         label: 'محصولات مجازی',
-        icon: Icons.auto_awesome_rounded,
-        color: const Color(0xFF7C3AED),
+        icon: Icons.view_in_ar_rounded,
+        color: const Color(0xFF6366F1),
+        customLogo: KaraVirtualProductsIcon(size: 42, isDark: isDark),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const VirtualProductsScreen()),
         ),
@@ -942,27 +931,44 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
 
-              // ---- Smart 4-Column Squircle Grid (auto-wraps cleanly when items grow) ----
+              // ---- Smart Centered Squircle Grid (auto-centers & wraps neatly into lower rows) ----
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                sliver: SliverGrid(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) {
+                sliver: SliverToBoxAdapter(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
                       final all = _showMore ? [...tiles, ...extraTiles] : tiles;
-                      return _SquircleTile(
-                        data: all[i],
-                        tileBg: tileBg,
-                        isDark: isDark,
-                        textColor: c.textPrimary,
+                      const gap = 10.0;
+                      const maxPerRow = 4;
+                      final tileW = ((constraints.maxWidth - gap * (maxPerRow - 1)) / maxPerRow).clamp(72.0, 96.0);
+                      return Center(
+                        child: AnimatedSize(
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            runAlignment: WrapAlignment.center,
+                            spacing: gap,
+                            runSpacing: 14,
+                            children: [
+                              for (int i = 0; i < all.length; i++)
+                                SizedBox(
+                                  width: tileW,
+                                  child: _SquircleTile(
+                                    data: all[i],
+                                    tileBg: tileBg,
+                                    isDark: isDark,
+                                    textColor: c.textPrimary,
+                                  ),
+                                )
+                                    .animate(delay: (45 * i).ms)
+                                    .fadeIn(duration: 240.ms)
+                                    .scale(begin: const Offset(0.92, 0.92), end: const Offset(1, 1)),
+                            ],
+                          ),
+                        ),
                       );
                     },
-                    childCount: _showMore ? tiles.length + extraTiles.length : tiles.length,
-                  ),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.78,
                   ),
                 ),
               ),
@@ -1083,7 +1089,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   title: 'کارا پی',
                                   subtitle: 'فروشگاه',
                                   accent: const Color(0xFFFF6B00),
-                                  customIcon: const KaraPayLogo(size: 40, showBorderGlow: true),
+                                  customIcon: KaraDuotoneIcon(
+                                    icon: Icons.shopping_bag_rounded,
+                                    color: const Color(0xFFFF6B00),
+                                    size: 36,
+                                    isDark: isDark,
+                                  ),
                                   isDark: isDark,
                                   onTap: () => _openRoute('/shop'),
                                 ).animate(delay: 40.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
@@ -1094,7 +1105,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   title: 'آگهی‌ها',
                                   subtitle: 'خرید و فروش',
                                   accent: const Color(0xFFF59E0B),
-                                  customIcon: KaraModuleLogo.ads(size: 40, showBorderGlow: true),
+                                  customIcon: KaraDuotoneIcon(
+                                    icon: Icons.campaign_rounded,
+                                    color: const Color(0xFFF59E0B),
+                                    size: 36,
+                                    isDark: isDark,
+                                  ),
                                   isDark: isDark,
                                   onTap: () => _goTab(3),
                                 ).animate(delay: 100.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
@@ -1105,7 +1121,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   title: 'اقامتگاه',
                                   subtitle: 'رزرو آنلاین',
                                   accent: const Color(0xFF8B5CF6),
-                                  customIcon: KaraModuleLogo.stay(size: 40, showBorderGlow: true),
+                                  customIcon: KaraDuotoneIcon(
+                                    icon: Icons.villa_rounded,
+                                    color: const Color(0xFF8B5CF6),
+                                    size: 36,
+                                    isDark: isDark,
+                                  ),
                                   isDark: isDark,
                                   onTap: () => _openRoute('/stay'),
                                 ).animate(delay: 160.ms).fadeIn(duration: 240.ms).slideY(begin: 0.12, end: 0),
@@ -2310,7 +2331,7 @@ class _KaraGlobalSearchSheetState extends State<_KaraGlobalSearchSheet> {
       (
         title: 'محصولات مجازی',
         sub: 'هوش مصنوعی، تلگرام پریمیوم، گیمینگ، لایسنس',
-        icon: Icons.auto_awesome_rounded,
+        icon: Icons.view_in_ar_rounded,
         color: const Color(0xFF7C3AED),
         keywords: 'هوش مصنوعی chatgpt کلاد تلگرام پریمیوم مجازی گیمینگ گیفت کارت',
         onTap: () {
@@ -2707,7 +2728,7 @@ class _KaraGlobalSearchSheetState extends State<_KaraGlobalSearchSheet> {
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(color: const Color(0xFF7C3AED).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-                          child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF7C3AED), size: 19),
+                          child: const Icon(Icons.view_in_ar_rounded, color: Color(0xFF6366F1), size: 19),
                         ),
                         title: Text('${p['title']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.8, fontWeight: FontWeight.w800, color: c.textPrimary)),
                         subtitle: Text('${faFormatInt(int.tryParse('${p['price'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, color: c.success, fontWeight: FontWeight.w700)),

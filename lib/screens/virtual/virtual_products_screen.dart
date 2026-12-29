@@ -1141,7 +1141,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                     borderRadius: BorderRadius.circular(15),
                                     border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
                                   ),
-                                  child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 26),
+                                  child: const Icon(Icons.view_in_ar_rounded, color: Colors.white, size: 26),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(

@@ -20,8 +20,11 @@ class ClassifiedsScreen extends StatefulWidget {
 }
 
 class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
-  int _tab = 0; // 0: آگهی‌ها, 1: نشان‌ها, 2: (wizard button), 3: چت و تماس, 4: دیوار من
+  int _tab = 0; // 0: آگهی‌ها, 1: نشان‌ها, 2: (wizard button), 3: چت و تماس, 4: مدیریت
   final _searchCtrl = TextEditingController();
+  final _chatSearchCtrl = TextEditingController();
+  String _chatQuery = '';
+  bool _chatUnreadOnly = false;
   String _selectedCity = '';
   String _selectedCategory = '';
   bool _loading = true;
@@ -39,6 +42,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _chatSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -353,7 +357,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
                               _dockItem(c, idx: 1, icon: Icons.bookmark_border_rounded, activeIcon: Icons.bookmark_rounded, label: 'نشان‌ها'),
                               _dockItem(c, idx: 2, icon: Icons.add_circle_outline_rounded, label: 'ثبت آگهی', accent: true),
                               _dockItem(c, idx: 3, icon: Icons.chat_bubble_outline_rounded, activeIcon: Icons.chat_bubble_rounded, label: 'چت و تماس', badge: unreadChats),
-                              _dockItem(c, idx: 4, icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'کارا من'),
+                              _dockItem(c, idx: 4, icon: Icons.manage_accounts_outlined, activeIcon: Icons.manage_accounts_rounded, label: 'مدیریت'),
                             ],
                           ),
                         ),
@@ -671,65 +675,359 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
 
   Widget _buildChatsTab(KaraColors c) {
     final baseUrl = context.read<AppProvider>().api.baseUrl;
+    final totalUnread = _chats.fold<int>(0, (sum, ch) => sum + (int.tryParse('${ch['unread'] ?? 0}') ?? 0));
+    final q = _chatQuery.trim().toLowerCase();
+    final filtered = _chats.where((ch) {
+      final unread = int.tryParse('${ch['unread'] ?? 0}') ?? 0;
+      if (_chatUnreadOnly && unread <= 0) return false;
+      if (q.isEmpty) return true;
+      final hay = '${ch['ad_title'] ?? ''} ${ch['peer_name'] ?? ''} ${ch['last_message'] ?? ''}'.toLowerCase();
+      return hay.contains(q);
+    }).toList();
+
     return Column(
       key: const ValueKey('divar_chats'),
       children: [
-        AppBar(backgroundColor: c.surface, title: const Text('چت و تماس', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800)), centerTitle: true, automaticallyImplyLeading: false),
+        AppBar(
+          backgroundColor: c.surface,
+          title: const Text('چت و تماس', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15.5, fontWeight: FontWeight.w900)),
+          centerTitle: true,
+          automaticallyImplyLeading: false,
+          actions: [
+            IconButton(
+              onPressed: _loadChats,
+              icon: Icon(Icons.refresh_rounded, color: c.textSecondary, size: 21),
+            ),
+          ],
+        ),
+        // Smart Summary + Search + Filter Card
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: c.cardBorder),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.035),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFEF4444), Color(0xFFF97316)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.forum_rounded, color: Colors.white, size: 19),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'مرکز پیام‌های آگهی',
+                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.8, fontWeight: FontWeight.w900, color: c.textPrimary),
+                          ),
+                          const SizedBox(height: 1.5),
+                          Text(
+                            '${faFormatInt(_chats.length)} گفتگو' + (totalUnread > 0 ? ' • ${faFormatInt(totalUnread)} خوانده‌نشده' : ' • همه خوانده‌شده'),
+                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, color: c.textSecondary, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _chatSearchCtrl,
+                  onChanged: (v) => setState(() => _chatQuery = v),
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, color: c.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'جستجو در عنوان آگهی، نام مخاطب یا پیام...',
+                    hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary),
+                    prefixIcon: Icon(Icons.search_rounded, size: 19, color: c.textSecondary),
+                    suffixIcon: _chatQuery.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(Icons.close_rounded, size: 17, color: c.textSecondary),
+                            onPressed: () {
+                              _chatSearchCtrl.clear();
+                              setState(() => _chatQuery = '');
+                            },
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: c.surface,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.danger, width: 1.2)),
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(() => _chatUnreadOnly = false),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          decoration: BoxDecoration(
+                            color: !_chatUnreadOnly ? c.danger : c.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: !_chatUnreadOnly ? c.danger : c.cardBorder),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'همه گفتگوها (${faFormatInt(_chats.length)})',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: !_chatUnreadOnly ? Colors.white : c.textPrimary),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setState(() => _chatUnreadOnly = true),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          decoration: BoxDecoration(
+                            color: _chatUnreadOnly ? c.danger : c.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: _chatUnreadOnly ? c.danger : c.cardBorder),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'خوانده‌نشده (${faFormatInt(totalUnread)})',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: _chatUnreadOnly ? Colors.white : c.textPrimary),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
         Expanded(
-          child: _chats.isEmpty
-              ? const KaraEmpty(icon: Icons.chat_bubble_outline_rounded, title: 'هنوز گفتگویی ندارید', message: 'از صفحه هر آگهی روی دکمه «چت» بزنید تا گفتگو اینجا نمایش داده شود.')
+          child: filtered.isEmpty
+              ? KaraEmpty(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: _chats.isEmpty ? 'هنوز گفتگویی ندارید' : 'گفتگویی مطابق فیلتر یافت نشد',
+                  message: _chats.isEmpty
+                      ? 'از صفحه هر آگهی روی دکمه «چت» بزنید تا گفتگو اینجا نمایش داده شود.'
+                      : 'عبارت جستجو یا فیلتر خوانده‌نشده را تغییر دهید.',
+                )
               : RefreshIndicator(
                   onRefresh: _loadChats,
                   color: c.danger,
-                  child: ListView.separated(
-                    itemCount: _chats.length,
-                    separatorBuilder: (_, __) => Divider(height: 1, color: c.cardBorder),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(14, 2, 14, 100),
+                    physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                    itemCount: filtered.length,
                     itemBuilder: (_, i) {
-                      final ch = _chats[i];
+                      final ch = filtered[i];
                       final img = resolveAdImageUrl(baseUrl, '${ch['ad_image'] ?? ''}');
                       final unread = int.tryParse('${ch['unread'] ?? 0}') ?? 0;
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            color: c.card,
-                            child: img.isNotEmpty
-                                ? Image.network(img, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.chat_rounded, color: c.textSecondary))
-                                : Icon(Icons.chat_rounded, color: c.textSecondary),
-                          ),
-                        ),
-                        title: Text('${ch['ad_title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                        subtitle: Text('${ch['peer_name'] ?? ''} • ${ch['last_message'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(faDigits('${ch['last_time'] ?? ''}'), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.5, color: c.textSecondary)),
-                            if (unread > 0) ...[
-                              const SizedBox(height: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(color: c.danger, borderRadius: BorderRadius.circular(99)),
-                                child: Text(faFormatInt(unread), style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                      final adPrice = int.tryParse('${ch['ad_price'] ?? 0}') ?? 0;
+                      final peerName = '${ch['peer_name'] ?? 'کاربر'}'.trim();
+                      final lastMsg = '${ch['last_message'] ?? ''}'.trim();
+                      final lastTime = faDigits('${ch['last_time'] ?? ''}'.trim());
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => DivarChatScreen(
+                                  threadId: '${ch['id']}',
+                                  adId: int.tryParse('${ch['ad_id']}') ?? 0,
+                                  adTitle: '${ch['ad_title'] ?? ''}',
+                                  adPrice: adPrice,
+                                  adImage: '${ch['ad_image'] ?? ''}',
+                                  peerName: peerName,
+                                ),
                               ),
-                            ],
-                          ],
-                        ),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => DivarChatScreen(
-                              threadId: '${ch['id']}',
-                              adId: int.tryParse('${ch['ad_id']}') ?? 0,
-                              adTitle: '${ch['ad_title'] ?? ''}',
-                              adPrice: int.tryParse('${ch['ad_price'] ?? 0}') ?? 0,
-                              adImage: '${ch['ad_image'] ?? ''}',
-                              peerName: '${ch['peer_name'] ?? ''}',
+                            ).then((_) => _loadChats()),
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: c.card,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: unread > 0 ? c.danger.withValues(alpha: 0.48) : c.cardBorder,
+                                  width: unread > 0 ? 1.3 : 1.0,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.036),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: Container(
+                                          width: 58,
+                                          height: 58,
+                                          decoration: BoxDecoration(
+                                            color: c.surface,
+                                            borderRadius: BorderRadius.circular(14),
+                                            border: Border.all(color: c.cardBorder),
+                                          ),
+                                          child: img.isNotEmpty
+                                              ? Image.network(img, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(Icons.storefront_rounded, color: c.textSecondary))
+                                              : Icon(Icons.storefront_rounded, color: c.textSecondary),
+                                        ),
+                                      ),
+                                      if (unread > 0)
+                                        Positioned(
+                                          top: -4,
+                                          right: -4,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: c.danger,
+                                              borderRadius: BorderRadius.circular(99),
+                                              border: Border.all(color: c.card, width: 1.8),
+                                            ),
+                                            child: Text(
+                                              faFormatInt(unread),
+                                              style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.2, fontWeight: FontWeight.w900),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 11),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                '${ch['ad_title'] ?? 'گفتگوی آگهی'}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.2, fontWeight: FontWeight.w900, color: c.textPrimary),
+                                              ),
+                                            ),
+                                            if (lastTime.isNotEmpty) ...[
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: c.surface,
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  border: Border.all(color: c.cardBorder),
+                                                ),
+                                                child: Text(
+                                                  lastTime,
+                                                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.2, fontWeight: FontWeight.w700, color: c.textSecondary),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 5),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: c.surface,
+                                                borderRadius: BorderRadius.circular(7),
+                                                border: Border.all(color: c.cardBorder),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.person_outline_rounded, size: 12, color: c.textSecondary),
+                                                  const SizedBox(width: 3.5),
+                                                  Text(
+                                                    peerName.isNotEmpty ? peerName : 'کاربر',
+                                                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, fontWeight: FontWeight.w700, color: c.textPrimary),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF10B981).withValues(alpha: 0.11),
+                                                borderRadius: BorderRadius.circular(7),
+                                              ),
+                                              child: Text(
+                                                adPrice > 0 ? '${faFormatInt(adPrice)} تومان' : 'توافقی',
+                                                style: const TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                lastMsg.isNotEmpty ? lastMsg : 'شروع گفتگو درباره این آگهی...',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontFamily: 'Shabnam',
+                                                  fontSize: 11,
+                                                  fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w500,
+                                                  color: unread > 0 ? c.textPrimary : c.textSecondary,
+                                                ),
+                                              ),
+                                            ),
+                                            Icon(Icons.chevron_left_rounded, size: 17, color: c.textSecondary.withValues(alpha: 0.7)),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ).then((_) => _loadChats()),
+                        ),
                       );
                     },
                   ),
@@ -746,7 +1044,7 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
       children: [
         AppBar(
           backgroundColor: c.surface,
-          title: const Text('دیوار من', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800)),
+          title: const Text('مدیریت', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w800)),
           centerTitle: true,
           automaticallyImplyLeading: false,
           actions: [

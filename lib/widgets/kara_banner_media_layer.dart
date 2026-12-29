@@ -93,20 +93,28 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
       if (fit == BoxFit.fill) {
         return SizedBox.expand(child: VideoPlayer(vc));
       }
-      return FittedBox(
-        fit: fit,
-        child: SizedBox(
-          width: ar * 200,
-          height: 200,
-          child: VideoPlayer(vc),
+      return SizedBox.expand(
+        child: ClipRect(
+          child: FittedBox(
+            fit: fit,
+            alignment: Alignment.center,
+            child: SizedBox(
+              width: ar * 200,
+              height: 200,
+              child: VideoPlayer(vc),
+            ),
+          ),
         ),
       );
     }
-    return Image.network(
-      widget.url,
-      fit: fit,
-      gaplessPlayback: true,
-      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    return SizedBox.expand(
+      child: Image.network(
+        widget.url,
+        fit: fit,
+        alignment: Alignment.center,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      ),
     );
   }
 

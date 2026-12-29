@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/fa_digits.dart';
 import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_kit.dart';
 
@@ -17,12 +18,12 @@ class KaraAdsSettingsPanel extends StatefulWidget {
 }
 
 class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
-  final _feeCtrl = TextEditingController(text: '0');
-  final _vipFeeCtrl = TextEditingController(text: '50000');
-  final _bumpFeeCtrl = TextEditingController(text: '20000');
-  final _expireDaysCtrl = TextEditingController(text: '30');
-  final _minPhotosCtrl = TextEditingController(text: '1');
-  final _maxPhotosCtrl = TextEditingController(text: '10');
+  final _feeCtrl = TextEditingController();
+  final _vipFeeCtrl = TextEditingController();
+  final _bumpFeeCtrl = TextEditingController();
+  final _expireDaysCtrl = TextEditingController();
+  final _minPhotosCtrl = TextEditingController();
+  final _maxPhotosCtrl = TextEditingController();
 
   static const _catList = <({String key, String label, IconData icon, Color color})>[
     (key: 'real_estate', label: 'املاک', icon: Icons.home_work_rounded, color: Color(0xFF0EA5E9)),
@@ -64,6 +65,38 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
     super.dispose();
   }
 
+  String _fmtFaComma(dynamic raw) {
+    final s = _toEnDigits('${raw ?? ''}').replaceAll(RegExp(r'[^0-9]'), '');
+    final n = int.tryParse(s) ?? 0;
+    if (n <= 0) return '';
+    return faFormatInt(n);
+  }
+
+  String _fmtFaPlain(dynamic raw) {
+    final s = _toEnDigits('${raw ?? ''}').replaceAll(RegExp(r'[^0-9]'), '');
+    final n = int.tryParse(s) ?? 0;
+    if (n <= 0) return '';
+    return faDigits('$n');
+  }
+
+  static String _toEnDigits(String input) {
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final buf = StringBuffer();
+    for (final ch in input.split('')) {
+      final fi = fa.indexOf(ch);
+      final ai = ar.indexOf(ch);
+      if (fi >= 0) {
+        buf.write(fi);
+      } else if (ai >= 0) {
+        buf.write(ai);
+      } else {
+        buf.write(ch);
+      }
+    }
+    return buf.toString();
+  }
+
   Future<void> _load() async {
     final api = context.read<AppProvider>().api;
     try {
@@ -82,15 +115,15 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
             ? pr['bump_enabled'] == true
             : s['kara_classifieds_bump_enabled'] != false;
         _feeEnabled = pr['fee_enabled'] == true;
-        _feeCtrl.text = '${pr['default_fee'] ?? s['kara_classified_fee'] ?? 0}';
-        _vipFeeCtrl.text = '${pr['vip_fee'] ?? s['kara_classified_vip_fee'] ?? 50000}';
-        _bumpFeeCtrl.text = '${pr['bump_fee'] ?? s['kara_classified_bump_fee'] ?? 20000}';
-        _expireDaysCtrl.text = '${s['kara_classified_expire_days'] ?? 30}';
-        _minPhotosCtrl.text = '${s['kara_classified_min_photos'] ?? 1}';
-        _maxPhotosCtrl.text = '${s['kara_classified_max_photos'] ?? 10}';
+        // Leave fields blank if not explicitly configured (> 0)
+        _feeCtrl.text = _fmtFaComma(pr['default_fee'] ?? s['kara_classified_fee']);
+        _vipFeeCtrl.text = _fmtFaComma(pr['vip_fee'] ?? s['kara_classified_vip_fee']);
+        _bumpFeeCtrl.text = _fmtFaComma(pr['bump_fee'] ?? s['kara_classified_bump_fee']);
+        _expireDaysCtrl.text = _fmtFaPlain(s['kara_classified_expire_days']);
+        _minPhotosCtrl.text = _fmtFaPlain(s['kara_classified_min_photos']);
+        _maxPhotosCtrl.text = _fmtFaPlain(s['kara_classified_max_photos']);
         for (final cat in _catList) {
-          final v = catFees[cat.key];
-          _catCtrls[cat.key]!.text = (v != null && (int.tryParse('$v') ?? 0) > 0) ? '$v' : '';
+          _catCtrls[cat.key]!.text = _fmtFaComma(catFees[cat.key]);
         }
         _loading = false;
       });
@@ -103,14 +136,17 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
     setState(() => _saving = true);
     final api = context.read<AppProvider>().api;
     try {
-      int p(TextEditingController c, int def) => int.tryParse(c.text.replaceAll(',', '').trim()) ?? def;
+      int p(TextEditingController c, int def) {
+        final clean = _toEnDigits(c.text).replaceAll(RegExp(r'[^0-9]'), '');
+        return clean.isEmpty ? def : (int.tryParse(clean) ?? def);
+      }
       final minP = p(_minPhotosCtrl, 1).clamp(1, 20);
       final maxP = p(_maxPhotosCtrl, 10).clamp(minP, 20);
       final catFees = <String, int>{};
       for (final cat in _catList) {
-        final raw = _catCtrls[cat.key]!.text.replaceAll(',', '').trim();
-        if (raw.isNotEmpty) {
-          catFees[cat.key] = int.tryParse(raw) ?? 0;
+        final clean = _toEnDigits(_catCtrls[cat.key]!.text).replaceAll(RegExp(r'[^0-9]'), '');
+        if (clean.isNotEmpty) {
+          catFees[cat.key] = int.tryParse(clean) ?? 0;
         }
       }
       await api.adminSaveSettings({
@@ -118,8 +154,8 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
         'kara_classifieds_auto_approve': _autoApprove,
         'kara_classifieds_bump_enabled': _bumpEnabled,
         'kara_classified_fee': _feeEnabled ? p(_feeCtrl, 0) : 0,
-        'kara_classified_vip_fee': p(_vipFeeCtrl, 50000),
-        'kara_classified_bump_fee': p(_bumpFeeCtrl, 20000),
+        'kara_classified_vip_fee': p(_vipFeeCtrl, 0),
+        'kara_classified_bump_fee': p(_bumpFeeCtrl, 0),
         'kara_classified_expire_days': p(_expireDaysCtrl, 30).clamp(1, 365),
         'kara_classified_min_photos': minP,
         'kara_classified_max_photos': maxP,
@@ -127,9 +163,9 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
       await api.post('/api/classifieds/pricing', {
         'fee_enabled': _feeEnabled,
         'default_fee': p(_feeCtrl, 0),
-        'vip_fee': p(_vipFeeCtrl, 50000),
+        'vip_fee': p(_vipFeeCtrl, 0),
         'bump_enabled': _bumpEnabled,
-        'bump_fee': p(_bumpFeeCtrl, 20000),
+        'bump_fee': p(_bumpFeeCtrl, 0),
         'category_fees': catFees,
       });
       if (!mounted) return;
@@ -190,9 +226,9 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(child: _numField(c, isDark, 'تعرفه پیش‌فرض (تومان)', _feeCtrl, '0', Icons.receipt_rounded, const Color(0xFF10B981))),
+                  Expanded(child: _numField(c, isDark, 'تعرفه پیش‌فرض (تومان)', _feeCtrl, 'مثلاً ۱۰,۰۰۰', Icons.receipt_rounded, const Color(0xFF10B981), useComma: true)),
                   const SizedBox(width: 10),
-                  Expanded(child: _numField(c, isDark, 'هزینه نردبان (تومان)', _bumpFeeCtrl, '20000', Icons.arrow_upward_rounded, const Color(0xFF0EA5E9))),
+                  Expanded(child: _numField(c, isDark, 'هزینه نردبان (تومان)', _bumpFeeCtrl, 'مثلاً ۲۰,۰۰۰', Icons.arrow_upward_rounded, const Color(0xFF0EA5E9), useComma: true)),
                 ],
               ),
               AnimatedSize(
@@ -221,6 +257,7 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
                                     'پیش‌فرض',
                                     _catList[i].icon,
                                     _catList[i].color,
+                                    useComma: true,
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -234,6 +271,7 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
                                           'پیش‌فرض',
                                           _catList[i + 1].icon,
                                           _catList[i + 1].color,
+                                          useComma: true,
                                         )
                                       : const SizedBox.shrink(),
                                 ),
@@ -245,7 +283,7 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
                       ),
               ),
               const SizedBox(height: 6),
-              _numField(c, isDark, 'هزینه آگهی ویژه VIP (تومان)', _vipFeeCtrl, '50000', Icons.workspace_premium_rounded, const Color(0xFFF59E0B)),
+              _numField(c, isDark, 'هزینه آگهی ویژه VIP (تومان)', _vipFeeCtrl, 'مثلاً ۵۰,۰۰۰', Icons.workspace_premium_rounded, const Color(0xFFF59E0B), useComma: true),
             ],
           ),
         ).animate(delay: 50.ms).fadeIn(duration: 240.ms).slideY(begin: 0.03, end: 0),
@@ -258,13 +296,13 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
           color: const Color(0xFF8B5CF6),
           child: Column(
             children: [
-              _numField(c, isDark, 'مدت اعتبار آگهی (روز)', _expireDaysCtrl, '30', Icons.calendar_today_rounded, const Color(0xFF8B5CF6)),
+              _numField(c, isDark, 'مدت اعتبار آگهی (روز)', _expireDaysCtrl, 'مثلاً ۳۰', Icons.calendar_today_rounded, const Color(0xFF8B5CF6)),
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(child: _numField(c, isDark, 'حداقل تصویر', _minPhotosCtrl, '1', Icons.image_outlined, const Color(0xFF6366F1))),
+                  Expanded(child: _numField(c, isDark, 'حداقل تصویر', _minPhotosCtrl, 'مثلاً ۱', Icons.image_outlined, const Color(0xFF6366F1))),
                   const SizedBox(width: 10),
-                  Expanded(child: _numField(c, isDark, 'حداکثر تصویر', _maxPhotosCtrl, '10', Icons.collections_rounded, const Color(0xFFEC4899))),
+                  Expanded(child: _numField(c, isDark, 'حداکثر تصویر', _maxPhotosCtrl, 'مثلاً ۱۰', Icons.collections_rounded, const Color(0xFFEC4899))),
                 ],
               ),
             ],
@@ -332,16 +370,30 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
         ],
       );
 
-  Widget _numField(KaraColors c, bool isDark, String label, TextEditingController ctrl, String hint, IconData icon, Color accent) => TextField(
+  Widget _numField(
+    KaraColors c,
+    bool isDark,
+    String label,
+    TextEditingController ctrl,
+    String hint,
+    IconData icon,
+    Color accent, {
+    bool useComma = false,
+  }) =>
+      TextField(
         controller: ctrl,
         keyboardType: TextInputType.number,
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
-        style: TextStyle(fontFamily: 'Poppins', fontSize: 12.8, fontWeight: FontWeight.w800, color: c.textPrimary),
+        inputFormatters: [
+          _PersianNumberFormatter(useComma: useComma),
+        ],
+        style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary),
         decoration: InputDecoration(
           labelText: label,
           labelStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary),
           hintText: hint,
+          hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, color: c.textSecondary.withValues(alpha: 0.65)),
           filled: true,
           fillColor: isDark ? c.surface : const Color(0xFFF8FAFC),
           prefixIcon: Icon(icon, size: 16, color: accent),
@@ -351,4 +403,23 @@ class _KaraAdsSettingsPanelState extends State<KaraAdsSettingsPanel> {
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: accent, width: 1.4)),
         ),
       );
+}
+
+/// Converts digits to Persian and optionally inserts live thousand commas.
+class _PersianNumberFormatter extends TextInputFormatter {
+  final bool useComma;
+  const _PersianNumberFormatter({required this.useComma});
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final en = _KaraAdsSettingsPanelState._toEnDigits(newValue.text).replaceAll(RegExp(r'[^0-9]'), '');
+    if (en.isEmpty) {
+      return const TextEditingValue(text: '', selection: TextSelection.collapsed(offset: 0));
+    }
+    final formatted = useComma ? faFormatInt(int.tryParse(en) ?? 0) : faDigits(en);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
 }
