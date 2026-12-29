@@ -27,6 +27,8 @@ class _KaraAuthAdminPanelState extends State<KaraAuthAdminPanel> {
   bool _otpEnabled = true;
   bool _googleEnabled = false;
   bool _googleConfigured = false;
+  bool _showGoogleGuide = false;
+  bool _showTelegramGuide = false;
   bool _tgEnabled = false;
   bool _vpnNoticeEnabled = true;
 
@@ -169,11 +171,150 @@ class _KaraAuthAdminPanelState extends State<KaraAuthAdminPanel> {
                   decoration: _inp(c, 'Google Web Client ID', 'xxxx.apps.googleusercontent.com', Icons.key_rounded, const Color(0xFFEA4335)),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'نکته: در Google Cloud Console نوع OAuth 2.0 Web Client ID را ایجاد و دامنه وب‌پریویو را در Authorized JavaScript origins اضافه کنید.',
-                style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, height: 1.55, color: subInk),
+              const SizedBox(height: 10),
+              // Collapsible Step-by-Step Google Setup Guide
+              GestureDetector(
+                onTap: () => setState(() => _showGoogleGuide = !_showGoogleGuide),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEA4335).withValues(alpha: isDark ? 0.14 : 0.06),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFEA4335).withValues(alpha: 0.30)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.menu_book_rounded, size: 17, color: Color(0xFFEA4335)),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'راهنمای کامل مرحله‌به‌مرحله فعال‌سازی ورود با گوگل',
+                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w900, color: ink),
+                        ),
+                      ),
+                      Icon(
+                        _showGoogleGuide ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                        color: const Color(0xFFEA4335),
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
               ),
+              if (_showGoogleGuide) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: c.cardBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Quick Copy Active Origin Pill
+                      Builder(builder: (_) {
+                        final origin = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+                        return GestureDetector(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: origin));
+                            karaToast(context, 'آدرس دامنه کپی شد.');
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF4F46E5).withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.30)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.link_rounded, size: 16, color: Color(0xFF4F46E5)),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      origin,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontFamily: 'Poppins', fontSize: 10.6, fontWeight: FontWeight.w800, color: Color(0xFF4F46E5)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(Icons.copy_rounded, size: 14, color: Color(0xFF4F46E5)),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                      for (final st in [
+                        (
+                          icon: Icons.cloud_rounded,
+                          color: const Color(0xFF0EA5E9),
+                          title: '۱. ورود به Google Cloud Console',
+                          desc: 'وارد console.cloud.google.com شوید و یک پروژه جدید بسازید یا پروژه فعلی را انتخاب کنید.',
+                        ),
+                        (
+                          icon: Icons.public_rounded,
+                          color: const Color(0xFF10B981),
+                          title: '۲. تنظیم Audience روی External و Publish',
+                          desc: 'در منوی Google Auth Platform → Audience گزینه MAKE EXTERNAL را بزنید و سپس روی PUBLISH APP کلیک کنید تا همه جیمیل‌ها بدون ارور org_internal وارد شوند.',
+                        ),
+                        (
+                          icon: Icons.key_rounded,
+                          color: const Color(0xFFEA4335),
+                          title: '۳. ساخت Web Client ID و ثبت دامنه',
+                          desc: 'در بخش Clients گزینه + Create Client → نوع Web application بسازید و دامنه HTTPS بالا را در هر دو کادر Authorized JavaScript origins و Authorized redirect URIs ثبت کنید (بدون / آخر).',
+                        ),
+                        (
+                          icon: Icons.contacts_rounded,
+                          color: const Color(0xFFF59E0B),
+                          title: '۴. فعال‌سازی People API (ضروری!)',
+                          desc: 'در نوار جستجوی بالای کنسول عبارت People API را جستجو و Enable کنید؛ در غیر این صورت ورود گوگل روی نسخه وب با خطا متوقف می‌شود.',
+                        ),
+                        (
+                          icon: Icons.verified_rounded,
+                          color: const Color(0xFF7C3AED),
+                          title: '۵. جایگذاری شناسه و ذخیره نهایی',
+                          desc: 'کد ساخته‌شده (xxxx.apps.googleusercontent.com) را در کادر بالا وارد کنید، سوئیچ گوگل را روشن کنید و دکمه ذخیره را بزنید.',
+                        ),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 9),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: st.color.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Icon(st.icon, size: 16, color: st.color),
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(st.title, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w900, color: ink)),
+                                    const SizedBox(height: 1),
+                                    Text(st.desc, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.1, height: 1.5, color: subInk)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -205,11 +346,176 @@ class _KaraAuthAdminPanelState extends State<KaraAuthAdminPanel> {
                   decoration: _inp(c, 'نام کاربری ربات (بدون @)', 'SpeedVipBot', Icons.smart_toy_rounded, const Color(0xFF2AABEE)),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'برای ورود مستقیم با یک لمس (OAuth رسمی تلگرام)، در @BotFather دستور /setdomain را برای ربات @${_tgBotCtrl.text.trim().isEmpty ? 'YourBot' : _tgBotCtrl.text.trim().replaceFirst('@', '')} بزنید و دامنه HTTPS اپ (مثلاً api.kara.hyperamlak.com) را ثبت کنید. نام، یوزرنیم و عکس پروفایل کاربر خودکار ذخیره می‌شود.',
-                style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, height: 1.55, color: subInk),
+              const SizedBox(height: 10),
+              // Collapsible Step-by-Step Telegram OAuth Setup Guide
+              GestureDetector(
+                onTap: () => setState(() => _showTelegramGuide = !_showTelegramGuide),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2AABEE).withValues(alpha: isDark ? 0.14 : 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF2AABEE).withValues(alpha: 0.34)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.menu_book_rounded, size: 17, color: Color(0xFF2AABEE)),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'راهنمای کامل مرحله‌به‌مرحله فعال‌سازی ورود با تلگرام',
+                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w900, color: ink),
+                        ),
+                      ),
+                      Icon(
+                        _showTelegramGuide ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                        color: const Color(0xFF2AABEE),
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
               ),
+              if (_showTelegramGuide) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: c.cardBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Quick-copy domain host & /setdomain pills
+                      Builder(builder: (_) {
+                        final rawBase = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+                        final host = Uri.tryParse(rawBase)?.host ?? rawBase.replaceFirst(RegExp(r'^https?://'), '');
+                        return Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: GestureDetector(
+                                onTap: () {
+                                  Clipboard.setData(ClipboardData(text: host));
+                                  karaToast(context, 'دامنه برای BotFather کپی شد.');
+                                },
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF2AABEE).withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: const Color(0xFF2AABEE).withValues(alpha: 0.32)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.language_rounded, size: 15, color: Color(0xFF2AABEE)),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Directionality(
+                                          textDirection: TextDirection.ltr,
+                                          child: Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Poppins', fontSize: 10.2, fontWeight: FontWeight.w800, color: Color(0xFF0284C7))),
+                                        ),
+                                      ),
+                                      const Icon(Icons.copy_rounded, size: 13, color: Color(0xFF2AABEE)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              flex: 2,
+                              child: GestureDetector(
+                                onTap: () {
+                                  Clipboard.setData(const ClipboardData(text: '/setdomain'));
+                                  karaToast(context, 'دستور /setdomain کپی شد.');
+                                },
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.30)),
+                                  ),
+                                  child: const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Directionality(
+                                        textDirection: TextDirection.ltr,
+                                        child: Text('/setdomain', style: TextStyle(fontFamily: 'Poppins', fontSize: 10.2, fontWeight: FontWeight.w900, color: Color(0xFF4F46E5))),
+                                      ),
+                                      SizedBox(width: 4),
+                                      Icon(Icons.copy_rounded, size: 13, color: Color(0xFF4F46E5)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
+                      for (final st in [
+                        (
+                          icon: Icons.smart_toy_rounded,
+                          color: const Color(0xFF2AABEE),
+                          title: '۱. ورود به @BotFather در تلگرام',
+                          desc: 'ربات رسمی @BotFather را باز کنید و دستور /setdomain را ارسال کنید.',
+                        ),
+                        (
+                          icon: Icons.touch_app_rounded,
+                          color: const Color(0xFF4F46E5),
+                          title: '۲. انتخاب ربات متصل به سرور',
+                          desc: 'از لیست ربات‌ها، همان رباتی که توکن آن روی سرور کارا ثبت شده (مثلاً @${_tgBotCtrl.text.trim().isEmpty ? 'SpeedVipBot' : _tgBotCtrl.text.trim().replaceFirst('@', '')}) را انتخاب کنید.',
+                        ),
+                        (
+                          icon: Icons.dns_rounded,
+                          color: const Color(0xFF10B981),
+                          title: '۳. ارسال دامنه HTTPS اپ (بدون https://)',
+                          desc: 'دامنه نمایش‌داده‌شده در کپسول آبی بالا را کپی و برای BotFather ارسال کنید تا پیام Success دریافت کنید.',
+                        ),
+                        (
+                          icon: Icons.verified_user_rounded,
+                          color: const Color(0xFF7C3AED),
+                          title: '۴. فعال‌سازی و ورود مستقیم با یک لمس',
+                          desc: 'پس از ذخیره این بخش، کاربر با زدن دکمه «ورود با تلگرام» مستقیم به صفحه رسمی oauth.telegram.org منتقل می‌شود و نام، یوزرنیم و عکس پروفایل او خودکار ذخیره می‌گردد.',
+                        ),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 9),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: st.color.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Icon(st.icon, size: 16, color: st.color),
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(st.title, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w900, color: ink)),
+                                    const SizedBox(height: 1),
+                                    Text(st.desc, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.1, height: 1.5, color: subInk)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),

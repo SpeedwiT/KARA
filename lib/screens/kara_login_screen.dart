@@ -409,19 +409,36 @@ String _friendlyError(Object error) {
   /// Turns the platform errors of google_sign_in into readable Persian text.
   String _googleErrorText(Exception e) {
     final text = e.toString();
-    if (text.contains('canceled') || text.contains('cancel')) {
-      return 'ورود با گوگل لغو شد.';
+    final low = text.toLowerCase();
+    if (low.contains('popup_closed') || low.contains('canceled') || low.contains('cancel')) {
+      return 'پنجره ورود گوگل بسته یا لغو شد.';
     }
-    if (text.contains('network_error') || text.contains('Failed host lookup')) {
-      return 'اتصال اینترنت برقرار نشد. دوباره تلاش کنید.';
+    if (low.contains('access_denied')) {
+      return 'دسترسی به حساب گوگل رد شد. در Google Cloud مطمئن شوید اپ روی حالت Published و External است.';
     }
-    if (text.contains('sign_in_failed')) {
+    if (low.contains('org_internal')) {
+      return 'اپ در Google Cloud روی حالت Internal است؛ آن را به External تغییر دهید.';
+    }
+    if (low.contains('origin_mismatch') || low.contains('redirect_uri_mismatch')) {
+      return 'دامنه https://api.kara.hyperamlak.com در Authorized JavaScript origins ثبت نشده است.';
+    }
+    if (low.contains('people api') || low.contains('service_disabled')) {
+      return 'سرویس People API در پروژه Google Cloud شما فعال نیست.';
+    }
+    if (low.contains('invalid_client')) {
+      return 'شناسه Google Web Client ID نامعتبر است.';
+    }
+    if (low.contains('network_error') || low.contains('failed host lookup')) {
+      return 'اتصال اینترنت برقرار نشد. قندشکن خود را بررسی کنید.';
+    }
+    if (low.contains('sign_in_failed')) {
       return 'ورود با گوگل ناموفق بود. تنظیمات SHA-1 برنامه را بررسی کنید.';
     }
-    if (text.contains('no') && text.contains('client')) {
+    if (low.contains('no') && low.contains('client')) {
       return 'ورود با گوگل روی این ساخت تنظیم نشده است. از ایمیل یا شماره موبایل وارد شوید.';
     }
-    return 'ورود با گوگل ناموفق بود. دوباره تلاش کنید.';
+    final shortErr = text.replaceFirst('Exception: ', '').trim();
+    return 'ورود با گوگل ناموفق بود (${shortErr.length > 90 ? '${shortErr.substring(0, 90)}…' : shortErr}).';
   }
 
   // ---------------------------------------------------------------- build
@@ -748,42 +765,114 @@ class _CredentialsPanel extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           if (vpnNotice != null && vpnNotice!.isNotEmpty) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.38)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.vpn_lock_rounded, color: Color(0xFFF59E0B), size: 18),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      vpnNotice!,
-                      style: TextStyle(
-                        fontFamily: 'Shabnam',
-                        fontSize: 10.8,
-                        fontWeight: FontWeight.w800,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFFFCD34D)
-                            : const Color(0xFF92400E),
-                        height: 1.45,
+            Builder(builder: (ctx) {
+              final dark = Theme.of(ctx).brightness == Brightness.dark;
+              return Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: dark
+                        ? [const Color(0xFF451A03).withValues(alpha: 0.65), const Color(0xFF78350F).withValues(alpha: 0.35)]
+                        : [const Color(0xFFFFFBEB), const Color(0xFFFEF3C7)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFFF59E0B).withValues(alpha: dark ? 0.50 : 0.45),
+                    width: 1.15,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFF59E0B).withValues(alpha: dark ? 0.16 : 0.12),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 52,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (showGoogle) _GoogleButton(onTap: loading ? null : onGoogle),
-          if (onTelegram != null) ...[
+                    const SizedBox(width: 9),
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withValues(alpha: dark ? 0.24 : 0.18),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.vpn_lock_rounded, color: Color(0xFFD97706), size: 17)
+                          .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
+                          .scale(begin: const Offset(0.92, 0.92), end: const Offset(1.08, 1.08), duration: 1100.ms, curve: Curves.easeInOut),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          vpnNotice!,
+                          style: TextStyle(
+                            fontFamily: 'Shabnam',
+                            fontSize: 10.6,
+                            fontWeight: FontWeight.w800,
+                            color: dark ? const Color(0xFFFDE68A) : const Color(0xFF78350F),
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.only(left: 9, right: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD97706).withValues(alpha: dark ? 0.30 : 0.16),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'VPN',
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 8.8,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFFB45309),
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+                  .animate()
+                  .fadeIn(duration: 280.ms)
+                  .slideY(begin: 0.08, end: 0)
+                  .animate(onPlay: (ctrl) => ctrl.repeat(period: 4200.ms))
+                  .shimmer(duration: 1300.ms, color: const Color(0xFFF59E0B).withValues(alpha: 0.18));
+            }),
             const SizedBox(height: 10),
-            _TelegramButton(onTap: loading ? null : onTelegram),
           ],
-          const SizedBox(height: 10),
+          if (showGoogle && onTelegram != null)
+            Row(
+              children: [
+                Expanded(child: _GoogleButton(onTap: loading ? null : onGoogle, compact: true)),
+                const SizedBox(width: 9),
+                Expanded(child: _TelegramButton(onTap: loading ? null : onTelegram, compact: true)),
+              ],
+            )
+          else if (showGoogle)
+            _GoogleButton(onTap: loading ? null : onGoogle)
+          else if (onTelegram != null)
+            _TelegramButton(onTap: loading ? null : onTelegram),
+          const SizedBox(height: 8),
           _GuestButton(onTap: loading ? null : onGuest),
         ],
       ),
@@ -1151,7 +1240,8 @@ class _VerifiedSheet extends StatelessWidget {
 
 class _TelegramButton extends StatelessWidget {
   final VoidCallback? onTap;
-  const _TelegramButton({this.onTap});
+  final bool compact;
+  const _TelegramButton({this.onTap, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1160,15 +1250,16 @@ class _TelegramButton extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 50,
+        height: 46,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
         decoration: BoxDecoration(
           color: isDark
               ? Colors.white.withValues(alpha: 0.06)
               : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isDark
-                ? const Color(0xFF2AABEE).withValues(alpha: 0.35)
+                ? const Color(0xFF2AABEE).withValues(alpha: 0.38)
                 : const Color(0xFFBAE6FD),
           ),
         ),
@@ -1176,8 +1267,8 @@ class _TelegramButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 26,
-              height: 26,
+              width: 24,
+              height: 24,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [Color(0xFF37AEE2), Color(0xFF1E96C8)],
@@ -1187,18 +1278,24 @@ class _TelegramButton extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Center(
-                child: Icon(Icons.send_rounded, size: 14, color: Colors.white),
+                child: Icon(Icons.send_rounded, size: 13, color: Colors.white),
               ),
             ),
-            const SizedBox(width: 9),
-            Text(
-              'ورود با تلگرام',
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontFamilyFallback: const ['Shabnam'],
-                fontSize: 13.5,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+            const SizedBox(width: 7),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  compact ? 'تلگرام' : 'ورود با تلگرام',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontFamilyFallback: const ['Shabnam'],
+                    fontSize: 12.6,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
               ),
             ),
           ],
@@ -1210,7 +1307,8 @@ class _TelegramButton extends StatelessWidget {
 
 class _GoogleButton extends StatelessWidget {
   final VoidCallback? onTap;
-  const _GoogleButton({this.onTap});
+  final bool compact;
+  const _GoogleButton({this.onTap, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1219,30 +1317,48 @@ class _GoogleButton extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 50,
+        height: 46,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
         decoration: BoxDecoration(
           color: isDark
               ? Colors.white.withValues(alpha: 0.06)
               : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isDark
-                ? Colors.white.withValues(alpha: 0.12)
+                ? Colors.white.withValues(alpha: 0.14)
                 : const Color(0xFFCBD5E1),
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.g_mobiledata_rounded, size: 26, color: Color(0xFFDB4437)),
-            const SizedBox(width: 8),
-            Text(
-              'ورود با گوگل',
-              style: TextStyle(
-                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                fontSize: 13.5,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: const Color(0xFFDB4437).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: Icon(Icons.g_mobiledata_rounded, size: 22, color: Color(0xFFDB4437)),
+              ),
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  compact ? 'گوگل' : 'ورود با گوگل',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontFamilyFallback: const ['Shabnam'],
+                    fontSize: 12.6,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
               ),
             ),
           ],
