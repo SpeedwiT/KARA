@@ -22,7 +22,7 @@ class KaraBannerMediaLayer extends StatefulWidget {
     super.key,
     required this.url,
     required this.mediaType,
-    this.fitMode = 'smart_cover',
+    this.fitMode = 'contain_blur',
     this.animMode = 'ken_burns',
     this.opacity = 0.78,
     this.progress = 0.0,
@@ -129,46 +129,67 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
     double dx = 0.0;
     double dy = 0.0;
 
+    // Gentle, safe cinematic motion that never slices off text or subjects.
     switch (widget.animMode) {
       case 'ken_burns':
-        scale = 1.02 + t * 0.13;
-        dx = -6.0 + t * 12.0;
-        dy = -3.0 + t * 6.0;
+        scale = 1.00 + t * 0.04;
+        dx = -2.0 + t * 4.0;
+        dy = -1.0 + t * 2.0;
         break;
       case 'pan_lr':
-        scale = 1.12;
-        dx = -16.0 + t * 32.0;
+        scale = 1.04;
+        dx = -5.0 + t * 10.0;
         break;
       case 'float_pulse':
-        scale = 1.0 + math.sin(t * math.pi) * 0.08;
-        dy = math.sin(t * math.pi * 2) * 3.5;
+        scale = 1.0 + math.sin(t * math.pi) * 0.025;
+        dy = math.sin(t * math.pi * 2) * 2.0;
         break;
       case 'parallax_zoom':
-        scale = 1.06 + t * 0.10;
-        dx = 10.0 - t * 20.0;
-        dy = -5.0 + t * 10.0;
+        scale = 1.01 + t * 0.03;
+        dx = 3.0 - t * 6.0;
+        dy = -1.5 + t * 3.0;
         break;
       default:
         scale = 1.0;
     }
 
-    final Widget content = widget.fitMode == 'contain_blur'
+    final isContainBlur = widget.fitMode == 'contain_blur' || widget.fitMode == 'fill';
+    final Widget content = isContainBlur
         ? Stack(
             fit: StackFit.expand,
             children: [
-              // Blurred ambient backdrop so mismatched sizes look studio-grade
-              ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Transform.scale(
-                  scale: 1.18,
-                  child: _mediaCore(fit: BoxFit.cover),
+              // Animated blurred ambient backdrop fills the full banner edge-to-edge
+              ClipRect(
+                child: Transform.translate(
+                  offset: Offset(dx * 2.0, dy * 1.5),
+                  child: Transform.scale(
+                    scale: 1.18 + (scale - 1.0),
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: _mediaCore(fit: BoxFit.cover),
+                    ),
+                  ),
                 ),
               ),
-              Container(color: Colors.black.withValues(alpha: 0.18)),
-              Center(child: _mediaCore(fit: BoxFit.contain)),
+              Container(color: Colors.black.withValues(alpha: 0.16)),
+              // Crisp full-frame foreground: 100% of image visible, ZERO cropping, ZERO clipping!
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                child: Center(
+                  child: _mediaCore(fit: BoxFit.contain),
+                ),
+              ),
             ],
           )
-        : _mediaCore(fit: widget.fitMode == 'fill' ? BoxFit.fill : BoxFit.cover);
+        : ClipRect(
+            child: Transform.translate(
+              offset: Offset(dx, dy),
+              child: Transform.scale(
+                scale: scale,
+                child: _mediaCore(fit: BoxFit.cover),
+              ),
+            ),
+          );
 
     return Positioned.fill(
       child: RepaintBoundary(
@@ -177,13 +198,7 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Transform.translate(
-                offset: Offset(dx, dy),
-                child: Transform.scale(
-                  scale: scale,
-                  child: content,
-                ),
-              ),
+              content,
               // Subtle shimmer light sweep when shimmer_glow is selected
               if (widget.animMode == 'shimmer_glow')
                 Positioned.fill(

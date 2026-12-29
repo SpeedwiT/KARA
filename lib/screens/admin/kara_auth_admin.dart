@@ -207,7 +207,7 @@ class _KaraAuthAdminPanelState extends State<KaraAuthAdminPanel> {
               ),
               const SizedBox(height: 6),
               Text(
-                'کاربر می‌تواند با شناسه عددی یا لینک ربات (@${_tgBotCtrl.text.trim().isEmpty ? 'YourBot' : _tgBotCtrl.text.trim().replaceFirst('@', '')}) به‌صورت امن وارد حساب خود شود.',
+                'برای ورود مستقیم با یک لمس (OAuth رسمی تلگرام)، در @BotFather دستور /setdomain را برای ربات @${_tgBotCtrl.text.trim().isEmpty ? 'YourBot' : _tgBotCtrl.text.trim().replaceFirst('@', '')} بزنید و دامنه HTTPS اپ (مثلاً api.kara.hyperamlak.com) را ثبت کنید. نام، یوزرنیم و عکس پروفایل کاربر خودکار ذخیره می‌شود.',
                 style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, height: 1.55, color: subInk),
               ),
             ],

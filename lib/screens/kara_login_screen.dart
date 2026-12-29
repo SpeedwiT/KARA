@@ -291,12 +291,22 @@ String _friendlyError(Object error) {
       const override = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
       String? adminCid;
       bool googleEnabled = true;
+      Object? cfgErr;
       try {
         final cfg = await app.api.get('/api/auth/google/config');
         googleEnabled = cfg['enabled'] != false;
         final cid = '${cfg['client_id'] ?? ''}'.trim();
         if (cid.isNotEmpty) adminCid = cid;
-      } catch (_) {}
+      } catch (e) {
+        cfgErr = e;
+      }
+      if (cfgErr != null && override.isEmpty) {
+        setState(() {
+          _loading = false;
+          _error = 'خطا در دریافت تنظیمات ورود با گوگل از سرور. اتصال اینترنت یا دامنه HTTPS را بررسی کنید.';
+        });
+        return;
+      }
       if (!googleEnabled) {
         setState(() {
           _loading = false;
@@ -371,136 +381,27 @@ String _friendlyError(Object error) {
   }
 
   Future<void> _telegramSignIn() async {
-    final idCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
-    final res = await showModalBottomSheet<Map<String, String>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          decoration: const BoxDecoration(
-            color: Color(0xFF131C2B),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: Color(0x332AABEE))),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2AABEE).withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.send_rounded, color: Color(0xFF2AABEE), size: 22),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('ورود با حساب تلگرام', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900)),
-                        Text('اتصال مستقیم اکانت تلگرام به اپلیکیشن کارا', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.6)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (_telegramBot.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF2AABEE),
-                    side: const BorderSide(color: Color(0xFF2AABEE)),
-                    minimumSize: const Size.fromHeight(42),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () {
-                    final u = Uri.tryParse('https://t.me/$_telegramBot?start=app_login');
-                    if (u != null) launchUrl(u, mode: LaunchMode.externalApplication);
-                  },
-                  icon: const Icon(Icons.open_in_new_rounded, size: 17),
-                  label: Text('باز کردن ربات @$_telegramBot', style: const TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w700, fontSize: 12)),
-                ),
-              ],
-              const SizedBox(height: 12),
-              TextField(
-                controller: idCtrl,
-                keyboardType: TextInputType.number,
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontWeight: FontWeight.w700),
-                decoration: InputDecoration(
-                  labelText: 'شناسه عددی تلگرام (Telegram ID)',
-                  labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 11.4),
-                  hintText: 'مثلاً 304544666',
-                  hintStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white30, fontSize: 11),
-                  filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.06),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14))),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: nameCtrl,
-                style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'نام نمایشی یا یوزرنیم (اختیاری)',
-                  labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 11.4),
-                  filled: true,
-                  fillColor: Colors.white.withValues(alpha: 0.06),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14))),
-                ),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2AABEE),
-                  minimumSize: const Size.fromHeight(46),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-                ),
-                onPressed: () {
-                  final id = idCtrl.text.trim();
-                  if (id.isEmpty) return;
-                  Navigator.pop(ctx, {'id': id, 'name': nameCtrl.text.trim()});
-                },
-                icon: const Icon(Icons.login_rounded, color: Colors.white, size: 19),
-                label: const Text('ورود با تلگرام', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontWeight: FontWeight.w800)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    idCtrl.dispose();
-    nameCtrl.dispose();
-    if (res == null || !mounted) return;
     setState(() {
       _loading = true;
       _error = null;
     });
     final app = context.read<AppProvider>();
     try {
-      final out = await app.api.post('/api/auth/telegram', {
-        'id': res['id'],
-        if ((res['name'] ?? '').isNotEmpty) 'first_name': res['name'],
-      });
-      final token = '${out['token'] ?? ''}';
-      if (token.isEmpty) throw Exception('خطا در دریافت توکن ورود.');
-      await app.setToken(token, 'tg:${res['id']}');
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/home');
-    } catch (e) {
+      final base = app.api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+      final loginUrl = Uri.parse('$base/api/auth/telegram/login');
+      await launchUrl(
+        loginUrl,
+        mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+        webOnlyWindowName: kIsWeb ? '_self' : null,
+      );
+      if (mounted && !kIsWeb) {
+        setState(() => _loading = false);
+      }
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = _friendlyError(e);
+        _error = 'باز کردن صفحه ورود رسمی تلگرام ناموفق بود. قندشکن خود را بررسی کنید.';
       });
     }
   }
@@ -861,11 +762,13 @@ class _CredentialsPanel extends StatelessWidget {
                   Expanded(
                     child: Text(
                       vpnNotice!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Shabnam',
                         fontSize: 10.8,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFFCD34D),
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFFFCD34D)
+                            : const Color(0xFF92400E),
                         height: 1.45,
                       ),
                     ),
@@ -878,31 +781,7 @@ class _CredentialsPanel extends StatelessWidget {
           if (showGoogle) _GoogleButton(onTap: loading ? null : onGoogle),
           if (onTelegram != null) ...[
             const SizedBox(height: 10),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: loading ? null : onTelegram,
-              child: Container(
-                height: 50,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF2AABEE), Color(0xFF229ED9)]),
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: [
-                    BoxShadow(color: const Color(0xFF2AABEE).withValues(alpha: 0.30), blurRadius: 10, offset: const Offset(0, 3)),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.send_rounded, color: Colors.white, size: 19),
-                    SizedBox(width: 8),
-                    Text(
-                      'ورود با حساب تلگرام',
-                      style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            _TelegramButton(onTap: loading ? null : onTelegram),
           ],
           const SizedBox(height: 10),
           _GuestButton(onTap: loading ? null : onGuest),
@@ -1265,6 +1144,65 @@ class _VerifiedSheet extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TelegramButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  const _TelegramButton({this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 50,
+        decoration: BoxDecoration(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.06)
+              : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isDark
+                ? const Color(0xFF2AABEE).withValues(alpha: 0.35)
+                : const Color(0xFFBAE6FD),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF37AEE2), Color(0xFF1E96C8)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: Icon(Icons.send_rounded, size: 14, color: Colors.white),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Text(
+              'ورود با تلگرام',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontFamilyFallback: const ['Shabnam'],
+                fontSize: 13.5,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

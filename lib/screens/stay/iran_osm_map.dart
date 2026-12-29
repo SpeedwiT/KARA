@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:http/http.dart' as http;
 import '../../services/location_service.dart';
+import '../../theme/kara/kara_colors.dart';
 import 'iran_locations.dart';
 
 class IranPickedLocation {
@@ -349,27 +351,42 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // Dark sleek status header bar
+        // Theme-adaptive sleek status header bar (White in Light Mode, Matte Black in Dark Mode)
         Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(13),
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+            color: isDark ? const Color(0xFF0F172A) : Colors.white,
             borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444).withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.25)),
                 ),
-                child: const Icon(Icons.location_on_rounded, color: Color(0xFFF87171), size: 21)
-                    .animate(onPlay: (c) => c.repeat(reverse: true))
+                child: const Icon(Icons.location_on_rounded, color: Color(0xFFEF4444), size: 22)
+                    .animate(onPlay: (ctrl) => ctrl.repeat(reverse: true))
                     .moveY(begin: -1.8, end: 1.5, duration: 1200.ms, curve: Curves.easeInOut),
               ),
               const SizedBox(width: 10),
@@ -377,32 +394,66 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('نقشه تعاملی ایران', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
-                    Text('با دو انگشت زوم کنید و پین را روی موقعیت دقیق بگذارید', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: Colors.white.withValues(alpha: 0.72))),
+                    Text(
+                      'نقشه تعاملی ایران',
+                      style: TextStyle(
+                        fontFamily: 'Shabnam',
+                        fontSize: 13.2,
+                        fontWeight: FontWeight.w900,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      'جابه‌جایی، زوم با دو انگشت یا دکمه‌های + و −',
+                      style: TextStyle(
+                        fontFamily: 'Shabnam',
+                        fontSize: 10.2,
+                        color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                      ),
+                    ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.1),
+                  color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFEEF2FF),
                   borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFC7D2FE)),
                 ),
-                child: Text('Z$_zoom', style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFFACC15))),
+                child: Text(
+                  'Z$_zoom',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.6,
+                    fontWeight: FontWeight.w900,
+                    color: isDark ? const Color(0xFFFACC15) : const Color(0xFF4F46E5),
+                  ),
+                ),
               ),
             ],
           ),
         ),
-        // Real interactive slippy map with smooth pinch-zoom & pan
+        // Real interactive slippy map with smooth pan, pinch-zoom & mouse-wheel zoom
         ClipRRect(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           child: Container(
-            height: 340,
+            height: 310,
             decoration: BoxDecoration(
-              color: const Color(0xFFE8ECEF),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 6))],
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE8ECEF),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFCBD5E1),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: LayoutBuilder(
               builder: (context, box) {
@@ -412,10 +463,10 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
                 final centerWorldY = _latToWorldY(_lat, _zoom);
                 final topLeftX = centerWorldX - w / 2;
                 final topLeftY = centerWorldY - h / 2;
-                final minTx = (topLeftX / _tileSize).floor() - 1;
-                final maxTx = ((topLeftX + w) / _tileSize).floor() + 1;
-                final minTy = (topLeftY / _tileSize).floor() - 1;
-                final maxTy = ((topLeftY + h) / _tileSize).floor() + 1;
+                final minTx = (topLeftX / _tileSize).floor();
+                final maxTx = ((topLeftX + w) / _tileSize).floor();
+                final minTy = (topLeftY / _tileSize).floor();
+                final maxTy = ((topLeftY + h) / _tileSize).floor();
                 final maxIndex = (1 << _zoom);
 
                 final tiles = <Widget>[];
@@ -441,39 +492,49 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
                   }
                 }
 
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onDoubleTap: () => _setZoom(_zoom + 1),
-                  onScaleStart: (d) {
-                    _lastScale = 1.0;
-                    _lastFocal = d.localFocalPoint;
-                    setState(() => _dragging = true);
+                return Listener(
+                  onPointerSignal: (event) {
+                    if (event is PointerScrollEvent) {
+                      if (event.scrollDelta.dy < 0) {
+                        _setZoom(_zoom + 1);
+                      } else if (event.scrollDelta.dy > 0) {
+                        _setZoom(_zoom - 1);
+                      }
+                    }
                   },
-                  onScaleUpdate: (d) {
-                    final delta = d.localFocalPoint - _lastFocal;
-                    _lastFocal = d.localFocalPoint;
-                    if ((d.scale - 1.0).abs() > 0.04) {
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onDoubleTap: () => _setZoom(_zoom + 1),
+                    onScaleStart: (d) {
+                      _lastScale = 1.0;
+                      _lastFocal = d.localFocalPoint;
+                      setState(() => _dragging = true);
+                    },
+                    onScaleUpdate: (d) {
+                      final delta = d.localFocalPoint - _lastFocal;
+                      _lastFocal = d.localFocalPoint;
+                      if ((d.scale - 1.0).abs() > 0.04) {
+                        setState(() {
+                          _pinchScale = d.scale.clamp(0.55, 2.2);
+                        });
+                      } else if (delta.distance > 0) {
+                        _panBy(delta);
+                      }
+                      _lastScale = d.scale;
+                    },
+                    onScaleEnd: (_) {
+                      if (_lastScale > 1.25) {
+                        _setZoom(_zoom + 1);
+                      } else if (_lastScale < 0.78) {
+                        _setZoom(_zoom - 1);
+                      }
                       setState(() {
-                        _pinchScale = d.scale.clamp(0.55, 2.2);
+                        _dragging = false;
+                        _pinchScale = 1.0;
                       });
-                    } else if (delta.distance > 0) {
-                      _panBy(delta);
-                    }
-                    _lastScale = d.scale;
-                  },
-                  onScaleEnd: (_) {
-                    if (_lastScale > 1.25) {
-                      _setZoom(_zoom + 1);
-                    } else if (_lastScale < 0.78) {
-                      _setZoom(_zoom - 1);
-                    }
-                    setState(() {
-                      _dragging = false;
-                      _pinchScale = 1.0;
-                    });
-                    _scheduleReverseGeocode();
-                  },
-                  child: Stack(
+                      _scheduleReverseGeocode();
+                    },
+                    child: Stack(
                     children: [
                       Transform.scale(
                         scale: _pinchScale,
@@ -584,32 +645,36 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
                       ),
                     ],
                   ),
+                ),
                 );
               },
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        // Auto-detected location card (NO city list below map!)
+        const SizedBox(height: 10),
+        // Auto-detected location card (theme-adaptive Light/Dark)
         AnimatedContainer(
           duration: const Duration(milliseconds: 240),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFFECFDF5), Colors.white], begin: Alignment.topRight, end: Alignment.bottomLeft),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF34D399), width: 1.4),
-            boxShadow: [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4))],
+            color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.35) : const Color(0xFFECFDF5),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? const Color(0xFF10B981).withValues(alpha: 0.5) : const Color(0xFF34D399),
+              width: 1.3,
+            ),
+            boxShadow: [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.10), blurRadius: 10, offset: const Offset(0, 4))],
           ),
           child: Row(
             children: [
               Container(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(color: const Color(0xFF10B981).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: const Color(0xFF10B981).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(12)),
                 child: Center(
                   child: _geocoding
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF10B981)))
-                      : const Icon(Icons.verified_rounded, color: Color(0xFF059669), size: 21),
+                      : const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 21),
                 ),
               ),
               const SizedBox(width: 10),
@@ -619,11 +684,11 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
                   children: [
                     Text(
                       _geocoding ? 'در حال تشخیص خودکار موقعیت...' : 'استان: $_detectedProvince  ·  شهر: $_detectedCity',
-                      style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF065F46)),
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.6, fontWeight: FontWeight.w900, color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46)),
                     ),
                     Text(
                       _detectedNeighborhood.isNotEmpty ? 'محله: $_detectedNeighborhood (تشخیص خودکار از روی نقشه)' : 'تشخیص خودکار و دقیق از روی نقشه ایران',
-                      style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 10.5, color: Color(0xFF047857)),
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: isDark ? const Color(0xFFA7F3D0) : const Color(0xFF047857)),
                     ),
                   ],
                 ),

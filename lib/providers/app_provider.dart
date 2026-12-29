@@ -17,7 +17,14 @@ class AppProvider extends ChangeNotifier {
   static const _keyDomainSsl = 'domain_ssl_active';
   // The app is sold to customers who each run their own server, so the API address is not
   // fixed at build time: the app asks for it on the first run (the installer prints it).
-  static const _defaultBaseUrl = kIsWeb ? 'http://104.237.232.237:8080' : '';
+  static String get _defaultBaseUrl {
+    if (!kIsWeb) return '';
+    final origin = Uri.base.origin;
+    if (Uri.base.scheme == 'https' && origin.startsWith('https://')) {
+      return origin.replaceAll(RegExp(r'/+$'), '');
+    }
+    return 'http://104.237.232.237:8080';
+  }
 
   late SharedPreferences _prefs;
   late KaraApiClient api;
@@ -64,6 +71,9 @@ class AppProvider extends ChangeNotifier {
   String? get token => _token;
   String get baseUrl {
     final saved = _prefs.getString(_keyBaseUrl) ?? '';
+    if (kIsWeb && Uri.base.scheme == 'https' && (saved.isEmpty || saved.startsWith('http://'))) {
+      return _defaultBaseUrl;
+    }
     return saved.isNotEmpty ? saved : _defaultBaseUrl;
   }
 
@@ -96,7 +106,9 @@ class AppProvider extends ChangeNotifier {
     _phone = _prefs.getString(_keyPhone);
     _isGuest = _prefs.getBool(_keyGuest) ?? false;
     final rawBase = _prefs.getString(_keyBaseUrl) ?? '';
-    final baseUrl = rawBase.isNotEmpty ? rawBase : _defaultBaseUrl;
+    final baseUrl = (kIsWeb && Uri.base.scheme == 'https' && (rawBase.isEmpty || rawBase.startsWith('http://')))
+        ? _defaultBaseUrl
+        : (rawBase.isNotEmpty ? rawBase : _defaultBaseUrl);
     _mediaBaseUrl = _prefs.getString(_keyMediaBaseUrl) ?? '';
     _webBaseUrl = _prefs.getString(_keyWebBaseUrl) ?? '';
     _domainSslActive = _prefs.getBool(_keyDomainSsl) ?? false;

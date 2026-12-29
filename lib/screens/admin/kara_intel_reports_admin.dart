@@ -22,7 +22,10 @@ class _KaraIntelReportsAdminPanelState extends State<KaraIntelReportsAdminPanel>
   bool _loading = true;
   String _statusFilter = 'all';
   String _q = '';
+  String _userFilter = 'all'; // all | enabled | disabled
+  String _userQ = '';
   final _searchCtrl = TextEditingController();
+  final _userSearchCtrl = TextEditingController();
   List<Map<String, dynamic>> _reports = [];
   List<Map<String, dynamic>> _users = [];
   Map<String, dynamic> _counts = const {'all': 0, 'queued': 0, 'reviewing': 0, 'following': 0, 'done': 0};
@@ -36,6 +39,7 @@ class _KaraIntelReportsAdminPanelState extends State<KaraIntelReportsAdminPanel>
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _userSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -322,256 +326,793 @@ class _KaraIntelReportsAdminPanelState extends State<KaraIntelReportsAdminPanel>
 
   Widget _kpiBox(String label, int val, Color col) => Expanded(
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(12)),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.11),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+          ),
           child: Column(
             children: [
-              Text(faFormatInt(val), style: TextStyle(fontFamily: 'Shabnam', fontSize: 14, fontWeight: FontWeight.w900, color: col)),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 8.8, color: Colors.white70)),
+              Container(
+                width: 18,
+                height: 3,
+                margin: const EdgeInsets.only(bottom: 5),
+                decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(99)),
+              ),
+              Text(faFormatInt(val), style: const TextStyle(fontFamily: 'Shabnam', fontSize: 15, height: 1.05, fontWeight: FontWeight.w900, color: Colors.white)),
+              const SizedBox(height: 2),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 9, color: Colors.white70, fontWeight: FontWeight.w700)),
             ],
           ),
         ),
       );
 
+  Future<void> _openPdfForReport(Map<String, dynamic> r) async {
+    final app = context.read<AppProvider>();
+    final tok = app.api.adminToken ?? app.api.token ?? '';
+    final base = app.api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final url = Uri.parse('$base/api/intel-reports/${r['id']}/pdf?token=${Uri.encodeComponent(tok)}&auto=1');
+    await launchUrl(url, mode: LaunchMode.externalApplication);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
+    final totalAll = int.tryParse('${_counts['all'] ?? 0}') ?? 0;
+    final enabledUsersCount = _users.where((u) => u['intel_report_enabled'] == true).length;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 40),
         children: [
-          // Hero header
+          // Executive Hero Header
           Container(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF1E1B4B), Color(0xFF4338CA), Color(0xFF6366F1)], begin: Alignment.topRight, end: Alignment.bottomLeft),
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [BoxShadow(color: const Color(0xFF4F46E5).withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 7))],
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0F172A), Color(0xFF312E81), Color(0xFF4F46E5)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [BoxShadow(color: const Color(0xFF4F46E5).withValues(alpha: 0.30), blurRadius: 20, offset: const Offset(0, 8))],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.fact_check_rounded, color: Colors.white, size: 28),
-                    SizedBox(width: 10),
-                    Expanded(
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+                      ),
+                      child: const Icon(Icons.fact_check_rounded, color: Colors.white, size: 25),
+                    ),
+                    const SizedBox(width: 11),
+                    const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('مرکز مدیریت گزارش اطلاعاتی', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
-                          Text('بررسی، پاسخ‌گویی، پیگیری و کنترل دسترسی کاربران', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 10)),
+                          SizedBox(height: 2),
+                          Text('پایش هوشمند • پاسخ‌گویی • خروجی رسمی PDF', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 10)),
                         ],
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'تازه‌سازی',
+                      style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.14)),
+                      icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
+                      onPressed: _load,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Row(
                   children: [
-                    _kpiBox('کل', int.tryParse('${_counts['all'] ?? 0}') ?? 0, Colors.white),
-                    const SizedBox(width: 5),
-                    _kpiBox('در صف', int.tryParse('${_counts['queued'] ?? 0}') ?? 0, const Color(0xFFFCD34D)),
-                    const SizedBox(width: 5),
-                    _kpiBox('بررسی', int.tryParse('${_counts['reviewing'] ?? 0}') ?? 0, const Color(0xFF7DD3FC)),
-                    const SizedBox(width: 5),
-                    _kpiBox('پیگیری', int.tryParse('${_counts['following'] ?? 0}') ?? 0, const Color(0xFFC4B5FD)),
-                    const SizedBox(width: 5),
-                    _kpiBox('انجام‌شده', int.tryParse('${_counts['done'] ?? 0}') ?? 0, const Color(0xFF6EE7B7)),
+                    _kpiBox('کل', totalAll, Colors.white),
+                    const SizedBox(width: 6),
+                    _kpiBox('در صف', int.tryParse('${_counts['queued'] ?? 0}') ?? 0, const Color(0xFFFBBF24)),
+                    const SizedBox(width: 6),
+                    _kpiBox('بررسی', int.tryParse('${_counts['reviewing'] ?? 0}') ?? 0, const Color(0xFF38BDF8)),
+                    const SizedBox(width: 6),
+                    _kpiBox('پیگیری', int.tryParse('${_counts['following'] ?? 0}') ?? 0, const Color(0xFFA78BFA)),
+                    const SizedBox(width: 6),
+                    _kpiBox('تکمیل', int.tryParse('${_counts['done'] ?? 0}') ?? 0, const Color(0xFF34D399)),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 13),
 
-          // Tab switcher
+          // Sliding Animated Segmented Tab Bar
           Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(15), border: Border.all(color: c.cardBorder)),
-            child: Row(
-              children: [
-                for (final t in [(0, 'گزارش‌های دریافتی', Icons.inbox_rounded), (1, 'دسترسی کاربران', Icons.admin_panel_settings_rounded)])
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _tab = t.$1),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        decoration: BoxDecoration(
-                          color: _tab == t.$1 ? const Color(0xFF4F46E5) : Colors.transparent,
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(t.$3, size: 15.5, color: _tab == t.$1 ? Colors.white : c.textSecondary),
-                            const SizedBox(width: 5),
-                            Text(t.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w900, color: _tab == t.$1 ? Colors.white : c.textPrimary)),
-                          ],
-                        ),
+            height: 54,
+            padding: const EdgeInsets.all(4.5),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: c.cardBorder),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.045), blurRadius: 12, offset: const Offset(0, 4))],
+            ),
+            child: LayoutBuilder(builder: (context, box) {
+              final w = box.maxWidth / 2;
+              return Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    top: 0,
+                    bottom: 0,
+                    right: _tab * w,
+                    width: w,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFF4338CA), Color(0xFF6366F1)]),
+                        borderRadius: BorderRadius.circular(13),
+                        boxShadow: [BoxShadow(color: const Color(0xFF4F46E5).withValues(alpha: 0.34), blurRadius: 8, offset: const Offset(0, 3))],
                       ),
                     ),
                   ),
-              ],
-            ),
+                  Row(
+                    children: [
+                      for (final t in [
+                        (0, 'گزارش‌های دریافتی', Icons.inbox_rounded, totalAll),
+                        (1, 'دسترسی کاربران', Icons.verified_user_rounded, enabledUsersCount),
+                      ])
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(() => _tab = t.$1),
+                            child: Center(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(t.$3, size: 15.5, color: _tab == t.$1 ? Colors.white : c.textSecondary),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(t.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w900, color: _tab == t.$1 ? Colors.white : c.textPrimary)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: _tab == t.$1 ? Colors.white.withValues(alpha: 0.24) : const Color(0xFF4F46E5).withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      faFormatInt(t.$4),
+                                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.5, height: 1.1, fontWeight: FontWeight.w900, color: _tab == t.$1 ? Colors.white : const Color(0xFF4F46E5)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            }),
           ),
           const SizedBox(height: 12),
 
           if (_loading)
             const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
           else if (_tab == 0) ...[
-            // Search & status filters
-            TextField(
-              controller: _searchCtrl,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (v) {
-                _q = v.trim();
-                _load();
-              },
-              style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, color: c.textPrimary),
-              decoration: InputDecoration(
-                hintText: 'جستجو در کد، عنوان، موضوع، استان یا نام کاربر...',
-                hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, color: c.textSecondary),
-                prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF4F46E5)),
-                filled: true,
-                fillColor: c.card,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c.cardBorder)),
-              ),
+            // Smart Search Bar
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: TextField(
+                      controller: _searchCtrl,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (v) {
+                        _q = v.trim();
+                        _load();
+                      },
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, color: c.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: 'جستجو در کد، عنوان، موضوع، استان یا کاربر...',
+                        hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, color: c.textSecondary),
+                        prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF4F46E5), size: 20),
+                        suffixIcon: _searchCtrl.text.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(Icons.close_rounded, size: 18, color: c.textSecondary),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  _q = '';
+                                  _load();
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    _q = _searchCtrl.text.trim();
+                    _load();
+                  },
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [Color(0xFF4338CA), Color(0xFF6366F1)]),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(Icons.manage_search_rounded, color: Colors.white, size: 22),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
+
+            // Refined Status Filter Strip with Icons & Live Counts
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
               child: Row(
                 children: [
-                  ('all', 'همه'),
-                  ('queued', 'در صف بررسی'),
-                  ('reviewing', 'در حال بررسی'),
-                  ('following', 'در حال پیگیری'),
-                  ('done', 'انجام شد'),
+                  ('all', 'همه', Icons.grid_view_rounded),
+                  ('queued', 'در صف بررسی', Icons.hourglass_top_rounded),
+                  ('reviewing', 'در حال بررسی', Icons.manage_search_rounded),
+                  ('following', 'در حال پیگیری', Icons.track_changes_rounded),
+                  ('done', 'انجام شد', Icons.check_circle_rounded),
                 ].map((f) {
                   final sel = _statusFilter == f.$1;
                   final col = f.$1 == 'all' ? const Color(0xFF4F46E5) : intelStatusMeta(f.$1).color;
+                  final cnt = int.tryParse('${_counts[f.$1] ?? 0}') ?? 0;
                   return GestureDetector(
                     onTap: () {
                       setState(() => _statusFilter = f.$1);
                       _load();
                     },
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
                       margin: const EdgeInsets.only(left: 7),
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                       decoration: BoxDecoration(
                         color: sel ? col : c.card,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: sel ? col : c.cardBorder),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: sel ? col : c.cardBorder, width: sel ? 1.3 : 1),
+                        boxShadow: sel ? [BoxShadow(color: col.withValues(alpha: 0.28), blurRadius: 8, offset: const Offset(0, 3))] : const [],
                       ),
-                      child: Text(f.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.8, fontWeight: FontWeight.w800, color: sel ? Colors.white : c.textPrimary)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(f.$3, size: 14, color: sel ? Colors.white : col),
+                          const SizedBox(width: 5),
+                          Text(f.$2, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: sel ? Colors.white : c.textPrimary)),
+                          const SizedBox(width: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: sel ? Colors.white.withValues(alpha: 0.24) : col.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              faFormatInt(cnt),
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 9, fontWeight: FontWeight.w900, color: sel ? Colors.white : col),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }).toList(),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+
             if (_reports.isEmpty)
-              const KaraEmpty(icon: Icons.inbox_outlined, title: 'گزارشی وجود ندارد', message: 'گزارش‌های اطلاعاتی ارسال‌شده توسط کاربران مجاز اینجا نمایش داده می‌شوند.')
+              const KaraEmpty(icon: Icons.inbox_outlined, title: 'گزارشی در این بخش وجود ندارد', message: 'گزارش‌های اطلاعاتی ارسال‌شده توسط کاربران مجاز اینجا نمایش داده می‌شوند.')
             else
               ..._reports.map((r) {
                 final sm = intelStatusMeta('${r['status'] ?? 'queued'}');
-                return GestureDetector(
-                  onTap: () => _openReportDetail(r),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: c.card,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: sm.color.withValues(alpha: 0.36), width: 1.15),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            KaraAvatarView(avatarUrl: '${r['user_avatar'] ?? ''}', fallbackText: '${r['user_name'] ?? ''}', size: 40),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('${r['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                                  Text('${r['user_name'] ?? ''} • ${r['code'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, color: c.textSecondary)),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                              decoration: BoxDecoration(color: sm.color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
-                              child: Text(sm.label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, fontWeight: FontWeight.w900, color: sm.color)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 5,
-                          children: [
-                            _tag(c, '${r['topic_type'] ?? ''}', const Color(0xFF4F46E5)),
-                            _tag(c, '${r['target_type'] ?? ''}', const Color(0xFF0EA5E9)),
-                            if ('${r['province'] ?? ''}'.isNotEmpty) _tag(c, '${r['province']} - ${r['city'] ?? ''}', const Color(0xFF10B981)),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-          ] else ...[
-            if (_users.isEmpty)
-              const KaraEmpty(icon: Icons.people_outline_rounded, title: 'کاربری یافت نشد', message: 'ابتدا باید کاربرانی در اپلیکیشن ثبت‌نام کرده باشند.')
-            else
-              ..._users.map((u) {
-                final enabled = u['intel_report_enabled'] == true;
+                final pr = '${r['priority'] ?? 'عادی'}';
+                final prCol = pr == 'فوری' ? const Color(0xFFEF4444) : (pr == 'مهم' ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
+                final imgsCount = (r['images'] is List) ? (r['images'] as List).where((e) => '$e'.trim().isNotEmpty).length : 0;
+                final hasCoords = r['lat'] != null && r['lng'] != null;
+                final desc = '${r['description'] ?? ''}'.trim();
                 return Container(
-                  margin: const EdgeInsets.only(bottom: 9),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
                     color: c.card,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: enabled ? const Color(0xFF10B981).withValues(alpha: 0.45) : c.cardBorder),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: sm.color.withValues(alpha: 0.34), width: 1.15),
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? 0.24 : 0.045), blurRadius: 12, offset: const Offset(0, 5))],
                   ),
-                  child: Row(
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      KaraAvatarView(avatarUrl: '${u['avatar_url'] ?? ''}', fallbackText: '${u['full_name'] ?? ''}', size: 42),
-                      const SizedBox(width: 10),
-                      Expanded(
+                      // Colored top accent bar
+                      Container(height: 3.5, decoration: BoxDecoration(gradient: LinearGradient(colors: [sm.color, sm.color.withValues(alpha: 0.3)]))),
+                      Padding(
+                        padding: const EdgeInsets.all(13),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text('${u['full_name'] ?? u['phone'] ?? u['email'] ?? 'کاربر کارا'}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.6, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                            Text('${u['kara_id'] ?? 'K-${u['id']}'} • ${enabled ? 'دسترسی فعال' : 'غیرفعال'}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: enabled ? const Color(0xFF10B981) : c.textSecondary)),
+                            // Code + Priority + Status header
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.cardBorder)),
+                                  child: Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text('${r['code'] ?? ''}', style: const TextStyle(fontFamily: 'Poppins', fontSize: 10.2, fontWeight: FontWeight.w900, color: Color(0xFF4F46E5))),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                  decoration: BoxDecoration(color: prCol.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                                  child: Text('اولویت: $pr', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.2, fontWeight: FontWeight.w800, color: prCol)),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 3.5),
+                                  decoration: BoxDecoration(
+                                    color: sm.color.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: sm.color.withValues(alpha: 0.42)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(sm.icon, size: 12, color: sm.color),
+                                      const SizedBox(width: 4),
+                                      Text(sm.label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, fontWeight: FontWeight.w900, color: sm.color)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            // Reporter + Title
+                            Row(
+                              children: [
+                                KaraAvatarView(
+                                  avatarUrl: '${r['user_avatar'] ?? ''}',
+                                  fallbackText: '${r['user_name'] ?? ''}',
+                                  size: 44,
+                                  accentColor: sm.color,
+                                  borderColor: sm.color.withValues(alpha: 0.4),
+                                  borderWidth: 1.5,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('${r['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.8, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${r['user_name'] ?? ''} • ${r['created_jalali'] ?? ''}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (desc.isNotEmpty) ...[
+                              const SizedBox(height: 9),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(11), border: Border.all(color: c.cardBorder)),
+                                child: Text(desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary, height: 1.45)),
+                              ),
+                            ],
+                            const SizedBox(height: 9),
+                            // Structured Meta Tags
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 5,
+                              children: [
+                                _tag(c, '${r['topic_type'] ?? ''}', const Color(0xFF4F46E5), Icons.category_rounded),
+                                _tag(c, '${r['target_type'] ?? ''}', const Color(0xFF0EA5E9), Icons.gps_fixed_rounded),
+                                if ('${r['province'] ?? ''}'.isNotEmpty)
+                                  _tag(c, '${r['province']} - ${r['city'] ?? ''}', const Color(0xFF10B981), Icons.location_on_rounded),
+                                if (imgsCount > 0)
+                                  _tag(c, '${faFormatInt(imgsCount)} تصویر', const Color(0xFFF59E0B), Icons.photo_library_rounded),
+                                if (hasCoords)
+                                  _tag(c, 'نقشه GPS', const Color(0xFF8B5CF6), Icons.pin_drop_rounded),
+                              ],
+                            ),
+                            const SizedBox(height: 11),
+                            // Bottom Smart Action Footer
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => _openReportDetail(r),
+                                    child: Container(
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(colors: [sm.color, Color.lerp(sm.color, const Color(0xFF0F172A), 0.2) ?? sm.color]),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: const Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Icons.rate_review_rounded, color: Colors.white, size: 16),
+                                          SizedBox(width: 6),
+                                          Text('بررسی کامل و پاسخ مدیریت', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.4, fontWeight: FontWeight.w900)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                GestureDetector(
+                                  onTap: () => _openPdfForReport(r),
+                                  child: Container(
+                                    height: 40,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.4)),
+                                    ),
+                                    child: const Row(
+                                      children: [
+                                        Icon(Icons.picture_as_pdf_rounded, color: Color(0xFF4F46E5), size: 17),
+                                        SizedBox(width: 4),
+                                        Text('PDF', style: TextStyle(fontFamily: 'Poppins', color: Color(0xFF4F46E5), fontSize: 11, fontWeight: FontWeight.w900)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
-                      ),
-                      Switch(
-                        value: enabled,
-                        activeColor: const Color(0xFF10B981),
-                        onChanged: (v) => _toggleUserAccess(u, v),
                       ),
                     ],
                   ),
                 );
               }),
+          ] else ...[
+            Builder(builder: (_) {
+              final enabledCnt = _users.where((u) => u['intel_report_enabled'] == true).length;
+              final disabledCnt = _users.length - enabledCnt;
+              final uq = _userQ.trim().toLowerCase();
+              final shownUsers = _users.where((u) {
+                final en = u['intel_report_enabled'] == true;
+                if (_userFilter == 'enabled' && !en) return false;
+                if (_userFilter == 'disabled' && en) return false;
+                if (uq.isEmpty) return true;
+                final hay = '${u['full_name'] ?? ''} ${u['kara_id'] ?? ''} ${u['phone'] ?? ''} ${u['email'] ?? ''} ${u['username'] ?? ''}'.toLowerCase();
+                return hay.contains(uq);
+              }).toList();
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Search Bar
+                  Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: TextField(
+                      controller: _userSearchCtrl,
+                      onChanged: (v) => setState(() => _userQ = v),
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, color: c.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: 'جستجوی کاربر (نام، شناسه K-...، موبایل یا ایمیل)...',
+                        hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary),
+                        prefixIcon: const Icon(Icons.person_search_rounded, color: Color(0xFF4F46E5), size: 20),
+                        suffixIcon: _userSearchCtrl.text.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(Icons.close_rounded, size: 18, color: c.textSecondary),
+                                onPressed: () => setState(() {
+                                  _userSearchCtrl.clear();
+                                  _userQ = '';
+                                }),
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Filter Chips with Live Counts
+                  Row(
+                    children: [
+                      for (final f in [
+                        ('all', 'همه کاربران', _users.length, const Color(0xFF4F46E5), Icons.groups_rounded),
+                        ('enabled', 'فعال', enabledCnt, const Color(0xFF10B981), Icons.verified_user_rounded),
+                        ('disabled', 'غیرفعال', disabledCnt, const Color(0xFF64748B), Icons.lock_outline_rounded),
+                      ])
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _userFilter = f.$1),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                              decoration: BoxDecoration(
+                                color: _userFilter == f.$1 ? f.$4 : c.card,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: _userFilter == f.$1 ? f.$4 : c.cardBorder),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(f.$5, size: 13, color: _userFilter == f.$1 ? Colors.white : f.$4),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        '${f.$2} (${faFormatInt(f.$3)})',
+                                        style: TextStyle(
+                                          fontFamily: 'Shabnam',
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w900,
+                                          color: _userFilter == f.$1 ? Colors.white : c.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (shownUsers.isEmpty)
+                    const KaraEmpty(
+                      icon: Icons.people_outline_rounded,
+                      title: 'کاربری با این مشخصات یافت نشد',
+                      message: 'فیلتر یا عبارت جستجو را تغییر دهید.',
+                    )
+                  else
+                    ...shownUsers.map((u) {
+                      final uid = int.tryParse('${u['id'] ?? 0}') ?? 0;
+                      final enabled = u['intel_report_enabled'] == true;
+                      final nameRaw = '${u['full_name'] ?? ''}'.trim();
+                      final phone = '${u['phone'] ?? ''}'.trim();
+                      final email = '${u['email'] ?? ''}'.trim();
+                      final displayName = nameRaw.isNotEmpty
+                          ? nameRaw
+                          : (phone.isNotEmpty ? phone : (email.isNotEmpty ? email : 'کاربر کارا'));
+                      final karaId = '${u['kara_id'] ?? 'K-$uid'}'.toUpperCase();
+                      final contact = phone.isNotEmpty ? phone : (email.isNotEmpty ? email : 'بدون اطلاعات تماس');
+                      final createdJ = '${u['created_jalali'] ?? ''}'.trim();
+                      final userReportsCount = _reports.where((r) => (int.tryParse('${r['user_id'] ?? 0}') ?? 0) == uid).length;
+                      final accent = enabled ? const Color(0xFF10B981) : const Color(0xFF64748B);
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: c.card,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: enabled ? const Color(0xFF10B981).withValues(alpha: 0.45) : c.cardBorder,
+                            width: enabled ? 1.3 : 1,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: c.isDark ? 0.22 : 0.04),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              height: 3,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [accent, accent.withValues(alpha: 0.2)],
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          KaraAvatarView(
+                                            avatarUrl: '${u['avatar_url'] ?? ''}',
+                                            fallbackText: displayName,
+                                            size: 48,
+                                            accentColor: enabled ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
+                                            borderColor: accent.withValues(alpha: 0.45),
+                                            borderWidth: 1.8,
+                                          ),
+                                          Positioned(
+                                            bottom: -1,
+                                            left: -1,
+                                            child: Container(
+                                              width: 14,
+                                              height: 14,
+                                              decoration: BoxDecoration(
+                                                color: enabled ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                                                shape: BoxShape.circle,
+                                                border: Border.all(color: c.card, width: 2),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(width: 11),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    displayName,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.4, fontWeight: FontWeight.w900, color: c.textPrimary),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                                                    borderRadius: BorderRadius.circular(7),
+                                                  ),
+                                                  child: Directionality(
+                                                    textDirection: TextDirection.ltr,
+                                                    child: Text(
+                                                      karaId,
+                                                      style: const TextStyle(fontFamily: 'Poppins', fontSize: 9.2, fontWeight: FontWeight.w900, color: Color(0xFF4F46E5)),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              contact,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, color: c.textSecondary),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        onTap: () => _toggleUserAccess(u, !enabled),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 220),
+                                          width: 50,
+                                          height: 28,
+                                          padding: const EdgeInsets.all(3),
+                                          decoration: BoxDecoration(
+                                            color: enabled ? const Color(0xFF10B981) : (c.isDark ? Colors.white12 : const Color(0xFFCBD5E1)),
+                                            borderRadius: BorderRadius.circular(99),
+                                          ),
+                                          child: AnimatedAlign(
+                                            duration: const Duration(milliseconds: 220),
+                                            curve: Curves.easeOutBack,
+                                            alignment: enabled ? Alignment.centerLeft : Alignment.centerRight,
+                                            child: Container(
+                                              width: 22,
+                                              height: 22,
+                                              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                                              child: Icon(
+                                                enabled ? Icons.check_rounded : Icons.close_rounded,
+                                                size: 13,
+                                                color: enabled ? const Color(0xFF10B981) : const Color(0xFF64748B),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 9),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 5,
+                                    children: [
+                                      _tag(
+                                        c,
+                                        enabled ? 'دسترسی فعال در پروفایل' : 'دسترسی غیرفعال',
+                                        accent,
+                                        enabled ? Icons.verified_user_rounded : Icons.lock_outline_rounded,
+                                      ),
+                                      _tag(
+                                        c,
+                                        '${faFormatInt(userReportsCount)} گزارش ثبت‌شده',
+                                        const Color(0xFF4F46E5),
+                                        Icons.assignment_rounded,
+                                      ),
+                                      if (createdJ.isNotEmpty)
+                                        _tag(
+                                          c,
+                                          'عضویت: $createdJ',
+                                          const Color(0xFF0EA5E9),
+                                          Icons.calendar_today_rounded,
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                ],
+              );
+            }),
           ],
         ],
       ),
     );
   }
 
-  Widget _tag(KaraColors c, String text, Color col) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: col.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-        child: Text(text, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, fontWeight: FontWeight.w800, color: col)),
+  Widget _tag(KaraColors c, String text, Color col, IconData icon) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+        decoration: BoxDecoration(color: col.withValues(alpha: 0.11), borderRadius: BorderRadius.circular(8), border: Border.all(color: col.withValues(alpha: 0.25))),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 11.5, color: col),
+            const SizedBox(width: 4),
+            Text(text, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, fontWeight: FontWeight.w800, color: col)),
+          ],
+        ),
       );
 }
