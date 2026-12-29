@@ -17555,7 +17555,7 @@ class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
     final isExpired = item['expired'] == true || (exp != null && !DateTime.now().toUtc().isBefore(exp));
     if (active && isExpired) {
       karaToast(context, 'زمان نمایش این بنر پایان یافته است؛ تایمر را تمدید یا نامحدود کنید.', error: true);
-      await _openEditor(item, openTimerInitially: true);
+      await _openEditor(item, true);
       return;
     }
     final copy = Map<String, dynamic>.from(item);
