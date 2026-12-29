@@ -2606,7 +2606,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                           children: [
                             Expanded(flex: 3, child: _inp(slugCtrl, 'شناسه انگلیسی (اختیاری: ai)')),
                             const SizedBox(width: 8),
-                            Expanded(flex: 2, child: _inp(sortCtrl, 'ترتیب نمایش (۰, ۱, ۲)', num: true)),
+                            Expanded(flex: 2, child: _inp(sortCtrl, 'ترتیب نمایش (۰, ۱, ۲)')),
                           ],
                         ),
                       ],
@@ -2706,6 +2706,7 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                   const SizedBox(height: 14),
                   KaraGlowPayButton(
                     loading: saving || uploading,
+                    colors: const [Color(0xFF4F46E5), Color(0xFF9333EA)],
                     label: existing == null ? 'ثبت و ایجاد دسته' : 'ذخیره تغییرات دسته',
                     icon: Icons.check_circle_rounded,
                     onTap: (saving || uploading)
