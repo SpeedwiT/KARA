@@ -230,6 +230,33 @@ String _friendlyError(Object error) {
     });
     final app = context.read<AppProvider>();
     try {
+      if (_register) {
+        final pre = await app.api.post('/api/auth/email/register/send-code', {
+          'email': email,
+          'password': password,
+          'name': _nameCtrl.text.trim(),
+        });
+        if (pre['requires_code'] == true) {
+          if (!mounted) return;
+          setState(() => _loading = false);
+          final verifiedToken = await showModalBottomSheet<String>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (_) => _EmailVerifyRegisterSheet(
+              email: email,
+              password: password,
+              name: _nameCtrl.text.trim(),
+            ),
+          );
+          if (verifiedToken != null && verifiedToken.isNotEmpty) {
+            await app.setToken(verifiedToken, email);
+            if (!mounted) return;
+            Navigator.pushReplacementNamed(context, '/home');
+          }
+          return;
+        }
+      }
       final result = _register
           ? await app.api.registerWithEmail(
               email: email,
@@ -727,7 +754,33 @@ class _CredentialsPanel extends StatelessWidget {
               action: TextInputAction.done,
               onSubmitted: (_) => onSubmitEmail(),
             ),
-            const SizedBox(height: 18),
+            if (!register) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () {
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => _ForgotPasswordSheet(initialEmail: emailCtrl.text.trim()),
+                    );
+                  },
+                  icon: const Icon(Icons.lock_reset_rounded, size: 15, color: Color(0xFF818CF8)),
+                  label: const Text(
+                    'فراموشی رمز عبور؟',
+                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w800, color: Color(0xFF818CF8)),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
             KaraGlassButton(
               label: register ? 'ساخت حساب کاربری' : 'ورود',
               icon: register ? Icons.person_add_alt_1_rounded : Icons.login_rounded,
@@ -1437,6 +1490,410 @@ class _ErrorLine extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ForgotPasswordSheet extends StatefulWidget {
+  final String initialEmail;
+  const _ForgotPasswordSheet({this.initialEmail = ''});
+
+  @override
+  State<_ForgotPasswordSheet> createState() => _ForgotPasswordSheetState();
+}
+
+class _ForgotPasswordSheetState extends State<_ForgotPasswordSheet> {
+  late final TextEditingController _emailCtrl;
+  final _codeCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  int _step = 0; // 0: request code, 1: enter code + new password
+  bool _loading = false;
+  bool _obscure = true;
+  String? _error;
+  String? _info;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailCtrl = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _codeCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendCode() async {
+    final email = _emailCtrl.text.trim().toLowerCase();
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _error = 'لطفاً یک ایمیل معتبر وارد کنید.');
+      return;
+    }
+    setState(() { _loading = true; _error = null; _info = null; });
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/auth/email/forgot', {'email': email});
+      if (!mounted) return;
+      setState(() {
+        _step = 1;
+        _info = '${res['message'] ?? 'کد ۶ رقمی به ایمیل شما ارسال شد.'}';
+      });
+    } on KaraApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'خطا در ارسال ایمیل بازیابی.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final email = _emailCtrl.text.trim().toLowerCase();
+    final code = _codeCtrl.text.trim();
+    final pass = _passCtrl.text;
+    if (code.length != 6) {
+      setState(() => _error = 'کد تأیید باید ۶ رقم باشد.');
+      return;
+    }
+    if (pass.length < 8) {
+      setState(() => _error = 'رمز عبور جدید باید حداقل ۸ کاراکتر باشد.');
+      return;
+    }
+    setState(() { _loading = true; _error = null; });
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/auth/email/reset', {
+        'email': email,
+        'code': code,
+        'new_password': pass,
+      });
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF059669),
+          content: Text(
+            '${res['message'] ?? 'رمز عبور با موفقیت تغییر یافت.'}',
+            style: const TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w800),
+          ),
+        ),
+      );
+    } on KaraApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'خطا در تغییر رمز عبور.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(context).viewInsets.bottom + 24),
+        decoration: const BoxDecoration(
+          color: Color(0xFF0F172A),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border(top: BorderSide(color: Colors.white12)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)]),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.lock_reset_rounded, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('بازیابی رمز عبور ایمیلی', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900)),
+                      Text('دریافت کد تأیید ۶ رقمی روی ایمیل', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.6)),
+                    ],
+                  ),
+                ),
+                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: Colors.white60)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _emailCtrl,
+              enabled: _step == 0,
+              textDirection: TextDirection.ltr,
+              keyboardType: TextInputType.emailAddress,
+              style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 13),
+              decoration: InputDecoration(
+                labelText: 'آدرس ایمیل حساب',
+                labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
+                prefixIcon: const Icon(Icons.alternate_email_rounded, color: Color(0xFF818CF8), size: 18),
+                filled: true,
+                fillColor: const Color(0xFF1E293B),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
+              ),
+            ),
+            if (_step == 1) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _codeCtrl,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 6),
+                textAlign: TextAlign.center,
+                decoration: InputDecoration(
+                  counterText: '',
+                  labelText: 'کد تأیید ۶ رقمی',
+                  labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
+                  filled: true,
+                  fillColor: const Color(0xFF1E293B),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _passCtrl,
+                obscureText: _obscure,
+                style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 13),
+                decoration: InputDecoration(
+                  labelText: 'رمز عبور جدید (حداقل ۸ کاراکتر)',
+                  labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
+                  prefixIcon: const Icon(Icons.lock_outline_rounded, color: Color(0xFF818CF8), size: 18),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded, color: Colors.white54, size: 18),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xFF1E293B),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
+                ),
+              ),
+            ],
+            if (_info != null) ...[
+              const SizedBox(height: 10),
+              Text(_info!, style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF6EE7B7), fontSize: 11, fontWeight: FontWeight.w700)),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFFFCA5A5), fontSize: 11, fontWeight: FontWeight.w700)),
+            ],
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4F46E5),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _loading ? null : (_step == 0 ? _sendCode : _resetPassword),
+                icon: _loading
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : Icon(_step == 0 ? Icons.send_rounded : Icons.check_circle_rounded, size: 19),
+                label: Text(
+                  _step == 0 ? 'ارسال کد بازیابی به ایمیل' : 'تأیید کد و ثبت رمز جدید',
+                  style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12.8, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+            if (_step == 1)
+              TextButton(
+                onPressed: _loading ? null : _sendCode,
+                child: const Text('ارسال مجدد کد', style: TextStyle(fontFamily: 'Shabnam', color: Color(0xFF818CF8), fontSize: 11.2, fontWeight: FontWeight.w700)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmailVerifyRegisterSheet extends StatefulWidget {
+  final String email;
+  final String password;
+  final String name;
+
+  const _EmailVerifyRegisterSheet({
+    required this.email,
+    required this.password,
+    required this.name,
+  });
+
+  @override
+  State<_EmailVerifyRegisterSheet> createState() => _EmailVerifyRegisterSheetState();
+}
+
+class _EmailVerifyRegisterSheetState extends State<_EmailVerifyRegisterSheet> {
+  final _codeCtrl = TextEditingController();
+  bool _loading = false;
+  bool _resending = false;
+  String? _error;
+  String? _info;
+
+  @override
+  void dispose() {
+    _codeCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _verify() async {
+    final code = _codeCtrl.text.trim();
+    if (code.length != 6) {
+      setState(() => _error = 'لطفاً کد ۶ رقمی ارسال‌شده به ایمیل را وارد کنید.');
+      return;
+    }
+    setState(() { _loading = true; _error = null; });
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/auth/email/register/verify', {
+        'email': widget.email,
+        'password': widget.password,
+        'name': widget.name,
+        'code': code,
+      });
+      final token = '${res['token'] ?? ''}';
+      if (token.isEmpty) throw Exception('خطا در دریافت توکن');
+      if (!mounted) return;
+      Navigator.pop(context, token);
+    } on KaraApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'خطا در تأیید کد ثبت‌نام.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() { _resending = true; _error = null; _info = null; });
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/auth/email/register/send-code', {
+        'email': widget.email,
+        'password': widget.password,
+        'name': widget.name,
+      });
+      if (mounted) setState(() => _info = '${res['message'] ?? 'کد جدید ارسال شد.'}');
+    } on KaraApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'خطا در ارسال مجدد کد.');
+    } finally {
+      if (mounted) setState(() => _resending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(context).viewInsets.bottom + 24),
+        decoration: const BoxDecoration(
+          color: Color(0xFF0F172A),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border(top: BorderSide(color: Colors.white12)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFFF6B00), Color(0xFFEC4899)]),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(Icons.mark_email_read_rounded, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('تأیید ایمیل و تکمیل ثبت‌نام', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900)),
+                      Text(widget.email, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: const TextStyle(fontFamily: 'Poppins', color: Colors.white60, fontSize: 10.6)),
+                    ],
+                  ),
+                ),
+                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: Colors.white60)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'کد تأیید ۶ رقمی به ایمیل شما ارسال شد. لطفاً آن را برای ساخت و فعال‌سازی حساب کارا وارد کنید:',
+              style: TextStyle(fontFamily: 'Shabnam', color: Colors.white.withValues(alpha: 0.78), fontSize: 11.4, height: 1.6),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _codeCtrl,
+              autofocus: true,
+              textDirection: TextDirection.ltr,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 10),
+              decoration: InputDecoration(
+                counterText: '',
+                hintText: '------',
+                hintStyle: const TextStyle(color: Colors.white24, letterSpacing: 10),
+                filled: true,
+                fillColor: const Color(0xFF1E293B),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFFF6B00), width: 1.5)),
+              ),
+              onSubmitted: (_) => _verify(),
+            ),
+            if (_info != null) ...[
+              const SizedBox(height: 8),
+              Text(_info!, style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF6EE7B7), fontSize: 11, fontWeight: FontWeight.w700)),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFFFCA5A5), fontSize: 11, fontWeight: FontWeight.w700)),
+            ],
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF6B00),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _loading ? null : _verify,
+                icon: _loading
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.verified_rounded, size: 19),
+                label: const Text('تأیید و تکمیل ثبت‌نام', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900)),
+              ),
+            ),
+            TextButton(
+              onPressed: _resending ? null : _resend,
+              child: Text(
+                _resending ? 'در حال ارسال مجدد...' : 'ارسال مجدد کد تأیید',
+                style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF818CF8), fontSize: 11.2, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

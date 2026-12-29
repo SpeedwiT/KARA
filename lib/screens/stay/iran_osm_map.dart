@@ -26,6 +26,140 @@ class IranPickedLocation {
   });
 }
 
+/// Canonical coordinates for all 31 Iranian provincial capitals + major cities.
+/// Used both for instant offline reverse-geocoding fallback and for flying the
+/// map when a user picks a province/city from dropdown selectors.
+const List<({String province, String city, double lat, double lng})> kIranCityCoords = [
+  // مازندران
+  (province: 'مازندران', city: 'ساری', lat: 36.5633, lng: 53.0601),
+  (province: 'مازندران', city: 'بابل', lat: 36.5513, lng: 52.6790),
+  (province: 'مازندران', city: 'امیرکلا', lat: 36.6012, lng: 52.6650),
+  (province: 'مازندران', city: 'آمل', lat: 36.4696, lng: 52.3507),
+  (province: 'مازندران', city: 'قائم‌شهر', lat: 36.4631, lng: 52.8601),
+  (province: 'مازندران', city: 'بابلسر', lat: 36.7025, lng: 52.6576),
+  (province: 'مازندران', city: 'رامسر', lat: 36.9022, lng: 50.6584),
+  (province: 'مازندران', city: 'چالوس', lat: 36.6550, lng: 51.4204),
+  (province: 'مازندران', city: 'نوشهر', lat: 36.6481, lng: 51.4962),
+  (province: 'مازندران', city: 'تنکابن', lat: 36.8163, lng: 50.8738),
+  (province: 'مازندران', city: 'بهشهر', lat: 36.6924, lng: 53.5526),
+  (province: 'مازندران', city: 'نور', lat: 36.5735, lng: 52.0138),
+  (province: 'مازندران', city: 'محمودآباد', lat: 36.6319, lng: 52.2629),
+  (province: 'مازندران', city: 'فریدونکنار', lat: 36.6864, lng: 52.5225),
+  (province: 'مازندران', city: 'جویبار', lat: 36.6410, lng: 52.9121),
+  (province: 'مازندران', city: 'نکا', lat: 36.6508, lng: 53.2990),
+  // تهران
+  (province: 'تهران', city: 'تهران', lat: 35.6892, lng: 51.3890),
+  (province: 'تهران', city: 'شهریار', lat: 35.6598, lng: 51.0593),
+  (province: 'تهران', city: 'اسلامشهر', lat: 35.5446, lng: 51.2302),
+  (province: 'تهران', city: 'ورامین', lat: 35.3242, lng: 51.6457),
+  (province: 'تهران', city: 'دماوند', lat: 35.7178, lng: 52.0650),
+  (province: 'تهران', city: 'پردیس', lat: 35.7417, lng: 51.8124),
+  (province: 'تهران', city: 'ری', lat: 35.5935, lng: 51.4383),
+  // البرز
+  (province: 'البرز', city: 'کرج', lat: 35.8400, lng: 50.9391),
+  (province: 'البرز', city: 'ساوجبلاغ', lat: 35.9557, lng: 50.6806),
+  (province: 'البرز', city: 'فردیس', lat: 35.7244, lng: 50.9884),
+  // گیلان
+  (province: 'گیلان', city: 'رشت', lat: 37.2808, lng: 49.5832),
+  (province: 'گیلان', city: 'بندر انزلی', lat: 37.4732, lng: 49.4576),
+  (province: 'گیلان', city: 'لاهیجان', lat: 37.2071, lng: 50.0034),
+  (province: 'گیلان', city: 'لنگرود', lat: 37.1970, lng: 50.1535),
+  (province: 'گیلان', city: 'رودسر', lat: 37.1376, lng: 50.2880),
+  (province: 'گیلان', city: 'آستارا', lat: 38.4291, lng: 48.8720),
+  (province: 'گیلان', city: 'ماسال', lat: 37.3632, lng: 49.1329),
+  (province: 'گیلان', city: 'فومن', lat: 37.2239, lng: 49.3125),
+  // گلستان
+  (province: 'گلستان', city: 'گرگان', lat: 36.8427, lng: 54.4439),
+  (province: 'گلستان', city: 'گنبد کاووس', lat: 37.2500, lng: 55.1672),
+  (province: 'گلستان', city: 'علی‌آباد کتول', lat: 36.9084, lng: 54.8675),
+  // خراسان رضوی، شمالی، جنوبی
+  (province: 'خراسان رضوی', city: 'مشهد', lat: 36.2605, lng: 59.6168),
+  (province: 'خراسان رضوی', city: 'نیشابور', lat: 36.2133, lng: 58.7958),
+  (province: 'خراسان رضوی', city: 'سبزوار', lat: 36.2126, lng: 57.6819),
+  (province: 'خراسان رضوی', city: 'تربت حیدریه', lat: 35.2740, lng: 59.2195),
+  (province: 'خراسان شمالی', city: 'بجنورد', lat: 37.4747, lng: 57.3290),
+  (province: 'خراسان جنوبی', city: 'بیرجند', lat: 32.8663, lng: 59.2211),
+  // اصفهان
+  (province: 'اصفهان', city: 'اصفهان', lat: 32.6546, lng: 51.6680),
+  (province: 'اصفهان', city: 'کاشان', lat: 33.9850, lng: 51.4100),
+  (province: 'اصفهان', city: 'خمینی‌شهر', lat: 32.6856, lng: 51.5359),
+  (province: 'اصفهان', city: 'نجف‌آباد', lat: 32.6344, lng: 51.3668),
+  (province: 'اصفهان', city: 'شاهین‌شهر', lat: 32.8579, lng: 51.5529),
+  // فارس
+  (province: 'فارس', city: 'شیراز', lat: 29.5918, lng: 52.5837),
+  (province: 'فارس', city: 'مرودشت', lat: 29.8742, lng: 52.8025),
+  (province: 'فارس', city: 'جهرم', lat: 28.5000, lng: 53.5605),
+  (province: 'فارس', city: 'کازرون', lat: 29.6195, lng: 51.6541),
+  // آذربایجان شرقی، غربی، اردبیل
+  (province: 'آذربایجان شرقی', city: 'تبریز', lat: 38.0962, lng: 46.2738),
+  (province: 'آذربایجان شرقی', city: 'مراغه', lat: 37.3919, lng: 46.2391),
+  (province: 'آذربایجان شرقی', city: 'مرند', lat: 38.4329, lng: 45.7749),
+  (province: 'آذربایجان غربی', city: 'ارومیه', lat: 37.5527, lng: 45.0761),
+  (province: 'آذربایجان غربی', city: 'خوی', lat: 38.5503, lng: 44.9521),
+  (province: 'اردبیل', city: 'اردبیل', lat: 38.2498, lng: 48.2933),
+  (province: 'اردبیل', city: 'سرعین', lat: 38.1514, lng: 48.0708),
+  // خوزستان
+  (province: 'خوزستان', city: 'اهواز', lat: 31.3183, lng: 48.6706),
+  (province: 'خوزستان', city: 'آبادان', lat: 30.3392, lng: 48.3043),
+  (province: 'خوزستان', city: 'خرمشهر', lat: 30.4397, lng: 48.1664),
+  (province: 'خوزستان', city: 'دزفول', lat: 32.3811, lng: 48.4058),
+  (province: 'خوزستان', city: 'ماهشهر', lat: 30.5589, lng: 49.1981),
+  // هرمزگان
+  (province: 'هرمزگان', city: 'بندرعباس', lat: 27.1865, lng: 56.2808),
+  (province: 'هرمزگان', city: 'کیش', lat: 26.5325, lng: 53.9868),
+  (province: 'هرمزگان', city: 'قشم', lat: 26.9581, lng: 56.2719),
+  // سایر استان‌ها
+  (province: 'قم', city: 'قم', lat: 34.6416, lng: 50.8746),
+  (province: 'قزوین', city: 'قزوین', lat: 36.2688, lng: 50.0041),
+  (province: 'زنجان', city: 'زنجان', lat: 36.6736, lng: 48.4787),
+  (province: 'همدان', city: 'همدان', lat: 34.7989, lng: 48.5146),
+  (province: 'همدان', city: 'ملایر', lat: 34.2969, lng: 48.8235),
+  (province: 'کرمانشاه', city: 'کرمانشاه', lat: 34.3142, lng: 47.0650),
+  (province: 'کردستان', city: 'سنندج', lat: 35.3144, lng: 46.9923),
+  (province: 'مرکزی', city: 'اراک', lat: 34.0917, lng: 49.6892),
+  (province: 'مرکزی', city: 'ساوه', lat: 35.0213, lng: 50.3566),
+  (province: 'لرستان', city: 'خرم‌آباد', lat: 33.4878, lng: 48.3558),
+  (province: 'لرستان', city: 'بروجرد', lat: 33.8973, lng: 48.7516),
+  (province: 'ایلام', city: 'ایلام', lat: 33.6374, lng: 46.4227),
+  (province: 'یزد', city: 'یزد', lat: 31.8974, lng: 54.3569),
+  (province: 'کرمان', city: 'کرمان', lat: 30.2839, lng: 57.0834),
+  (province: 'کرمان', city: 'رفسنجان', lat: 30.4067, lng: 55.9939),
+  (province: 'سیستان و بلوچستان', city: 'زاهدان', lat: 29.4963, lng: 60.8629),
+  (province: 'سیستان و بلوچستان', city: 'چابهار', lat: 25.2919, lng: 60.6430),
+  (province: 'بوشهر', city: 'بوشهر', lat: 28.9234, lng: 50.8203),
+  (province: 'سمنان', city: 'سمنان', lat: 35.5769, lng: 53.3953),
+  (province: 'سمنان', city: 'شاهرود', lat: 36.4182, lng: 54.9763),
+  (province: 'چهارمحال و بختیاری', city: 'شهرکرد', lat: 32.3256, lng: 50.8644),
+  (province: 'کهگیلویه و بویراحمد', city: 'یاسوج', lat: 30.6684, lng: 51.5876),
+];
+
+({String province, String city}) resolveNearestIranCity(double lat, double lng) {
+  var best = kIranCityCoords.first;
+  var bestDist = double.infinity;
+  for (final c in kIranCityCoords) {
+    final dLat = lat - c.lat;
+    final dLng = (lng - c.lng) * math.cos(lat * math.pi / 180.0);
+    final d2 = dLat * dLat + dLng * dLng;
+    if (d2 < bestDist) {
+      bestDist = d2;
+      best = c;
+    }
+  }
+  return (province: best.province, city: best.city);
+}
+
+({double lat, double lng})? iranCoordsFor(String province, String city) {
+  final cNorm = city.trim();
+  final pNorm = province.trim();
+  for (final e in kIranCityCoords) {
+    if (e.city == cNorm) return (lat: e.lat, lng: e.lng);
+  }
+  for (final e in kIranCityCoords) {
+    if (e.province == pNorm) return (lat: e.lat, lng: e.lng);
+  }
+  return null;
+}
+
 /// Smooth, fast, interactive OpenStreetMap slippy tile map of Iran featuring:
 /// - 1-finger pan + 2-finger pinch-to-zoom + double-tap zoom
 /// - Live animated pin lift while dragging & drop bounce on release
@@ -90,6 +224,9 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
       _lat = widget.initialLat.clamp(-80.0, 80.0);
       _lng = widget.initialLng.clamp(-180.0, 180.0);
       _zoom = widget.initialZoom.clamp(5, 18);
+      final nearest = resolveNearestIranCity(_lat, _lng);
+      _detectedProvince = nearest.province;
+      _detectedCity = nearest.city;
       if (locSvc.hasLocation) {
         _gpsLat = locSvc.lastLat;
         _gpsLng = locSvc.lastLng;
@@ -98,6 +235,25 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
       if (isDefaultRamsar) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _goToMyLocation(silent: true));
       }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant IranOsmMapWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final movedByParent = (widget.initialLat - oldWidget.initialLat).abs() > 0.002 ||
+        (widget.initialLng - oldWidget.initialLng).abs() > 0.002;
+    final differsFromCurrent = (widget.initialLat - _lat).abs() > 0.002 ||
+        (widget.initialLng - _lng).abs() > 0.002;
+    if (movedByParent && differsFromCurrent) {
+      final nearest = resolveNearestIranCity(widget.initialLat, widget.initialLng);
+      setState(() {
+        _lat = widget.initialLat.clamp(-80.0, 80.0);
+        _lng = widget.initialLng.clamp(-180.0, 180.0);
+        _detectedProvince = nearest.province;
+        _detectedCity = nearest.city;
+      });
+      _scheduleReverseGeocode(immediate: true);
     }
   }
 
@@ -290,49 +446,84 @@ class _IranOsmMapWidgetState extends State<IranOsmMapWidget> {
 
   void _scheduleReverseGeocode({bool immediate = false}) {
     _debounce?.cancel();
+    // Immediately update with accurate offline nearest-city match so the badge never shows a stale city
+    final nearest = resolveNearestIranCity(_lat, _lng);
+    if (mounted) {
+      setState(() {
+        _detectedProvince = nearest.province;
+        _detectedCity = nearest.city;
+      });
+    }
     if (immediate) {
       _reverseGeocode();
     } else {
-      _debounce = Timer(const Duration(milliseconds: 520), _reverseGeocode);
+      _debounce = Timer(const Duration(milliseconds: 420), _reverseGeocode);
     }
   }
 
   Future<void> _reverseGeocode() async {
     if (!mounted) return;
     setState(() => _geocoding = true);
+    final reqLat = _lat;
+    final reqLng = _lng;
+    String foundProv = '';
+    String foundCity = '';
+    String foundNb = '';
+
+    // 1. Primary: Nominatim OpenStreetMap (Persian)
     try {
       final uri = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?lat=${_lat.toStringAsFixed(6)}&lon=${_lng.toStringAsFixed(6)}&format=json&accept-language=fa&zoom=14',
+        'https://nominatim.openstreetmap.org/reverse?lat=${reqLat.toStringAsFixed(6)}&lon=${reqLng.toStringAsFixed(6)}&format=json&accept-language=fa&zoom=14',
       );
-      final res = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 7));
+      final res = await http.get(uri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         final addr = (data['address'] is Map) ? Map<String, dynamic>.from(data['address'] as Map) : <String, dynamic>{};
         final rawProv = '${addr['state'] ?? addr['province'] ?? addr['region'] ?? ''}';
         final rawCity = '${addr['city'] ?? addr['town'] ?? addr['county'] ?? addr['village'] ?? addr['municipality'] ?? ''}';
         final rawNb = '${addr['suburb'] ?? addr['neighbourhood'] ?? addr['quarter'] ?? addr['district'] ?? ''}';
-        final prov = normalizeIranProvince(rawProv);
-        final city = normalizeIranCity(rawCity, prov);
-        if (mounted) {
-          setState(() {
-            if (prov.isNotEmpty) _detectedProvince = prov;
-            if (city.isNotEmpty) _detectedCity = city;
-            _detectedNeighborhood = rawNb.trim();
-            _geocoding = false;
-          });
-          widget.onLocationChanged(IranPickedLocation(
-            lat: _lat,
-            lng: _lng,
-            province: _detectedProvince,
-            city: _detectedCity,
-            neighborhood: _detectedNeighborhood,
-          ));
-          return;
-        }
+        final p = normalizeIranProvince(rawProv);
+        final c = normalizeIranCity(rawCity, p);
+        if (p.isNotEmpty) foundProv = p;
+        if (c.isNotEmpty) foundCity = c;
+        foundNb = rawNb.trim();
       }
     } catch (_) {}
+
+    // 2. Fallback: BigDataCloud CORS-friendly reverse geocode (works seamlessly in browsers)
+    if (foundProv.isEmpty || foundCity.isEmpty) {
+      try {
+        final bdcUri = Uri.parse(
+          'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${reqLat.toStringAsFixed(6)}&longitude=${reqLng.toStringAsFixed(6)}&localityLanguage=fa',
+        );
+        final res = await http.get(bdcUri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 5));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+          final rawProv = '${data['principalSubdivision'] ?? ''}';
+          final rawCity = '${data['city'] ?? data['locality'] ?? ''}';
+          final p = normalizeIranProvince(rawProv);
+          final c = normalizeIranCity(rawCity, p);
+          if (foundProv.isEmpty && p.isNotEmpty) foundProv = p;
+          if (foundCity.isEmpty && c.isNotEmpty) foundCity = c;
+        }
+      } catch (_) {}
+    }
+
+    // 3. Guaranteed accurate offline fallback so badge NEVER stays stuck on Tehran/Ramsar
+    final nearest = resolveNearestIranCity(reqLat, reqLng);
+    if (foundProv.isEmpty) foundProv = nearest.province;
+    if (foundCity.isEmpty) foundCity = nearest.city;
+
     if (!mounted) return;
-    setState(() => _geocoding = false);
+    // Ignore stale responses if the user already moved the pin further
+    if ((reqLat - _lat).abs() > 0.0005 || (reqLng - _lng).abs() > 0.0005) return;
+
+    setState(() {
+      _detectedProvince = foundProv;
+      _detectedCity = foundCity;
+      _detectedNeighborhood = foundNb;
+      _geocoding = false;
+    });
     widget.onLocationChanged(IranPickedLocation(
       lat: _lat,
       lng: _lng,

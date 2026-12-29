@@ -13,6 +13,7 @@ import 'screens/vpn/vpn_screen.dart';
 import 'screens/wallet/wallet_screen.dart';
 import 'screens/classifieds/classifieds_screen.dart';
 import 'screens/profile/profile_screen.dart';
+import 'screens/home/my_services_screen.dart';
 import 'screens/stay/stay_screen.dart';
 import 'screens/rates/rates_screen.dart';
 import 'screens/ai_chat/ai_chat_screen.dart';
@@ -22,6 +23,7 @@ import 'screens/admin/admin_screen.dart';
 import 'screens/shop/shop_screen.dart';
 import 'screens/shop/my_shop_screen.dart';
 import 'screens/media/media_screen.dart';
+import 'screens/ads/banner_ads_screen.dart';
 import 'services/location_service.dart';
 
 void main() async {
@@ -88,6 +90,8 @@ class KaraApp extends StatelessWidget {
         '/shop': (_) => const ShopScreen(),
         '/my-shop': (_) => const MyShopScreen(),
         '/media': (_) => const MediaScreen(),
+        '/my-services': (_) => const MyServicesScreen(),
+        '/banner-ads': (_) => const BannerAdsScreen(),
       },
     );
   }

@@ -204,8 +204,106 @@ class _KaraIntelReportsAdminPanelState extends State<KaraIntelReportsAdminPanel>
                     Text('${r['description'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, height: 1.55, color: c.textPrimary)),
                   ]),
 
-                  // Status Selector (4 exact required states!)
-                  _detailCard(c, 'تغییر وضعیت و پاسخ مدیریت', [
+                  // Status Selector (with quick Approve / Reject decision buttons!)
+                  _detailCard(c, 'تصمیم نهایی، تغییر وضعیت و پاسخ مدیریت', [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(13),
+                            onTap: () {
+                              HapticFeedback.mediumImpact();
+                              setS(() {
+                                selStatus = 'approved';
+                                closed = true;
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              height: 46,
+                              decoration: BoxDecoration(
+                                gradient: selStatus == 'approved'
+                                    ? const LinearGradient(colors: [Color(0xFF059669), Color(0xFF10B981)])
+                                    : null,
+                                color: selStatus == 'approved' ? null : const Color(0xFF059669).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(
+                                  color: const Color(0xFF059669),
+                                  width: selStatus == 'approved' ? 1.6 : 1.1,
+                                ),
+                                boxShadow: selStatus == 'approved'
+                                    ? [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]
+                                    : const [],
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.verified_rounded, size: 18, color: selStatus == 'approved' ? Colors.white : const Color(0xFF059669)),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'تأیید گزارش',
+                                    style: TextStyle(
+                                      fontFamily: 'Shabnam',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      color: selStatus == 'approved' ? Colors.white : const Color(0xFF059669),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(13),
+                            onTap: () {
+                              HapticFeedback.mediumImpact();
+                              setS(() {
+                                selStatus = 'rejected';
+                                closed = true;
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              height: 46,
+                              decoration: BoxDecoration(
+                                gradient: selStatus == 'rejected'
+                                    ? const LinearGradient(colors: [Color(0xFFDC2626), Color(0xFFEF4444)])
+                                    : null,
+                                color: selStatus == 'rejected' ? null : const Color(0xFFEF4444).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(
+                                  color: const Color(0xFFEF4444),
+                                  width: selStatus == 'rejected' ? 1.6 : 1.1,
+                                ),
+                                boxShadow: selStatus == 'rejected'
+                                    ? [BoxShadow(color: const Color(0xFFEF4444).withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]
+                                    : const [],
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.gpp_bad_rounded, size: 18, color: selStatus == 'rejected' ? Colors.white : const Color(0xFFEF4444)),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'رد گزارش',
+                                    style: TextStyle(
+                                      fontFamily: 'Shabnam',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      color: selStatus == 'rejected' ? Colors.white : const Color(0xFFEF4444),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 7,
                       runSpacing: 7,
@@ -585,6 +683,8 @@ class _KaraIntelReportsAdminPanelState extends State<KaraIntelReportsAdminPanel>
                   ('queued', 'در صف بررسی', Icons.hourglass_top_rounded),
                   ('reviewing', 'در حال بررسی', Icons.manage_search_rounded),
                   ('following', 'در حال پیگیری', Icons.track_changes_rounded),
+                  ('approved', 'تأیید شده', Icons.verified_rounded),
+                  ('rejected', 'رد شده', Icons.gpp_bad_rounded),
                   ('done', 'انجام شد', Icons.check_circle_rounded),
                 ].map((f) {
                   final sel = _statusFilter == f.$1;

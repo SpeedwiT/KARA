@@ -165,6 +165,11 @@ class _HomeScreenState extends State<HomeScreen> {
         if (item is Map) {
           final c1 = _parseHexColor(item['color']?.toString(), const Color(0xFF7C3AED));
           final c2 = _parseHexColor(item['color2']?.toString(), const Color(0xFF2563EB));
+          final expRaw = '${item['expires_at'] ?? ''}'.trim();
+          DateTime? expAt;
+          if (expRaw.isNotEmpty) {
+            expAt = DateTime.tryParse(expRaw)?.toUtc();
+          }
           parsed.add(_PromoBanner(
             title: '${item['title'] ?? ''}',
             subtitle: '${item['subtitle'] ?? ''}',
@@ -177,9 +182,10 @@ class _HomeScreenState extends State<HomeScreen> {
             actionTarget: '${item['action_target'] ?? ''}',
             mediaUrl: '${item['media_url'] ?? ''}'.trim(),
             mediaType: '${item['media_type'] ?? 'none'}'.trim(),
-            mediaFit: '${item['media_fit'] ?? 'smart_cover'}'.trim(),
+            mediaFit: '${item['media_fit'] ?? 'contain_blur'}'.trim(),
             mediaAnim: '${item['media_anim'] ?? 'ken_burns'}'.trim(),
             mediaOpacity: (num.tryParse('${item['media_opacity'] ?? 0.78}') ?? 0.78).toDouble().clamp(0.15, 1.0),
+            expiresAt: expAt,
           ));
         }
       }
@@ -198,8 +204,15 @@ class _HomeScreenState extends State<HomeScreen> {
   List<_PromoBanner> _visibleBanners(bool vpnEnabled) {
     // Wait for server response so old/default banners NEVER flash before real ones!
     if (!_homeBannersLoaded || !_homeBannersEnabled) return const [];
-    final src = _remoteBanners.isNotEmpty ? _remoteBanners : _banners;
-    return src.where((b) => vpnEnabled || !(b.actionType == 'tab' && b.actionTarget == '1')).toList();
+    final nowUtc = DateTime.now().toUtc();
+    if (_remoteBanners.isNotEmpty) {
+      return _remoteBanners
+          .where((b) =>
+              (b.expiresAt == null || nowUtc.isBefore(b.expiresAt!)) &&
+              (vpnEnabled || !(b.actionType == 'tab' && b.actionTarget == '1')))
+          .toList();
+    }
+    return _banners.where((b) => vpnEnabled || !(b.actionType == 'tab' && b.actionTarget == '1')).toList();
   }
 
   @override
@@ -209,7 +222,17 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadLicense();
     _loadHomeBanners();
     _bannerTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted || !_bannerCtrl.hasClients) return;
+      if (!mounted) return;
+      final nowUtc = DateTime.now().toUtc();
+      final hadExpired = _remoteBanners.any((b) => b.expiresAt != null && !nowUtc.isBefore(b.expiresAt!));
+      if (hadExpired) {
+        setState(() {
+          _remoteBanners = _remoteBanners.where((b) => b.expiresAt == null || nowUtc.isBefore(b.expiresAt!)).toList();
+          if (_bannerIndex >= _remoteBanners.length) _bannerIndex = 0;
+        });
+        _loadHomeBanners();
+      }
+      if (!_bannerCtrl.hasClients) return;
       final list = _visibleBanners(context.read<AppProvider>().vpnEnabled);
       if (list.isEmpty) return;
       final next = (_bannerIndex + 1) % list.length;
@@ -1445,6 +1468,7 @@ class _PromoBanner {
   final String mediaFit;
   final String mediaAnim;
   final double mediaOpacity;
+  final DateTime? expiresAt;
 
   const _PromoBanner({
     required this.title,
@@ -1458,9 +1482,10 @@ class _PromoBanner {
     this.style = 'aurora',
     this.mediaUrl = '',
     this.mediaType = 'none',
-    this.mediaFit = 'smart_cover',
+    this.mediaFit = 'contain_blur',
     this.mediaAnim = 'ken_burns',
     this.mediaOpacity = 0.78,
+    this.expiresAt,
   });
 }
 

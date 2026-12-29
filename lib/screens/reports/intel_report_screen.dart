@@ -42,6 +42,10 @@ const _kIntelAges = <String>['زیر ۱۸ سال', '۱۸ تا ۲۵ سال', '۲�
       return (label: 'در حال بررسی', color: const Color(0xFF0EA5E9), icon: Icons.manage_search_rounded);
     case 'following':
       return (label: 'در حال پیگیری', color: const Color(0xFF8B5CF6), icon: Icons.track_changes_rounded);
+    case 'approved':
+      return (label: 'تأیید شده', color: const Color(0xFF059669), icon: Icons.verified_rounded);
+    case 'rejected':
+      return (label: 'رد شده', color: const Color(0xFFEF4444), icon: Icons.gpp_bad_rounded);
     case 'done':
       return (label: 'انجام شد', color: const Color(0xFF10B981), icon: Icons.check_circle_rounded);
     default:
@@ -1593,9 +1597,15 @@ class _IntelReportScreenState extends State<IntelReportScreen> {
                     final v = await _pickOptionSheet('انتخاب استان', kIranProvinces, _province);
                     if (v != null) {
                       final cities = iranCitiesFor(v);
+                      final nextCity = cities.isNotEmpty ? cities.first : v;
+                      final coords = iranCoordsFor(v, nextCity);
                       setState(() {
                         _province = v;
-                        _city = cities.isNotEmpty ? cities.first : v;
+                        _city = nextCity;
+                        if (coords != null) {
+                          _lat = coords.lat;
+                          _lng = coords.lng;
+                        }
                       });
                     }
                   }),
@@ -1605,7 +1615,16 @@ class _IntelReportScreenState extends State<IntelReportScreen> {
                   child: _selectRow(c, 'شهر', _city, 'انتخاب شهر', Icons.location_city_rounded, () async {
                     final cities = iranCitiesFor(_province);
                     final v = await _pickOptionSheet('انتخاب شهر', cities.isEmpty ? [_province] : cities, _city);
-                    if (v != null) setState(() => _city = v);
+                    if (v != null) {
+                      final coords = iranCoordsFor(_province, v);
+                      setState(() {
+                        _city = v;
+                        if (coords != null) {
+                          _lat = coords.lat;
+                          _lng = coords.lng;
+                        }
+                      });
+                    }
                   }),
                 ),
               ],
@@ -2448,6 +2467,8 @@ class _IntelReportScreenState extends State<IntelReportScreen> {
       switch (st) {
         case 'reviewing': return 1;
         case 'following': return 2;
+        case 'approved':
+        case 'rejected':
         case 'done': return 3;
         default: return 0;
       }

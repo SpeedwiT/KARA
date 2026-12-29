@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
 import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
+import '../../utils/any_file_picker.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_kit.dart';
@@ -194,18 +197,31 @@ class _MyShopScreenState extends State<MyShopScreen> {
     final specs = existing?['specs'] is Map ? Map<String, dynamic>.from(existing!['specs']) : <String, dynamic>{};
     final titleCtrl = TextEditingController(text: '${existing?['title'] ?? ''}');
     final brandCtrl = TextEditingController(text: '${specs['brand'] ?? ''}');
-    final priceCtrl = TextEditingController(text: (int.tryParse('${existing?['price'] ?? 0}') ?? 0) > 0 ? '${existing?['price']}' : '');
-    final oldPriceCtrl = TextEditingController(text: (int.tryParse('${specs['old_price'] ?? 0}') ?? 0) > 0 ? '${specs['old_price']}' : '');
+    String fmtComma(int v) {
+      if (v <= 0) return '';
+      final s = v.toString();
+      final buf = StringBuffer();
+      for (var i = 0; i < s.length; i++) {
+        if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+        buf.write(s[i]);
+      }
+      return buf.toString();
+    }
+    final priceCtrl = TextEditingController(text: fmtComma(int.tryParse('${existing?['price'] ?? 0}') ?? 0));
+    final oldPriceCtrl = TextEditingController(text: fmtComma(int.tryParse('${specs['old_price'] ?? 0}') ?? 0));
     final stockCtrl = TextEditingController(text: existing?['stock'] == null ? '' : '${existing?['stock']}');
     final daysCtrl = TextEditingController(text: (int.tryParse('${existing?['days'] ?? 0}') ?? 0) > 0 ? '${existing?['days']}' : '');
     final warrantyCtrl = TextEditingController(text: '${specs['warranty'] ?? ''}');
     final imageCtrl = TextEditingController(text: '${specs['image_url'] ?? ''}');
+    final videoCtrl = TextEditingController(text: '${specs['video_url'] ?? ''}');
     final descCtrl = TextEditingController(text: '${existing?['description'] ?? ''}');
     final promptCtrl = TextEditingController(text: '${existing?['input_prompt'] ?? specs['input_prompt'] ?? ''}');
     int catId = int.tryParse('${existing?['category_id'] ?? 0}') ?? 0;
     bool amazing = specs['amazing_offer'] == true;
     bool isActive = existing == null ? true : existing['is_active'] != false;
     bool saving = false;
+    bool uploadingImg = false;
+    bool uploadingVid = false;
 
     showModalBottomSheet(
       context: context,
@@ -261,50 +277,382 @@ class _MyShopScreenState extends State<MyShopScreen> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text('دسته‌بندی محصول', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                  Text('دسته‌بندی محصول', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textSecondary)),
                   const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      ChoiceChip(
-                        label: Text('بدون دسته', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: catId == 0 ? Colors.white : c.textPrimary)),
-                        selected: catId == 0,
-                        selectedColor: _digiRed,
-                        backgroundColor: c.card,
-                        onSelected: (_) => setS(() => catId = 0),
+                  Builder(builder: (_) {
+                    // Remove legacy Telegram Bot / virtual-only categories and deduplicate by title
+                    bool isLegacyBotCat(String raw) {
+                      final s = raw.toLowerCase();
+                      const banned = [
+                        'تلگرام',
+                        'telegram',
+                        'کلاد',
+                        'claude',
+                        'chatgpt',
+                        'gpt',
+                        'جمنای',
+                        'جمنی',
+                        'gemini',
+                        'استارز',
+                        'ویزا کارت',
+                        'گوگل ویس',
+                        'google voice',
+                        'نرم‌افزار ویندوز',
+                        'مالتی مدیا',
+                        'اینترنت و شبکه',
+                        'اپلیکیشن‌های پریمیوم',
+                        'پریمیوم',
+                        'تست دسته',
+                      ];
+                      return banned.any((k) => s.contains(k));
+                    }
+
+                    final seenTitles = <String>{};
+                    final cleanCats = <Map<String, dynamic>>[];
+                    for (final cat in _categories) {
+                      final id = int.tryParse('${cat['id'] ?? 0}') ?? 0;
+                      final title = '${cat['title'] ?? ''}'.trim();
+                      if (id <= 0 || title.isEmpty) continue;
+                      if (isLegacyBotCat(title) && id != catId) continue;
+                      final key = title.replaceAll('‌', '').replaceAll(' ', '').toLowerCase();
+                      if (seenTitles.contains(key)) continue;
+                      seenTitles.add(key);
+                      cleanCats.add(cat);
+                    }
+                    final validIds = cleanCats.map((e) => int.tryParse('${e['id'] ?? 0}') ?? 0).toSet();
+                    final selectedVal = validIds.contains(catId) ? catId : 0;
+
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: c.cardBorder, width: 1.2),
                       ),
-                      ..._categories.map((cat) {
-                        final id = int.tryParse('${cat['id'] ?? 0}') ?? 0;
-                        final sel = catId == id;
-                        return ChoiceChip(
-                          label: Text('${cat['title'] ?? ''}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: sel ? Colors.white : c.textPrimary)),
-                          selected: sel,
-                          selectedColor: _digiRed,
-                          backgroundColor: c.card,
-                          onSelected: (_) => setS(() => catId = id),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          value: selectedVal,
+                          isExpanded: true,
+                          dropdownColor: c.isDark ? const Color(0xFF0F172A) : Colors.white,
+                          icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _digiRed, size: 22),
+                          borderRadius: BorderRadius.circular(16),
+                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+                          items: [
+                            DropdownMenuItem<int>(
+                              value: 0,
+                              child: Row(
+                                children: [
+                                  Icon(Icons.category_outlined, size: 17, color: c.textSecondary),
+                                  const SizedBox(width: 8),
+                                  Text('بدون دسته', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, color: c.textSecondary)),
+                                ],
+                              ),
+                            ),
+                            ...cleanCats.map((cat) {
+                              final id = int.tryParse('${cat['id'] ?? 0}') ?? 0;
+                              final title = '${cat['title'] ?? ''}'.trim();
+                              return DropdownMenuItem<int>(
+                                value: id,
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: selectedVal == id ? _digiRed : const Color(0xFFFF6B00),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: 'Shabnam',
+                                          fontSize: 12.4,
+                                          fontWeight: selectedVal == id ? FontWeight.w900 : FontWeight.w700,
+                                          color: selectedVal == id ? _digiRed : c.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                          onChanged: (v) => setS(() => catId = v ?? 0),
+                        ),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 10),
+                  // Smart Pricing Frame with live comma formatting & discount badge
+                  Builder(builder: (_) {
+                    final curPrice = _parseDigits(priceCtrl.text);
+                    final curOld = _parseDigits(oldPriceCtrl.text);
+                    final discPct = (curOld > curPrice && curPrice > 0)
+                        ? (((curOld - curPrice) * 100) / curOld).round().clamp(1, 95)
+                        : 0;
+                    void onCommaChanged(TextEditingController ctrl, String raw) {
+                      final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+                      final formatted = digits.isEmpty ? '' : fmtComma(int.tryParse(digits) ?? 0);
+                      if (ctrl.text != formatted) {
+                        ctrl.value = TextEditingValue(
+                          text: formatted,
+                          selection: TextSelection.collapsed(offset: formatted.length),
                         );
-                      }),
-                    ],
-                  ),
+                      }
+                      setS(() {});
+                    }
+                    return Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: c.cardBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.payments_rounded, size: 17, color: Color(0xFF10B981)),
+                              const SizedBox(width: 6),
+                              Text('قیمت‌گذاری و موجودی (ویرگول‌گذاری خودکار)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                              const Spacer(),
+                              if (discPct > 0)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                  decoration: BoxDecoration(color: _digiRed, borderRadius: BorderRadius.circular(99)),
+                                  child: Text('${faFormatInt(discPct)}٪ تخفیف', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, color: Colors.white, fontWeight: FontWeight.w900)),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: priceCtrl,
+                                  keyboardType: TextInputType.number,
+                                  textDirection: TextDirection.ltr,
+                                  onChanged: (v) => onCommaChanged(priceCtrl, v),
+                                  style: TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                  decoration: InputDecoration(
+                                    labelText: 'قیمت فروش (تومان) *',
+                                    labelStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary),
+                                    filled: true,
+                                    fillColor: c.surface,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.cardBorder)),
+                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.cardBorder)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: oldPriceCtrl,
+                                  keyboardType: TextInputType.number,
+                                  textDirection: TextDirection.ltr,
+                                  onChanged: (v) => onCommaChanged(oldPriceCtrl, v),
+                                  style: TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w700, color: c.textSecondary),
+                                  decoration: InputDecoration(
+                                    labelText: 'قیمت قبل تخفیف',
+                                    labelStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary),
+                                    filled: true,
+                                    fillColor: c.surface,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.cardBorder)),
+                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: c.cardBorder)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (discPct > 0) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'مبلغ تخفیف مشتری: ${faFormatInt(curOld - curPrice)} تومان',
+                              style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, fontWeight: FontWeight.w700, color: Color(0xFF10B981)),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(child: _sheetField(c, 'موجودی (خالی=نامحدود)', stockCtrl, keyboard: TextInputType.number, ltr: true)),
+                              const SizedBox(width: 8),
+                              Expanded(child: _sheetField(c, 'مدت اعتبار (روز)', daysCtrl, keyboard: TextInputType.number, ltr: true)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(child: _sheetField(c, 'قیمت فروش (تومان) *', priceCtrl, keyboard: TextInputType.number, ltr: true)),
-                      const SizedBox(width: 8),
-                      Expanded(child: _sheetField(c, 'قیمت قبل تخفیف', oldPriceCtrl, keyboard: TextInputType.number, ltr: true)),
-                    ],
+                  // Media Upload Frame (Gallery Photo + Video + Live Preview)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.perm_media_rounded, size: 17, color: Color(0xFF0EA5E9)),
+                            const SizedBox(width: 6),
+                            Text('عکس و ویدیوی محصول (آپلود مستقیم)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF0EA5E9),
+                                  side: const BorderSide(color: Color(0xFF0EA5E9)),
+                                  minimumSize: const Size.fromHeight(42),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                ),
+                                onPressed: uploadingImg
+                                    ? null
+                                    : () async {
+                                        final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 88);
+                                        if (x == null) return;
+                                        setS(() => uploadingImg = true);
+                                        try {
+                                          final bytes = await x.readAsBytes();
+                                          final res = await context.read<AppProvider>().api.uploadBytes(
+                                            '/api/admin/virtual/upload-file',
+                                            'file',
+                                            bytes,
+                                            filename: x.name.isNotEmpty ? x.name : 'product.jpg',
+                                          );
+                                          final url = '${res['url'] ?? ''}'.trim();
+                                          if (url.isNotEmpty) {
+                                            setS(() => imageCtrl.text = url);
+                                            if (ctx.mounted) karaToast(ctx, 'تصویر محصول آپلود شد ✓');
+                                          }
+                                        } catch (_) {
+                                          if (ctx.mounted) karaToast(ctx, 'آپلود تصویر ناموفق بود.', error: true);
+                                        } finally {
+                                          if (ctx.mounted) setS(() => uploadingImg = false);
+                                        }
+                                      },
+                                icon: uploadingImg
+                                    ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+                                    : const Icon(Icons.photo_library_rounded, size: 17),
+                                label: const Text('آپلود عکس', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w800)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: _digiRed,
+                                  side: const BorderSide(color: _digiRed),
+                                  minimumSize: const Size.fromHeight(42),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                ),
+                                onPressed: uploadingVid
+                                    ? null
+                                    : () async {
+                                        final picked = await pickAnyFile();
+                                        if (picked == null) return;
+                                        final lower = picked.name.toLowerCase();
+                                        if (!(lower.endsWith('.mp4') || lower.endsWith('.mov') || lower.endsWith('.webm') || lower.endsWith('.m4v'))) {
+                                          if (ctx.mounted) karaToast(ctx, 'لطفاً فایل ویدیو (MP4/MOV/WebM) انتخاب کنید.', error: true);
+                                          return;
+                                        }
+                                        setS(() => uploadingVid = true);
+                                        try {
+                                          final res = await context.read<AppProvider>().api.uploadBytes(
+                                            '/api/admin/virtual/upload-file',
+                                            'file',
+                                            picked.bytes,
+                                            filename: picked.name,
+                                          );
+                                          final url = '${res['url'] ?? ''}'.trim();
+                                          if (url.isNotEmpty) {
+                                            setS(() => videoCtrl.text = url);
+                                            if (ctx.mounted) karaToast(ctx, 'ویدیو محصول آپلود شد ✓');
+                                          }
+                                        } catch (_) {
+                                          if (ctx.mounted) karaToast(ctx, 'آپلود ویدیو ناموفق بود.', error: true);
+                                        } finally {
+                                          if (ctx.mounted) setS(() => uploadingVid = false);
+                                        }
+                                      },
+                                icon: uploadingVid
+                                    ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+                                    : const Icon(Icons.video_library_rounded, size: 17),
+                                label: const Text('آپلود ویدیو', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w800)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (imageCtrl.text.trim().isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.network(
+                                  context.read<AppProvider>().resolveMediaUrl(imageCtrl.text.trim()),
+                                  height: 110,
+                                  width: double.infinity,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const SizedBox(height: 40, child: Center(child: Text('پیش‌نمایش تصویر در دسترس نیست', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10)))),
+                                ),
+                              ),
+                              Positioned(
+                                top: 6,
+                                left: 6,
+                                child: CircleAvatar(
+                                  radius: 14,
+                                  backgroundColor: Colors.black54,
+                                  child: IconButton(
+                                    padding: EdgeInsets.zero,
+                                    icon: const Icon(Icons.close_rounded, color: Colors.white, size: 16),
+                                    onPressed: () => setS(() => imageCtrl.clear()),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (videoCtrl.text.trim().isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(color: _digiRed.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.videocam_rounded, size: 16, color: _digiRed),
+                                const SizedBox(width: 6),
+                                const Expanded(child: Text('ویدیوی معرفی محصول پیوست شد ✓', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: _digiRed))),
+                                IconButton(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  onPressed: () => setS(() => videoCtrl.clear()),
+                                  icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        _sheetField(c, 'یا لینک مستقیم تصویر (اختیاری)', imageCtrl, hint: 'https://...', ltr: true),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(child: _sheetField(c, 'موجودی (خالی=نامحدود)', stockCtrl, keyboard: TextInputType.number, ltr: true)),
-                      const SizedBox(width: 8),
-                      Expanded(child: _sheetField(c, 'مدت اعتبار (روز)', daysCtrl, keyboard: TextInputType.number, ltr: true)),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _sheetField(c, 'لینک تصویر محصول', imageCtrl, hint: 'https://...', ltr: true),
                   const SizedBox(height: 10),
                   _sheetField(c, 'توضیحات و ویژگی‌های محصول', descCtrl, hint: 'مشخصات فنی، اقلام همراه و توضیحات کامل...', maxLines: 3),
                   const SizedBox(height: 10),
@@ -355,6 +703,7 @@ class _MyShopScreenState extends State<MyShopScreen> {
                                 'brand': brandCtrl.text.trim(),
                                 'warranty': warrantyCtrl.text.trim(),
                                 'image_url': imageCtrl.text.trim(),
+                                'video_url': videoCtrl.text.trim(),
                                 'amazing_offer': amazing,
                                 'stock': stockCtrl.text.trim().isEmpty ? null : _parseDigits(stockCtrl.text),
                                 'days': _parseDigits(daysCtrl.text),

@@ -33,6 +33,8 @@ import 'kara_stay_settings_panel.dart';
 import 'kara_ads_settings_panel.dart';
 import 'kara_amazing_admin.dart';
 import 'kara_general_settings_panel.dart';
+import 'kara_banner_ads_admin.dart';
+import 'kara_discounts_admin.dart';
 import 'kara_forms_admin.dart';
 import 'kara_media_admin.dart';
 import 'kara_virtual_admin.dart';
@@ -498,6 +500,7 @@ class _AdminShellState extends State<_AdminShell> {
     _AdminTab('محصولات مجازی', Icons.view_in_ar_rounded),
     _AdminTab('دامنه، SSL و API', Icons.language_rounded),
     _AdminTab('گزارش اطلاعاتی', Icons.fact_check_rounded),
+    _AdminTab('کدهای تخفیف', Icons.local_offer_rounded),
   ];
 
   static const _tileColors = <Color>[
@@ -523,6 +526,7 @@ class _AdminShellState extends State<_AdminShell> {
     Color(0xFF7C3AED),
     Color(0xFF0891B2),
     Color(0xFF4F46E5),
+    Color(0xFFEC4899),
   ];
 
   Widget _currentBody() {
@@ -572,6 +576,8 @@ class _AdminShellState extends State<_AdminShell> {
         return const KaraDomainAdminPanel();
       case 21:
         return const KaraIntelReportsAdminPanel();
+      case 22:
+        return const KaraDiscountsAdminTab();
       default:
         return _AdminDashboardHome(
           tabs: _tabList,
@@ -17243,6 +17249,79 @@ Color _hbParseHex(String? raw, Color fallback) {
   return fallback;
 }
 
+DateTime? _hbParseExp(dynamic raw) {
+  final s = '${raw ?? ''}'.trim();
+  if (s.isEmpty) return null;
+  return DateTime.tryParse(s)?.toUtc();
+}
+
+int _hbParseFaInt(String raw) {
+  const fa = '۰۱۲۳۴۵۶۷۸۹';
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  final sb = StringBuffer();
+  for (final ch in raw.runes) {
+    final s = String.fromCharCode(ch);
+    final fi = fa.indexOf(s);
+    final ai = ar.indexOf(s);
+    if (fi >= 0) {
+      sb.write(fi);
+    } else if (ai >= 0) {
+      sb.write(ai);
+    } else if (ch >= 48 && ch <= 57) {
+      sb.write(s);
+    }
+  }
+  return int.tryParse(sb.toString()) ?? 0;
+}
+
+String _hbPad2(int n) => n.toString().padLeft(2, '0');
+
+String _hbJalaliDateTime(DateTime dtUtc) {
+  final local = dtUtc.toLocal();
+  final gy = local.year;
+  final gm = local.month;
+  final gd = local.day;
+  const gdm = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  final gy2 = (gm > 2) ? (gy + 1) : gy;
+  int days = 355666 +
+      (365 * gy) +
+      ((gy2 + 3) ~/ 4) -
+      ((gy2 + 99) ~/ 100) +
+      ((gy2 + 399) ~/ 400) +
+      gd +
+      gdm[gm - 1];
+  int jy = -1595 + (33 * (days ~/ 12053));
+  days %= 12053;
+  jy += 4 * (days ~/ 1461);
+  days %= 1461;
+  if (days > 365) {
+    jy += (days - 1) ~/ 365;
+    days = (days - 1) % 365;
+  }
+  final int jm;
+  final int jd;
+  if (days < 186) {
+    jm = 1 + (days ~/ 31);
+    jd = 1 + (days % 31);
+  } else {
+    jm = 7 + ((days - 186) ~/ 30);
+    jd = 1 + ((days - 186) % 30);
+  }
+  return faDigits('$jy/${_hbPad2(jm)}/${_hbPad2(jd)} • ${_hbPad2(local.hour)}:${_hbPad2(local.minute)}');
+}
+
+String _hbFormatRemaining(Duration d) {
+  if (d.inSeconds <= 0) return 'منقضی شد';
+  final days = d.inDays;
+  final hours = d.inHours % 24;
+  final mins = d.inMinutes % 60;
+  final secs = d.inSeconds % 60;
+  if (days > 0) {
+    return faDigits('$days روز و ${_hbPad2(hours)}:${_hbPad2(mins)}:${_hbPad2(secs)}');
+  }
+  return faDigits('${_hbPad2(hours)}:${_hbPad2(mins)}:${_hbPad2(secs)}');
+}
+
 IconData _hbIcon(String? key) {
   switch ((key ?? '').toLowerCase()) {
     case 'play':
@@ -17397,11 +17476,42 @@ class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
   bool _enabled = true;
   bool _toggling = false;
   List<Map<String, dynamic>> _items = [];
+  Timer? _tickTimer;
+  bool _sweeping = false;
+  int _subTab = 0; // 0: Active Banners, 1: User Ad Orders, 2: Ad Plans
 
   @override
   void initState() {
     super.initState();
     _load();
+    _tickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final now = DateTime.now().toUtc();
+      bool hasTimed = false;
+      bool justExpired = false;
+      for (final b in _items) {
+        final exp = _hbParseExp(b['expires_at']);
+        if (exp != null) {
+          hasTimed = true;
+          final wasActive = b['active'] != false && b['expired'] != true;
+          if (wasActive && !now.isBefore(exp)) {
+            justExpired = true;
+          }
+        }
+      }
+      if (justExpired && !_sweeping) {
+        _sweeping = true;
+        _load().whenComplete(() => _sweeping = false);
+      } else if (hasTimed) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _tickTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -17441,6 +17551,13 @@ class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
   }
 
   Future<void> _toggleItem(Map<String, dynamic> item, bool active) async {
+    final exp = _hbParseExp(item['expires_at']);
+    final isExpired = item['expired'] == true || (exp != null && !DateTime.now().toUtc().isBefore(exp));
+    if (active && isExpired) {
+      karaToast(context, 'زمان نمایش این بنر پایان یافته است؛ تایمر را تمدید یا نامحدود کنید.', error: true);
+      await _openEditor(item, openTimerInitially: true);
+      return;
+    }
     final copy = Map<String, dynamic>.from(item);
     copy['active'] = active;
     try {
@@ -17499,12 +17616,16 @@ class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
     }
   }
 
-  Future<void> _openEditor([Map<String, dynamic>? item]) async {
+  Future<void> _openEditor([Map<String, dynamic>? item, bool openTimerInitially = false]) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _HomeBannerEditorSheet(initial: item, nextSort: _items.length),
+      builder: (_) => _HomeBannerEditorSheet(
+        initial: item,
+        nextSort: _items.length,
+        openTimerInitially: openTimerInitially,
+      ),
     );
     if (saved == true) await _load();
   }
@@ -17512,10 +17633,88 @@ class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
   @override
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
-    final activeCount = _items.where((e) => e['active'] != false).length;
+    final nowUtc = DateTime.now().toUtc();
+    bool isExp(Map<String, dynamic> e) {
+      final exp = _hbParseExp(e['expires_at']);
+      return e['expired'] == true || (exp != null && !nowUtc.isBefore(exp));
+    }
+    final activeCount = _items.where((e) => e['active'] != false && !isExp(e)).length;
+    final timedCount = _items.where((e) => _hbParseExp(e['expires_at']) != null && !isExp(e)).length;
     final offCount = _items.length - activeCount;
 
-    return RefreshIndicator(
+    final tabSwitcher = Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.isDark ? const Color(0xFF131C31) : const Color(0xFFE2E8F0).withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          for (final t in [
+            (i: 0, l: 'بنرهای فعال', ic: Icons.view_carousel_rounded),
+            (i: 1, l: 'درخواست کاربران', ic: Icons.inbox_rounded),
+            (i: 2, l: 'پلن تبلیغات', ic: Icons.workspace_premium_rounded),
+          ])
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _subTab = t.i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(vertical: 8.5),
+                  decoration: BoxDecoration(
+                    gradient: _subTab == t.i ? const LinearGradient(colors: [Color(0xFFFF6B00), Color(0xFFF43F5E)]) : null,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(t.ic, size: 14, color: _subTab == t.i ? Colors.white : (c.isDark ? Colors.white70 : const Color(0xFF475569))),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          t.l,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Shabnam',
+                            fontSize: 10.6,
+                            fontWeight: FontWeight.w800,
+                            color: _subTab == t.i ? Colors.white : (c.isDark ? Colors.white70 : const Color(0xFF334155)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    if (_subTab == 1) {
+      return Column(
+        children: [
+          tabSwitcher,
+          Expanded(child: KaraBannerAdOrdersPanel(onChanged: _load)),
+        ],
+      );
+    }
+    if (_subTab == 2) {
+      return Column(
+        children: [
+          tabSwitcher,
+          const Expanded(child: KaraBannerAdPlansPanel()),
+        ],
+      );
+    }
+
+    return Column(
+      children: [
+        tabSwitcher,
+        Expanded(
+          child: RefreshIndicator(
       onRefresh: _load,
       color: const Color(0xFFF43F5E),
       child: ListView(
@@ -17587,11 +17786,13 @@ class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    _hbKpi('کل بنرها', '${_items.length}', Colors.white),
-                    const SizedBox(width: 8),
-                    _hbKpi('فعال', '$activeCount', const Color(0xFF86EFAC)),
-                    const SizedBox(width: 8),
-                    _hbKpi('خاموش', '$offCount', const Color(0xFFFCA5A5)),
+                    _hbKpi('کل بنرها', faFormatInt(_items.length), Colors.white),
+                    const SizedBox(width: 6),
+                    _hbKpi('فعال', faFormatInt(activeCount), const Color(0xFF86EFAC)),
+                    const SizedBox(width: 6),
+                    _hbKpi('زمان‌دار', faFormatInt(timedCount), const Color(0xFFC4B5FD)),
+                    const SizedBox(width: 6),
+                    _hbKpi('خاموش/منقضی', faFormatInt(offCount), const Color(0xFFFCA5A5)),
                   ],
                 ),
               ],
@@ -17667,6 +17868,9 @@ class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
             }),
         ],
       ),
+    ),
+        ),
+      ],
     );
   }
 
@@ -17692,8 +17896,13 @@ class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
 class _HomeBannerEditorSheet extends StatefulWidget {
   final Map<String, dynamic>? initial;
   final int nextSort;
+  final bool openTimerInitially;
 
-  const _HomeBannerEditorSheet({this.initial, required this.nextSort});
+  const _HomeBannerEditorSheet({
+    this.initial,
+    required this.nextSort,
+    this.openTimerInitially = false,
+  });
 
   @override
   State<_HomeBannerEditorSheet> createState() => _HomeBannerEditorSheetState();
@@ -17704,6 +17913,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
   late final TextEditingController _subCtrl;
   late final TextEditingController _badgeCtrl;
   late final TextEditingController _ctaCtrl;
+  late final TextEditingController _durationCtrl;
   late final AnimationController _animCtrl;
 
   late String _c1;
@@ -17718,6 +17928,9 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
   late String _mediaFit;
   late String _mediaAnim;
   late double _mediaOpacity;
+  late String _durationMode; // 'none' | 'hours' | 'days'
+  late DateTime? _existingExpiresAt;
+  bool _resetTimer = false;
   bool _uploadingMedia = false;
   bool _openMedia = false;
   bool _saving = false;
@@ -17727,6 +17940,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
   bool _openTheme = false;
   bool _openIcon = false;
   bool _openDest = false;
+  bool _openTimer = false;
 
   @override
   void initState() {
@@ -17750,9 +17964,23 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
     _active = b?['active'] != false;
     _mediaUrl = '${b?['media_url'] ?? ''}'.trim();
     _mediaType = '${b?['media_type'] ?? 'none'}'.trim();
-    _mediaFit = '${b?['media_fit'] ?? 'smart_cover'}'.trim();
+    _mediaFit = '${b?['media_fit'] ?? 'contain_blur'}'.trim();
     _mediaAnim = '${b?['media_anim'] ?? 'ken_burns'}'.trim();
     _mediaOpacity = (num.tryParse('${b?['media_opacity'] ?? 0.78}') ?? 0.78).toDouble().clamp(0.15, 1.0);
+    final rawMode = '${b?['duration_mode'] ?? 'none'}'.trim().toLowerCase();
+    _durationMode = (rawMode == 'hours' || rawMode == 'days') ? rawMode : 'none';
+    final rawVal = int.tryParse('${b?['duration_value'] ?? 0}') ?? 0;
+    _durationCtrl = TextEditingController(text: rawVal > 0 ? '$rawVal' : (_durationMode == 'hours' ? '24' : '7'));
+    _existingExpiresAt = _hbParseExp(b?['expires_at']);
+    final isExpired = b?['expired'] == true ||
+        (_existingExpiresAt != null && !DateTime.now().toUtc().isBefore(_existingExpiresAt!));
+    if (isExpired && _durationMode != 'none') {
+      _resetTimer = true;
+    }
+    if (widget.openTimerInitially) {
+      _openText = false;
+      _openTimer = true;
+    }
   }
 
   String _resolveBannerUrl(String raw) {
@@ -17778,8 +18006,8 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
         setState(() {
           _mediaUrl = url;
           _mediaType = 'image';
-          // Always auto-fit cleanly across the full banner frame with zero side bars
-          _mediaFit = 'smart_cover';
+          // Always auto-fit cleanly with zero cropping (full image/text visible inside banner)
+          _mediaFit = 'contain_blur';
           if (_mediaAnim == 'none') _mediaAnim = 'ken_burns';
         });
         karaToast(context, 'عکس بنر آپلود و روی کل کادر به‌صورت هوشمند تنظیم شد ✓');
@@ -17813,7 +18041,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
         setState(() {
           _mediaUrl = url;
           _mediaType = 'video';
-          _mediaFit = 'smart_cover';
+          _mediaFit = 'contain_blur';
         });
         karaToast(context, 'ویدیو بنر آپلود و روی پیش‌نمایش اعمال شد ✓');
       }
@@ -17831,6 +18059,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
     _subCtrl.dispose();
     _badgeCtrl.dispose();
     _ctaCtrl.dispose();
+    _durationCtrl.dispose();
     super.dispose();
   }
 
@@ -17841,7 +18070,16 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
       setState(() => _openText = true);
       return;
     }
+    final durVal = _durationMode == 'none' ? 0 : _hbParseFaInt(_durationCtrl.text.trim());
+    if (_durationMode != 'none' && durVal <= 0) {
+      karaToast(context, 'لطفاً مدت نمایش بنر (ساعت یا روز) را وارد کنید.', error: true);
+      setState(() => _openTimer = true);
+      return;
+    }
     final tgt = _hbTargets.firstWhere((t) => t.key == _targetKey, orElse: () => _hbTargets.first);
+    final wasExpired = widget.initial?['expired'] == true ||
+        (_existingExpiresAt != null && !DateTime.now().toUtc().isBefore(_existingExpiresAt!));
+    final shouldReset = _resetTimer || (wasExpired && _durationMode != 'none' && _active);
     setState(() => _saving = true);
     try {
       await context.read<AppProvider>().api.post('/api/admin/home/banners', {
@@ -17861,7 +18099,10 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
         'media_fit': _mediaFit,
         'media_anim': _mediaAnim,
         'media_opacity': _mediaOpacity,
-        'active': _active,
+        'duration_mode': _durationMode,
+        'duration_value': durVal,
+        'reset_timer': shouldReset,
+        'active': shouldReset && _durationMode != 'none' ? true : _active,
         'sort_order': widget.initial?['sort_order'] ?? widget.nextSort,
       });
       if (!mounted) return;
@@ -18675,8 +18916,8 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
                             runSpacing: 6,
                             children: [
                               for (final fm in [
-                                (key: 'smart_cover', label: 'پرکردن هوشمند (بدون کشیدگی)'),
                                 (key: 'contain_blur', label: 'کادر کامل (پس‌زمینه محو)'),
+                                (key: 'smart_cover', label: 'پرکردن هوشمند (برش لبه)'),
                               ])
                                 GestureDetector(
                                   onTap: () => setState(() => _mediaFit = fm.key),
@@ -18746,6 +18987,304 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
                       ],
                     ),
                   ),
+
+                  // 6. Smart Expiration Timer (Hours / Days / Unlimited)
+                  Builder(builder: (_) {
+                    final durVal = _hbParseFaInt(_durationCtrl.text.trim());
+                    final nowUtc = DateTime.now().toUtc();
+                    final isExistingTimed = _existingExpiresAt != null;
+                    final existingMode = '${widget.initial?['duration_mode'] ?? 'none'}';
+                    final existingVal = int.tryParse('${widget.initial?['duration_value'] ?? 0}') ?? 0;
+                    final sameAsExisting = isExistingTimed &&
+                        !_resetTimer &&
+                        existingMode == _durationMode &&
+                        existingVal == durVal;
+                    final previewExp = _durationMode == 'none' || durVal <= 0
+                        ? null
+                        : (sameAsExisting
+                            ? _existingExpiresAt!
+                            : nowUtc.add(_durationMode == 'hours'
+                                ? Duration(hours: durVal)
+                                : Duration(days: durVal)));
+                    final wasExpired = _existingExpiresAt != null && !nowUtc.isBefore(_existingExpiresAt!);
+                    final presets = _durationMode == 'hours' ? [1, 3, 6, 12, 24, 48] : [1, 3, 7, 14, 30];
+                    final timerSubtitle = _durationMode == 'none'
+                        ? 'بدون محدودیت زمانی (همیشه فعال)'
+                        : (durVal > 0
+                            ? 'نمایش به مدت ${faFormatInt(durVal)} ${_durationMode == 'hours' ? 'ساعت' : 'روز'} • پایان: ${previewExp != null ? _hbJalaliDateTime(previewExp) : ''}'
+                            : 'مدت زمان نمایش را مشخص کنید');
+
+                    return _accordion(
+                      title: 'زمان‌بندی و انقضای خودکار (تایمر)',
+                      subtitle: timerSubtitle,
+                      icon: Icons.timer_rounded,
+                      accent: const Color(0xFF8B5CF6),
+                      isOpen: _openTimer,
+                      onTap: () => setState(() => _openTimer = !_openTimer),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 3-way Segmented Selector
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                for (final m in [
+                                  (key: 'none', label: 'نامحدود', icon: Icons.all_inclusive_rounded),
+                                  (key: 'hours', label: 'ساعتی', icon: Icons.schedule_rounded),
+                                  (key: 'days', label: 'روزانه', icon: Icons.calendar_today_rounded),
+                                ])
+                                  Expanded(
+                                    child: GestureDetector(
+                                      onTap: () => setState(() {
+                                        if (_durationMode != m.key) {
+                                          _durationMode = m.key;
+                                          if (m.key == 'hours' && _hbParseFaInt(_durationCtrl.text) <= 0) {
+                                            _durationCtrl.text = '24';
+                                          } else if (m.key == 'days' && _hbParseFaInt(_durationCtrl.text) <= 0) {
+                                            _durationCtrl.text = '7';
+                                          }
+                                          _resetTimer = true;
+                                        }
+                                      }),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 200),
+                                        padding: const EdgeInsets.symmetric(vertical: 9),
+                                        decoration: BoxDecoration(
+                                          gradient: _durationMode == m.key
+                                              ? const LinearGradient(colors: [Color(0xFF7C3AED), Color(0xFF9333EA)])
+                                              : null,
+                                          borderRadius: BorderRadius.circular(10),
+                                          boxShadow: _durationMode == m.key
+                                              ? [BoxShadow(color: const Color(0xFF7C3AED).withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 2))]
+                                              : null,
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              m.icon,
+                                              size: 14,
+                                              color: _durationMode == m.key
+                                                  ? Colors.white
+                                                  : (isDark ? Colors.white60 : const Color(0xFF475569)),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              m.label,
+                                              style: TextStyle(
+                                                fontFamily: 'Shabnam',
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: _durationMode == m.key
+                                                    ? Colors.white
+                                                    : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (_durationMode != 'none') ...[
+                            const SizedBox(height: 12),
+                            // Numeric duration input
+                            TextField(
+                              controller: _durationCtrl,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setState(() => _resetTimer = true),
+                              style: TextStyle(
+                                fontFamily: 'Shabnam',
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: _durationMode == 'hours' ? 'مدت نمایش (به ساعت)' : 'مدت نمایش (به روز)',
+                                labelStyle: TextStyle(
+                                  fontFamily: 'Shabnam',
+                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                  fontSize: 11.5,
+                                ),
+                                prefixIcon: Icon(
+                                  _durationMode == 'hours' ? Icons.schedule_rounded : Icons.date_range_rounded,
+                                  color: const Color(0xFF8B5CF6),
+                                  size: 19,
+                                ),
+                                suffixText: _durationMode == 'hours' ? 'ساعت' : 'روز',
+                                suffixStyle: const TextStyle(
+                                  fontFamily: 'Shabnam',
+                                  color: Color(0xFF8B5CF6),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 11.5,
+                                ),
+                                filled: true,
+                                fillColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(13),
+                                  borderSide: BorderSide(color: const Color(0xFF8B5CF6).withValues(alpha: 0.35)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(13),
+                                  borderSide: const BorderSide(color: Color(0xFF8B5CF6), width: 1.5),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            // Quick Preset Chips
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: presets.map((v) {
+                                final sel = durVal == v;
+                                return GestureDetector(
+                                  onTap: () => setState(() {
+                                    _durationCtrl.text = '$v';
+                                    _resetTimer = true;
+                                  }),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
+                                    decoration: BoxDecoration(
+                                      color: sel
+                                          ? const Color(0xFF8B5CF6)
+                                          : (isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9)),
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(
+                                        color: sel
+                                            ? const Color(0xFF8B5CF6)
+                                            : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${faFormatInt(v)} ${_durationMode == 'hours' ? 'ساعت' : 'روز'}',
+                                      style: TextStyle(
+                                        fontFamily: 'Shabnam',
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: sel ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 12),
+                            // Live Expiration Preview Box
+                            if (previewExp != null)
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: isDark
+                                        ? [const Color(0xFF2E1065).withValues(alpha: 0.65), const Color(0xFF0F172A)]
+                                        : [const Color(0xFFF5F3FF), Colors.white],
+                                    begin: Alignment.topRight,
+                                    end: Alignment.bottomLeft,
+                                  ),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.42)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.event_available_rounded, color: Color(0xFF8B5CF6), size: 17),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          sameAsExisting && wasExpired
+                                              ? 'این بنر منقضی شده بود؛ با ذخیره تمدید می‌شود'
+                                              : 'زمان دقیق پایان نمایش و غیرفعال‌سازی خودکار',
+                                          style: TextStyle(
+                                            fontFamily: 'Shabnam',
+                                            fontSize: 10.6,
+                                            fontWeight: FontWeight.w800,
+                                            color: isDark ? const Color(0xFFDDD6FE) : const Color(0xFF5B21B6),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      _hbJalaliDateTime(previewExp),
+                                      style: TextStyle(
+                                        fontFamily: 'Shabnam',
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w900,
+                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'پس از رسیدن به این لحظه، بنر به‌صورت آنی از صفحه اصلی حذف و در پنل ادمین غیرفعال می‌شود.',
+                                      style: TextStyle(
+                                        fontFamily: 'Shabnam',
+                                        fontSize: 9.8,
+                                        color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                    if (widget.initial != null && isExistingTimed) ...[
+                                      const SizedBox(height: 8),
+                                      GestureDetector(
+                                        onTap: () => setState(() => _resetTimer = !_resetTimer),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                          decoration: BoxDecoration(
+                                            color: _resetTimer
+                                                ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                                                : const Color(0xFF8B5CF6).withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: _resetTimer
+                                                  ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                                                  : const Color(0xFF8B5CF6).withValues(alpha: 0.4),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                _resetTimer ? Icons.check_circle_rounded : Icons.refresh_rounded,
+                                                size: 13.5,
+                                                color: _resetTimer ? const Color(0xFF10B981) : const Color(0xFF8B5CF6),
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                _resetTimer
+                                                    ? 'تایمر پس از ذخیره از الان شروع می‌شود'
+                                                    : 'شروع مجدد تایمر از الان',
+                                                style: TextStyle(
+                                                  fontFamily: 'Shabnam',
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: _resetTimer ? const Color(0xFF10B981) : const Color(0xFF8B5CF6),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ],
+                      ),
+                    );
+                  }),
 
                   const SizedBox(height: 4),
 
@@ -18922,7 +19461,12 @@ class _HomeBannerAdminCardState extends State<_HomeBannerAdminCard> with SingleT
     final title = '${b['title'] ?? ''}'.trim();
     final subtitle = '${b['subtitle'] ?? ''}'.trim();
     final cta = '${b['cta'] ?? ''}'.trim();
-    final isActive = b['active'] != false;
+    final expAt = _hbParseExp(b['expires_at']);
+    final nowUtc = DateTime.now().toUtc();
+    final isExpired = b['expired'] == true || (expAt != null && !nowUtc.isBefore(expAt));
+    final isTimed = expAt != null && !isExpired;
+    final rem = isTimed ? expAt.difference(nowUtc) : Duration.zero;
+    final isActive = b['active'] != false && !isExpired;
 
     return AnimatedOpacity(
       opacity: isActive ? 1.0 : 0.65,
@@ -18971,32 +19515,43 @@ class _HomeBannerAdminCardState extends State<_HomeBannerAdminCard> with SingleT
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: (isActive ? const Color(0xFF10B981) : const Color(0xFF64748B)).withValues(alpha: isDark ? 0.18 : 0.12),
+                      color: (isExpired
+                              ? const Color(0xFFEF4444)
+                              : (isActive ? const Color(0xFF10B981) : const Color(0xFF64748B)))
+                          .withValues(alpha: isDark ? 0.18 : 0.12),
                       borderRadius: BorderRadius.circular(99),
                       border: Border.all(
-                        color: (isActive ? const Color(0xFF10B981) : const Color(0xFF64748B)).withValues(alpha: 0.40),
+                        color: (isExpired
+                                ? const Color(0xFFEF4444)
+                                : (isActive ? const Color(0xFF10B981) : const Color(0xFF64748B)))
+                            .withValues(alpha: 0.42),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isActive ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
-                            boxShadow: isActive ? [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.7), blurRadius: 6)] : const [],
+                        if (isExpired)
+                          const Icon(Icons.timer_off_rounded, size: 11, color: Color(0xFFEF4444))
+                        else
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isActive ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                              boxShadow: isActive ? [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.7), blurRadius: 6)] : const [],
+                            ),
                           ),
-                        ),
                         const SizedBox(width: 5),
                         Text(
-                          isActive ? 'فعال و لایو' : 'غیرفعال',
+                          isExpired ? 'منقضی شده' : (isActive ? 'فعال و لایو' : 'غیرفعال'),
                           style: TextStyle(
                             fontFamily: 'Shabnam',
-                            color: isActive
-                                ? (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857))
-                                : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                            color: isExpired
+                                ? (isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C))
+                                : (isActive
+                                    ? (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857))
+                                    : (isDark ? Colors.white70 : const Color(0xFF475569))),
                             fontSize: 9.8,
                             fontWeight: FontWeight.w800,
                           ),
@@ -19004,6 +19559,33 @@ class _HomeBannerAdminCardState extends State<_HomeBannerAdminCard> with SingleT
                       ],
                     ),
                   ),
+                  if (isTimed && isActive) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.22 : 0.12),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.timer_rounded, size: 11, color: Color(0xFF8B5CF6)),
+                          const SizedBox(width: 3.5),
+                          Text(
+                            _hbFormatRemaining(rem),
+                            style: TextStyle(
+                              fontFamily: 'Shabnam',
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              color: isDark ? const Color(0xFFDDD6FE) : const Color(0xFF6D28D9),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const Spacer(),
                   GestureDetector(
                     onTap: () => widget.onToggle(!isActive),
@@ -19060,7 +19642,7 @@ class _HomeBannerAdminCardState extends State<_HomeBannerAdminCard> with SingleT
                           KaraBannerMediaLayer(
                             url: context.read<AppProvider>().resolveMediaUrl('${b['media_url']}'),
                             mediaType: '${b['media_type'] ?? 'image'}',
-                            fitMode: '${b['media_fit'] ?? 'smart_cover'}',
+                            fitMode: '${b['media_fit'] ?? 'contain_blur'}',
                             animMode: '${b['media_anim'] ?? 'ken_burns'}',
                             opacity: (num.tryParse('${b['media_opacity'] ?? 0.78}') ?? 0.78).toDouble().clamp(0.15, 1.0),
                             progress: _anim.value,
@@ -19142,6 +19724,18 @@ class _HomeBannerAdminCardState extends State<_HomeBannerAdminCard> with SingleT
                     cta.isNotEmpty ? Icons.smart_button_rounded : Icons.hide_source_rounded,
                     cta.isNotEmpty ? 'دکمه: $cta' : 'بدون دکمه',
                     const Color(0xFFD97706),
+                  ),
+                  _metaChip(
+                    isDark,
+                    isExpired
+                        ? Icons.timer_off_rounded
+                        : (expAt != null ? Icons.timer_rounded : Icons.all_inclusive_rounded),
+                    isExpired
+                        ? 'منقضی شد • غیرفعال خودکار'
+                        : (expAt != null ? 'تا ${_hbJalaliDateTime(expAt)}' : 'نامحدود'),
+                    isExpired
+                        ? const Color(0xFFEF4444)
+                        : (expAt != null ? const Color(0xFF8B5CF6) : const Color(0xFF10B981)),
                   ),
                 ],
               ),

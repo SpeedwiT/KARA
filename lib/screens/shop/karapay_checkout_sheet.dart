@@ -7,8 +7,10 @@ import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_dest_card_box.dart';
+import '../../widgets/kara_discount_field.dart';
 import '../../widgets/kara_kit.dart';
 import '../stay/iran_locations.dart';
+import 'karapay_addresses_sheet.dart';
 import 'karapay_data.dart';
 
 class KaraPayCheckoutScreen extends StatefulWidget {
@@ -43,6 +45,7 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
   String _receiptUrl = '';
   bool _uploading = false;
   bool _submitting = false;
+  KaraDiscountResult? _discount;
 
   @override
   void initState() {
@@ -95,7 +98,8 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
     return _shipping.price;
   }
 
-  int get _total => _subtotal + _shippingCost;
+  int get _rawTotal => _subtotal + _shippingCost;
+  int get _total => _discount != null ? _discount!.finalAmount : _rawTotal;
   int get _walletUsed => _useWallet ? (_walletBalance > _total ? _total : _walletBalance) : 0;
   int get _remaining => (_total - _walletUsed).clamp(0, _total);
 
@@ -418,6 +422,47 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
 
   List<Widget> _buildAddressStep(KaraColors c) => [
         Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFFF6B00),
+              side: const BorderSide(color: Color(0xFFFF6B00)),
+              minimumSize: const Size.fromHeight(44),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: () {
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => KaraPayAddressesSheet(
+                  onPick: (a) {
+                    setState(() {
+                      _nameCtrl.text = '${a['receiver_name'] ?? ''}';
+                      _phoneCtrl.text = '${a['phone'] ?? ''}';
+                      final pv = '${a['province'] ?? 'تهران'}';
+                      if (kIranProvinces.contains(pv)) _province = pv;
+                      final ct = '${a['city'] ?? 'تهران'}';
+                      _city = ct;
+                      final pl = '${a['plaque'] ?? ''}'.trim();
+                      final un = '${a['unit'] ?? ''}'.trim();
+                      final extra = [
+                        if (pl.isNotEmpty) 'پلاک $pl',
+                        if (un.isNotEmpty) 'واحد $un',
+                      ].join('، ');
+                      _streetCtrl.text = '${a['address'] ?? ''}${extra.isNotEmpty ? ' ($extra)' : ''}';
+                      _postalCtrl.text = '${a['postal_code'] ?? ''}';
+                    });
+                    karaToast(context, 'آدرس انتخاب‌شده اعمال شد ✓');
+                  },
+                ),
+              );
+            },
+            icon: const Icon(Icons.bookmarks_rounded, size: 18),
+            label: const Text('انتخاب از دفترچه آدرس‌های ذخیره‌شده', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800)),
+          ),
+        ),
+        Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: c.cardBorder)),
           child: Column(
@@ -532,6 +577,12 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
       ];
 
   List<Widget> _buildPaymentStep(KaraColors c) => [
+        KaraDiscountField(
+          amount: _rawTotal,
+          scope: 'shop',
+          initial: _discount,
+          onChanged: (res) => setState(() => _discount = res),
+        ),
         // Order price breakdown
         Container(
           padding: const EdgeInsets.all(14),

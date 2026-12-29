@@ -8,6 +8,7 @@ import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_kit.dart';
+import 'kara_email_admin.dart';
 
 /// پنل هوشمند و مهندسی تنظیمات احراز هویت (کد یک‌بار مصرف، گوگل، تلگرام و راهنمای قندشکن).
 class KaraAuthAdminPanel extends StatefulWidget {
@@ -578,6 +579,7 @@ class _KaraAuthAdminPanelState extends State<KaraAuthAdminPanel> {
           label: _saving ? 'در حال ذخیره و اعمال...' : 'ذخیره و اعمال فوری تنظیمات احراز هویت',
           onTap: _saving ? null : _save,
         ),
+        const KaraEmailAdminSection(),
       ],
     );
   }

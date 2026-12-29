@@ -9,7 +9,9 @@ import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_avatar.dart';
 import '../../widgets/kara_kit.dart';
+import '../home/my_services_screen.dart';
 import '../reports/intel_report_screen.dart';
+import '../ads/banner_ads_screen.dart';
 import '../server_setup_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -153,7 +155,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: GestureDetector(
-                    onTap: () => Navigator.of(context).pushNamed('/my-services'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MyServicesScreen()),
+                    ),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
                       decoration: BoxDecoration(
@@ -310,7 +314,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: Icons.layers_rounded,
                 label: 'سفارش‌ها و سرویس‌های من',
                 subtitle: app.vpnEnabled ? 'مشاهده قندشکن، محصولات و خریدهای فعال' : 'مشاهده سرویس‌ها، محصولات و خریدهای فعال',
-                onTap: () => Navigator.of(context).pushNamed('/my-services'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const MyServicesScreen()),
+                ),
               ),
               _Divider(c: c),
               _ActionTile(
@@ -319,6 +325,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: 'کیف‌پول و کارت بانکی من',
                 subtitle: 'مدیریت موجودی، رسیدها و شماره کارت',
                 onTap: () => app.goTab(2),
+              ),
+              _Divider(c: c),
+              _ActionTile(
+                c: c,
+                icon: Icons.campaign_rounded,
+                label: 'تبلیغات بنری من',
+                subtitle: 'ثبت بنر در صفحه اصلی، پلن‌های روزانه/ماهه و تمدید',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const BannerAdsScreen()),
+                ),
               ),
               _Divider(c: c),
             ],

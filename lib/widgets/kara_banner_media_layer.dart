@@ -183,9 +183,9 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
           )
         : ClipRect(
             child: Transform.translate(
-              offset: Offset(dx, dy),
+              offset: Offset(dx * 0.25, dy * 0.25),
               child: Transform.scale(
-                scale: scale,
+                scale: 1.0 + (scale - 1.0) * 0.3,
                 child: _mediaCore(fit: BoxFit.cover),
               ),
             ),

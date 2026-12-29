@@ -13,6 +13,7 @@ import '../../widgets/kara_duotone_tile.dart';
 import '../../widgets/kara_kit.dart';
 import '../stay/iran_locations.dart';
 import 'karapay_checkout_sheet.dart';
+import 'karapay_addresses_sheet.dart';
 import 'karapay_data.dart';
 import 'karapay_product_detail.dart';
 
@@ -43,12 +44,20 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   void _handleBack() {
+    if (_tab == 0 && _searchCtrl.text.trim().isNotEmpty) {
+      setState(() => _searchCtrl.clear());
+      return;
+    }
     if (_tabHistory.isNotEmpty) {
       setState(() => _tab = _tabHistory.removeLast());
     } else if (_tab != 0) {
       setState(() => _tab = 0);
     } else {
-      Navigator.pop(context);
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        context.read<AppProvider>().goTab(0);
+      }
     }
   }
   final Set<String> _expandedGroups = {};
@@ -346,7 +355,7 @@ class _ShopScreenState extends State<ShopScreen> {
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     return PopScope(
-      canPop: _tab == 0 && _tabHistory.isEmpty,
+      canPop: _tab == 0 && _tabHistory.isEmpty && _searchCtrl.text.trim().isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _handleBack();
       },
@@ -596,7 +605,9 @@ class _ShopScreenState extends State<ShopScreen> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                _tab == 0 ? 'کارا' : 'قبلی',
+                                _tab == 0
+                                    ? (_searchCtrl.text.trim().isNotEmpty ? 'قبلی' : 'کارا')
+                                    : 'قبلی',
                                 style: TextStyle(
                                   fontFamily: 'Shabnam',
                                   fontSize: 11.4,
@@ -881,12 +892,12 @@ class _ShopScreenState extends State<ShopScreen> {
               crossAxisSpacing: 8,
               childAspectRatio: 1.08,
               children: [
-                _quickTile(c, 'ارسال سریع', 'تحویل فوری', Icons.bolt_rounded, const Color(0xFFF59E0B), () => setState(() => _tab = 1)),
+                _quickTile(c, 'ارسال سریع', 'تحویل فوری', Icons.bolt_rounded, const Color(0xFFF59E0B), () => _switchTab(1)),
                 _quickTile(c, 'شگفت‌انگیز', 'تخفیف ویژه', Icons.local_fire_department_rounded, const Color(0xFFE11D48), () {}),
                 _quickTile(c, 'پست پیشتاز', 'ارسال کشوری', Icons.local_post_office_rounded, const Color(0xFF0EA5E9), () {}),
                 _quickTile(c, 'تیپاکس', 'درب تا درب', Icons.local_shipping_rounded, const Color(0xFFFF6B00), () {}),
                 _quickTile(c, 'ضمانت اصالت', '۱۰۰٪ اصلی', Icons.verified_rounded, const Color(0xFF10B981), () {}),
-                _quickTile(c, 'پشتیبانی سریع', 'پاسخگویی آنی', Icons.support_agent_rounded, const Color(0xFF6366F1), () => setState(() => _tab = 3)),
+                _quickTile(c, 'پشتیبانی سریع', 'پاسخگویی آنی', Icons.support_agent_rounded, const Color(0xFF6366F1), () => _switchTab(3)),
               ],
             ),
           ),
@@ -1058,10 +1069,10 @@ class _ShopScreenState extends State<ShopScreen> {
                           return;
                         }
                       } else if (linkType == 'category') {
-                        setState(() => _tab = 1);
+                        _switchTab(1);
                         return;
                       }
-                      setState(() => _tab = 0);
+                      _switchTab(0);
                     },
                     child: Container(
                       width: MediaQuery.of(context).size.width * 0.84,
@@ -1538,7 +1549,7 @@ class _ShopScreenState extends State<ShopScreen> {
                                                     onTap: () {
                                                       HapticFeedback.lightImpact();
                                                       _searchCtrl.text = it;
-                                                      setState(() => _tab = 0);
+                                                      _switchTab(0);
                                                     },
                                                     child: Container(
                                                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
@@ -1592,9 +1603,9 @@ class _ShopScreenState extends State<ShopScreen> {
           backgroundColor: c.surface,
           automaticallyImplyLeading: false,
           leading: IconButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: _handleBack,
             icon: Icon(Icons.arrow_forward_rounded, color: c.textPrimary),
-            tooltip: 'بازگشت به کارا',
+            tooltip: 'بازگشت به بخش قبلی',
           ),
           centerTitle: true,
           title: Text('سبد خرید (${faFormatInt(_cartCount)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
@@ -1617,7 +1628,7 @@ class _ShopScreenState extends State<ShopScreen> {
                       Text('برای مشاهده محصولات شگفت‌انگیز به صفحه خانه بروید.', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),
                       const SizedBox(height: 16),
                       OutlinedButton(
-                        onPressed: () => setState(() => _tab = 0),
+                        onPressed: () => _switchTab(0),
                         style: OutlinedButton.styleFrom(side: const BorderSide(color: Color(0xFFFF6B00)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                         child: const Text('بازگشت به فروشگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontWeight: FontWeight.w800, color: Color(0xFFFF6B00))),
                       ),
@@ -1714,7 +1725,7 @@ class _ShopScreenState extends State<ShopScreen> {
                               );
                               if (ok == true && mounted) {
                                 _load();
-                                setState(() => _tab = 4);
+                                _switchTab(4);
                               }
                             },
                             icon: const Icon(Icons.local_shipping_rounded, size: 20),
@@ -1745,7 +1756,7 @@ class _ShopScreenState extends State<ShopScreen> {
             children: [
               InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => Navigator.pop(context),
+                onTap: _handleBack,
                 child: Container(
                   width: 38,
                   height: 38,
@@ -2021,19 +2032,28 @@ class _ShopScreenState extends State<ShopScreen> {
               )),
           const SizedBox(height: 6),
         ],
-        // Quick menu rows
+        // Quick menu rows (clean, rich, zero duplicates)
         Container(
           decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.cardBorder)),
           child: Column(
             children: [
-              _menuRow(c, Icons.support_agent_rounded, 'پشتیبانی و پیگیری سفارش', const Color(0xFF6366F1), () => setState(() => _tab = 3)),
+              _menuRow(c, Icons.location_on_rounded, 'دفترچه آدرس‌های من', const Color(0xFFFF6B00), () {
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => const KaraPayAddressesSheet(),
+                );
+              }),
+              Divider(height: 1, color: c.cardBorder),
+              _menuRow(c, Icons.shopping_cart_rounded, 'سبد خرید من (${faFormatInt(_cartCount)})', const Color(0xFF8B5CF6), () => _switchTab(2)),
               Divider(height: 1, color: c.cardBorder),
               _menuRow(c, Icons.account_balance_wallet_rounded, 'کیف پول و شارژ اعتبار', const Color(0xFF10B981), () {
                 Navigator.pop(context);
                 context.read<AppProvider>().goTab(2);
               }),
               Divider(height: 1, color: c.cardBorder),
-              _menuRow(c, Icons.support_agent_rounded, 'پشتیبانی و پیگیری مرسوله', const Color(0xFF4F46E5), () => setState(() => _tab = 3)),
+              _menuRow(c, Icons.support_agent_rounded, 'پشتیبانی و پیگیری مرسوله', const Color(0xFF4F46E5), () => _switchTab(3)),
             ],
           ),
         ),
