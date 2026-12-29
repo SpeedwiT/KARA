@@ -16239,6 +16239,7 @@ class _HomeBannersAdminTabState extends State<_HomeBannersAdminTab> {
 
   @override
   Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
     final activeCount = _items.where((e) => e['active'] != false).length;
     final offCount = _items.length - activeCount;
 

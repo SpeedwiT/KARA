@@ -722,13 +722,8 @@ class KaraApiClient {
   Future<Map<String, dynamic>> adminBackupRestore(String name) async =>
       _post('/api/admin/backups/restore', {'name': name});
 
-  Future<Map<String, dynamic>> adminBackupDelete(String name) async {
-    final res = await http.delete(
-      Uri.parse('$baseUrl/api/admin/backups/${Uri.encodeComponent(name)}'),
-      headers: _headers(admin: true),
-    );
-    return _decode(res);
-  }
+  Future<Map<String, dynamic>> adminBackupDelete(String name) =>
+      delete('/api/admin/backups/${Uri.encodeComponent(name)}');
 
   Future<Map<String, dynamic>> adminBackupUpload(
     List<int> bytes,

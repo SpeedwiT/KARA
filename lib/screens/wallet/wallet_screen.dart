@@ -3665,7 +3665,7 @@ class _ReceiptsSheetState extends State<_ReceiptsSheet> {
                                         const SizedBox(height: 3),
                                       ],
                                       Text(desc, style: TextStyle(color: c.textPrimary, fontSize: 12.4, height: 1.4, fontWeight: FontWeight.w800, fontFamily: 'Shabnam')),
-                                      if ('${p['user_note'] ?? p['note'] ?? ''}'.trim().isNotEmpty && '${p['user_note'] ?? p['note'] ?? ''}'.trim() != desc) ...[
+                                      if ('${r['user_note'] ?? r['note'] ?? ''}'.trim().isNotEmpty && '${r['user_note'] ?? r['note'] ?? ''}'.trim() != desc) ...[
                                         const SizedBox(height: 4),
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
@@ -3675,7 +3675,7 @@ class _ReceiptsSheetState extends State<_ReceiptsSheet> {
                                             border: Border.all(color: c.cardBorder),
                                           ),
                                           child: Text(
-                                            'توضیحات: ${p['user_note'] ?? p['note']}',
+                                            'توضیحات: ${r['user_note'] ?? r['note']}',
                                             style: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 10.4, height: 1.4),
                                           ),
                                         ),
