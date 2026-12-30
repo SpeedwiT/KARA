@@ -22,9 +22,9 @@ class KaraBannerMediaLayer extends StatefulWidget {
     super.key,
     required this.url,
     required this.mediaType,
-    this.fitMode = 'contain_blur',
+    this.fitMode = 'smart_cover',
     this.animMode = 'ken_burns',
-    this.opacity = 0.78,
+    this.opacity = 0.88,
     this.progress = 0.0,
   });
 
@@ -86,7 +86,6 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
   }
 
   Widget _mediaCore({required BoxFit fit}) {
-    // Never distort or stretch aspect ratio: always map fill -> cover.
     final safeFit = fit == BoxFit.fill ? BoxFit.cover : fit;
     if (widget.mediaType == 'video') {
       final vc = _vc;
@@ -153,7 +152,10 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
         scale = 1.0;
     }
 
-    final isContainBlur = widget.fitMode == 'contain_blur' || widget.fitMode == 'fill';
+    // Only use blurred-backdrop contain mode when explicitly requested.
+    // Default (`smart_cover`) & `fill` ALWAYS fill the full banner edge-to-edge
+    // with zero shrunk middle box and zero ugly blurry sidebars (for both photo & video).
+    final isContainBlur = widget.fitMode == 'contain_blur';
     final Widget content = isContainBlur
         ? Stack(
             fit: StackFit.expand,
@@ -161,7 +163,7 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
               // Animated blurred ambient backdrop fills the full banner edge-to-edge
               ClipRect(
                 child: Transform.translate(
-                  offset: Offset(dx * 2.0, dy * 1.5),
+                  offset: Offset(dx * 1.5, dy * 1.2),
                   child: Transform.scale(
                     scale: 1.18 + (scale - 1.0),
                     child: ImageFiltered(
@@ -171,21 +173,17 @@ class _KaraBannerMediaLayerState extends State<KaraBannerMediaLayer> {
                   ),
                 ),
               ),
-              Container(color: Colors.black.withValues(alpha: 0.16)),
-              // Crisp full-frame foreground: 100% of image visible, ZERO cropping, ZERO clipping!
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
-                child: Center(
-                  child: _mediaCore(fit: BoxFit.contain),
-                ),
+              Container(color: Colors.black.withValues(alpha: 0.14)),
+              Center(
+                child: _mediaCore(fit: BoxFit.contain),
               ),
             ],
           )
         : ClipRect(
             child: Transform.translate(
-              offset: Offset(dx * 0.25, dy * 0.25),
+              offset: Offset(dx * 0.45, dy * 0.35),
               child: Transform.scale(
-                scale: 1.0 + (scale - 1.0) * 0.3,
+                scale: 1.02 + (scale - 1.0) * 0.55,
                 child: _mediaCore(fit: BoxFit.cover),
               ),
             ),

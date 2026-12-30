@@ -1002,14 +1002,6 @@ class _IntelReportScreenState extends State<IntelReportScreen> {
             ],
           ),
           actions: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-              label: const Text('دانلود PDF گزارش', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w800)),
-              onPressed: () {
-                final rid = int.tryParse('${(res['item'] is Map ? (res['item'] as Map)['id'] : null) ?? 0}') ?? 0;
-                if (rid > 0) _openPdf(rid);
-              },
-            ),
             FilledButton(
               onPressed: () => Navigator.pop(dCtx),
               child: const Text('مشاهده گزارش‌های من', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w800)),
@@ -2649,31 +2641,33 @@ class _IntelReportScreenState extends State<IntelReportScreen> {
                       ),
                     ],
                     const SizedBox(height: 11),
-                    // Smart Footer: PDF + conditional Edit/Delete (hidden automatically when done/following/closed!)
+                    // Smart Footer: Admin-only PDF badge + conditional Edit/Delete (hidden automatically when done/following/closed!)
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: (st == 'done' || reply.isNotEmpty) ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
-                              side: BorderSide(color: ((st == 'done' || reply.isNotEmpty) ? const Color(0xFF10B981) : const Color(0xFF4F46E5)).withValues(alpha: 0.48)),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              minimumSize: const Size.fromHeight(42),
+                          child: Container(
+                            height: 42,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: c.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: c.cardBorder),
                             ),
-                            icon: const Icon(Icons.picture_as_pdf_rounded, size: 17),
-                            label: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                (st == 'done' || reply.isNotEmpty)
-                                    ? 'دانلود PDF نهایی (با پاسخ ادمین)'
-                                    : 'خروجی PDF',
-                                style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w900),
-                              ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.lock_rounded, size: 15, color: c.textSecondary),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'خروجی PDF محرمانه (فقط مدیریت)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: c.textSecondary),
+                                  ),
+                                ),
+                              ],
                             ),
-                            onPressed: () {
-                              final rid = int.tryParse('${r['id'] ?? 0}') ?? 0;
-                              if (rid > 0) _openPdf(rid);
-                            },
                           ),
                         ),
                         if (canModify) ...[

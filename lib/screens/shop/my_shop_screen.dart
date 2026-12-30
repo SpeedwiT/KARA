@@ -13,6 +13,7 @@ import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_kit.dart';
 import '../../widgets/kara_pay_logo.dart';
 import 'karapay_data.dart';
+import 'karapay_shipping_admin_sheet.dart';
 
 /// Digikala-inspired Smart Store Management Hub:
 /// Products, Categories, Promotional Banners/Ads, and Customer Orders.
@@ -212,6 +213,29 @@ class _MyShopScreenState extends State<MyShopScreen> {
     final stockCtrl = TextEditingController(text: existing?['stock'] == null ? '' : '${existing?['stock']}');
     final daysCtrl = TextEditingController(text: (int.tryParse('${existing?['days'] ?? 0}') ?? 0) > 0 ? '${existing?['days']}' : '');
     final warrantyCtrl = TextEditingController(text: '${specs['warranty'] ?? ''}');
+    final skuCtrl = TextEditingController(text: '${specs['sku'] ?? ''}');
+    final modelCtrl = TextEditingController(text: '${specs['model'] ?? ''}');
+    final originCtrl = TextEditingController(text: '${specs['origin'] ?? ''}');
+    final shippingCtrl = TextEditingController(text: '${specs['shipping_time'] ?? 'ارسال ۱ تا ۲ روز کاری'}');
+    final highlightsCtrl = TextEditingController(text: '${specs['highlights'] ?? ''}');
+    final inBoxCtrl = TextEditingController(text: '${specs['in_box'] ?? ''}');
+    String condition = '${specs['condition'] ?? 'نو / آکبند'}';
+    final selectedColors = <String>{
+      ...((specs['colors'] is List) ? (specs['colors'] as List).map((e) => '$e'.trim()).where((e) => e.isNotEmpty) : const <String>[]),
+    };
+    const colorOptions = <String>[
+      'مشکی',
+      'سفید',
+      'نقره‌ای',
+      'طلایی',
+      'آبی',
+      'سرمه‌ای',
+      'سبز',
+      'قرمز',
+      'بنفش',
+      'صورتی',
+      'خاکستری',
+    ];
     final imageCtrl = TextEditingController(text: '${specs['image_url'] ?? ''}');
     final videoCtrl = TextEditingController(text: '${specs['video_url'] ?? ''}');
     final descCtrl = TextEditingController(text: '${existing?['description'] ?? ''}');
@@ -654,9 +678,114 @@ class _MyShopScreenState extends State<MyShopScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  _sheetField(c, 'توضیحات و ویژگی‌های محصول', descCtrl, hint: 'مشخصات فنی، اقلام همراه و توضیحات کامل...', maxLines: 3),
+                  // Framed Technical Specs, Condition & Colors Card
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.tune_rounded, size: 17, color: Color(0xFF8B5CF6)),
+                            const SizedBox(width: 6),
+                            Text('مشخصات تکمیلی، وضعیت و رنگ‌بندی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(child: _sheetField(c, 'کد کالا (SKU)', skuCtrl, hint: 'KR-1004', ltr: true)),
+                            const SizedBox(width: 8),
+                            Expanded(child: _sheetField(c, 'مدل / سری', modelCtrl, hint: 'مثلاً S24 Ultra')),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(child: _sheetField(c, 'کشور سازنده / اصالت', originCtrl, hint: 'اصل / ویتنام / ایران')),
+                            const SizedBox(width: 8),
+                            Expanded(child: _sheetField(c, 'زمان آماده‌سازی و ارسال', shippingCtrl, hint: 'فوری / ۱ تا ۲ روزه')),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text('وضعیت کالا', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                        const SizedBox(height: 5),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: ['نو / آکبند', 'در حد نو', 'استوک / کارکرده', 'گارانتی‌دار شرکتی'].map((st) {
+                            final sel = condition == st;
+                            return ChoiceChip(
+                              label: Text(st, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, fontWeight: FontWeight.w700, color: sel ? Colors.white : c.textPrimary)),
+                              selected: sel,
+                              selectedColor: const Color(0xFF8B5CF6),
+                              backgroundColor: c.surface,
+                              onSelected: (_) => setS(() => condition = st),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 10),
+                        Text('رنگ‌های موجود (انتخاب چندگانه)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                        const SizedBox(height: 5),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: colorOptions.map((col) {
+                            final sel = selectedColors.contains(col);
+                            return FilterChip(
+                              label: Text(col, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w700, color: sel ? Colors.white : c.textPrimary)),
+                              selected: sel,
+                              selectedColor: _digiRed,
+                              checkmarkColor: Colors.white,
+                              backgroundColor: c.surface,
+                              onSelected: (v) => setS(() {
+                                if (v) {
+                                  selectedColors.add(col);
+                                } else {
+                                  selectedColors.remove(col);
+                                }
+                              }),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 10),
-                  _sheetField(c, 'درخواست اطلاعات از خریدار (اختیاری)', promptCtrl, hint: 'مثلاً آدرس ارسال، رنگ دلخواه یا ایمیل فعال‌سازی'),
+                  // Framed Description, Key Highlights & In-Box Items
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.description_rounded, size: 17, color: Color(0xFFFF6B00)),
+                            const SizedBox(width: 6),
+                            Text('توضیحات کامل، ویژگی‌ها و اقلام همراه', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        _sheetField(c, 'توضیحات کامل محصول', descCtrl, hint: 'معرفی کامل، کاربرد و جزئیات محصول...', maxLines: 3),
+                        const SizedBox(height: 8),
+                        _sheetField(c, 'ویژگی‌های کلیدی (هر مورد در یک خط)', highlightsCtrl, hint: 'صفحه‌نمایش AMOLED\nباتری ۵۰۰۰ میلی‌آمپر', maxLines: 2),
+                        const SizedBox(height: 8),
+                        _sheetField(c, 'اقلام داخل جعبه', inBoxCtrl, hint: 'مثلاً کابل شارژ، دفترچه راهنما، قاب ژله‌ای'),
+                        const SizedBox(height: 8),
+                        _sheetField(c, 'درخواست اطلاعات از خریدار (اختیاری)', promptCtrl, hint: 'مثلاً رنگ دلخواه یا یادداشت سفارش'),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
@@ -702,6 +831,14 @@ class _MyShopScreenState extends State<MyShopScreen> {
                                 'discount_percent': discount,
                                 'brand': brandCtrl.text.trim(),
                                 'warranty': warrantyCtrl.text.trim(),
+                                'sku': skuCtrl.text.trim(),
+                                'model': modelCtrl.text.trim(),
+                                'origin': originCtrl.text.trim(),
+                                'shipping_time': shippingCtrl.text.trim(),
+                                'condition': condition,
+                                'colors': selectedColors.toList(),
+                                'highlights': highlightsCtrl.text.trim(),
+                                'in_box': inBoxCtrl.text.trim(),
                                 'image_url': imageCtrl.text.trim(),
                                 'video_url': videoCtrl.text.trim(),
                                 'amazing_offer': amazing,
@@ -929,6 +1066,32 @@ class _MyShopScreenState extends State<MyShopScreen> {
                     _kpStatPill('بنر', _banners.length, const Color(0xFFFACC15)),
                     const SizedBox(width: 6),
                     _kpStatPill('سفارش', _orders.length, const Color(0xFF34D399)),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => const KaraPayShippingAdminSheet(),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.local_shipping_rounded, size: 15, color: Colors.white),
+                            SizedBox(width: 4),
+                            Text('ارسال', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -1711,89 +1874,135 @@ class _MyShopScreenState extends State<MyShopScreen> {
                                 ? 'در حال آماده‌سازی'
                                 : ((st == 'cancelled' || st == 'rejected') ? 'رد / لغو' : (st == 'returned' ? 'مرجوعی' : 'در انتظار بررسی'))));
                     final addr = (o['address'] is Map) ? Map<String, dynamic>.from(o['address'] as Map) : const <String, dynamic>{};
+                    final orderItems = (o['items'] is List) ? (o['items'] as List).whereType<Map>().toList() : const <Map>[];
+                    final receiptUrl = '${o['receipt_url'] ?? ''}'.trim();
+                    final cleanBadgeLabel = st == 'pending_review' ? 'در انتظار تأیید رسید' : badgeLabel;
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: c.card,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: badgeColor.withValues(alpha: 0.35), width: 1.2),
+                        border: Border.all(color: badgeColor.withValues(alpha: 0.38), width: 1.2),
                         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                      child: Theme(
+                        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          initiallyExpanded: st == 'pending_review',
+                          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                          title: Row(
                             children: [
                               Expanded(
                                 child: Text(
                                   isKp ? '${o['code'] ?? '#${o['id']}'} — ${o['shipping_label'] ?? 'پست/تیپاکس'}' : '${o['title'] ?? ''}',
-                                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary),
+                                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.2, fontWeight: FontWeight.w900, color: c.textPrimary),
                                 ),
                               ),
-                              KaraChip(label: badgeLabel, color: badgeColor, filled: true),
+                              KaraChip(label: cleanBadgeLabel, color: badgeColor, filled: true),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'خریدار: ${o['user_name'] ?? o['buyer'] ?? '—'} • ${faFormatInt(int.tryParse('${o['total'] ?? o['price'] ?? 0}') ?? 0)} تومان',
-                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, color: c.textSecondary, fontWeight: FontWeight.w600),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'خریدار: ${o['user_name'] ?? o['buyer'] ?? '—'} • ${faFormatInt(int.tryParse('${o['total'] ?? o['price'] ?? 0}') ?? 0)} تومان',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, color: c.textSecondary, fontWeight: FontWeight.w600),
+                            ),
                           ),
-                          if (addr.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              'آدرس: ${addr['province'] ?? ''}، ${addr['city'] ?? ''}، ${addr['street'] ?? ''}  (کدپستی: ${addr['postal_code'] ?? '—'})',
-                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary, height: 1.5),
-                            ),
-                          ],
-                          if ('${o['tracking_code'] ?? ''}'.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text('کد رهگیری: ${o['tracking_code']}', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0EA5E9))),
-                          ],
-                          if ('${o['input'] ?? ''}'.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text('توضیح خریدار: ${o['input']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, color: c.primary)),
-                          ],
-                          if (isKp && st != 'delivered' && st != 'cancelled') ...[
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (st == 'pending_review')
-                                  _adminOrderBtn('تأیید و آماده‌سازی', const Color(0xFF10B981), Icons.check_circle_rounded, () => _updateKpOrder(o, 'preparing')),
-                                if (st == 'preparing' || st == 'pending_review')
-                                  _adminOrderBtn('ارسال + کد رهگیری', const Color(0xFF0EA5E9), Icons.local_shipping_rounded, () => _openTrackingDialog(o)),
-                                if (st == 'shipped')
-                                  _adminOrderBtn('تحویل شد', const Color(0xFF10B981), Icons.done_all_rounded, () => _updateKpOrder(o, 'delivered')),
-                                _adminOrderBtn('رد / لغو', c.danger, Icons.cancel_rounded, () => _updateKpOrder(o, 'cancelled')),
+                                if (orderItems.isNotEmpty) ...[
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.cardBorder)),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: orderItems.map((it) => Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 2),
+                                        child: Text(
+                                          '• ${faFormatInt(int.tryParse('${it['qty'] ?? 1}') ?? 1)}× ${it['title'] ?? 'محصول'}',
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w700, color: c.textPrimary),
+                                        ),
+                                      )).toList(),
+                                    ),
+                                  ),
+                                ],
+                                if (addr.isNotEmpty) ...[
+                                  Text(
+                                    'نشانی: ${addr['province'] ?? ''}، ${addr['city'] ?? ''}، ${addr['street'] ?? ''}  (کدپستی: ${addr['postal_code'] ?? '—'})',
+                                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary, height: 1.5),
+                                  ),
+                                  if ('${addr['phone'] ?? o['user_phone'] ?? ''}'.isNotEmpty)
+                                    Text('تلفن تماس: ${addr['phone'] ?? o['user_phone']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                  const SizedBox(height: 6),
+                                ],
+                                if (receiptUrl.isNotEmpty) ...[
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.network(
+                                      context.read<AppProvider>().resolveMediaUrl(receiptUrl),
+                                      height: 150,
+                                      width: double.infinity,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                                if ('${o['tracking_code'] ?? ''}'.isNotEmpty) ...[
+                                  Text('کد رهگیری: ${o['tracking_code']}', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0EA5E9))),
+                                  const SizedBox(height: 4),
+                                ],
+                                if ('${o['input'] ?? ''}'.isNotEmpty) ...[
+                                  Text('توضیح خریدار: ${o['input']}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, color: c.primary)),
+                                  const SizedBox(height: 4),
+                                ],
+                                if (isKp && st != 'delivered' && st != 'cancelled') ...[
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      if (st == 'pending_review')
+                                        _adminOrderBtn('تأیید رسید و ثبت سفارش', const Color(0xFF10B981), Icons.verified_rounded, () => _updateKpOrder(o, 'preparing')),
+                                      if (st == 'preparing')
+                                        _adminOrderBtn('ارسال + کد رهگیری', const Color(0xFF0EA5E9), Icons.local_shipping_rounded, () => _openTrackingDialog(o)),
+                                      if (st == 'shipped')
+                                        _adminOrderBtn('تحویل شد', const Color(0xFF10B981), Icons.done_all_rounded, () => _updateKpOrder(o, 'delivered')),
+                                      _adminOrderBtn(st == 'pending_review' ? 'رد رسید' : 'لغو سفارش', c.danger, Icons.cancel_rounded, () => _updateKpOrder(o, 'cancelled')),
+                                    ],
+                                  ),
+                                ] else if (!isKp && st != 'active' && st != 'cancelled') ...[
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: ElevatedButton.icon(
+                                          style: ElevatedButton.styleFrom(backgroundColor: c.success, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(38), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                                          onPressed: () => _openDeliverDialog(o),
+                                          icon: const Icon(Icons.check_rounded, size: 16),
+                                          label: const Text('تحویل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800)),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          style: OutlinedButton.styleFrom(foregroundColor: c.danger, side: BorderSide(color: c.danger.withValues(alpha: 0.4)), minimumSize: const Size.fromHeight(38), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                                          onPressed: () => _openDeliverDialog(o, reject: true),
+                                          icon: const Icon(Icons.close_rounded, size: 16),
+                                          label: const Text('رد / اعلام مشکل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
-                          ] else if (!isKp && st != 'active' && st != 'cancelled') ...[
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(backgroundColor: c.success, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(38), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                                    onPressed: () => _openDeliverDialog(o),
-                                    icon: const Icon(Icons.check_rounded, size: 16),
-                                    label: const Text('تحویل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800)),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(foregroundColor: c.danger, side: BorderSide(color: c.danger.withValues(alpha: 0.4)), minimumSize: const Size.fromHeight(38), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                                    onPressed: () => _openDeliverDialog(o, reject: true),
-                                    icon: const Icon(Icons.close_rounded, size: 16),
-                                    label: const Text('رد / اعلام مشکل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800)),
-                                  ),
-                                ),
-                              ],
-                            ),
                           ],
-                        ],
+                        ),
                       ),
                     );
                   },

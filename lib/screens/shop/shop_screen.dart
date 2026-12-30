@@ -76,6 +76,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   Timer? _countdownTimer;
   Duration _dealLeft = const Duration(hours: 11, minutes: 17, seconds: 18);
+  late final ValueNotifier<Duration> _dealLeftN = ValueNotifier<Duration>(_dealLeft);
   bool _amazingEnabled = true;
   bool _amazingTimerEnabled = true;
   String _amazingTitle = 'شگفت‌انگیز کارا پی';
@@ -99,22 +100,23 @@ class _ShopScreenState extends State<ShopScreen> {
     _load();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() {
-        if (_amazingEndsAt != null) {
-          final diff = _amazingEndsAt!.toUtc().difference(DateTime.now().toUtc());
-          _dealLeft = diff.isNegative ? Duration.zero : diff;
-        } else if (_dealLeft.inSeconds > 0) {
-          _dealLeft -= const Duration(seconds: 1);
-        } else {
-          _dealLeft = const Duration(hours: 12);
-        }
-      });
+      if (_amazingEndsAt != null) {
+        final diff = _amazingEndsAt!.toUtc().difference(DateTime.now().toUtc());
+        _dealLeft = diff.isNegative ? Duration.zero : diff;
+      } else if (_dealLeft.inSeconds > 0) {
+        _dealLeft -= const Duration(seconds: 1);
+      } else {
+        _dealLeft = const Duration(hours: 12);
+      }
+      // Update ONLY the 3 countdown boxes — never rebuild the whole 2,400-line ShopScreen!
+      _dealLeftN.value = _dealLeft;
     });
   }
 
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _dealLeftN.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -904,9 +906,9 @@ class _ShopScreenState extends State<ShopScreen> {
           // Amazing Deals (شگفت‌انگیز کارا پی) dynamic admin-controlled banner with FIXED LTR countdown
           if (_amazingEnabled) ...[
             Builder(builder: (_) {
-              final amazingItems = _amazingProductIds.isEmpty
-                  ? shown
-                  : shown.where((p) => _amazingProductIds.contains(int.tryParse('${p['id']}') ?? -1)).toList();
+              final amazingItems = shown
+                  .where((p) => _amazingProductIds.contains(int.tryParse('${p['id']}') ?? -1))
+                  .toList();
               final gradColors = _amazingColors(_amazingTheme);
               return Container(
                 padding: const EdgeInsets.fromLTRB(0, 14, 0, 16),
@@ -955,18 +957,28 @@ class _ShopScreenState extends State<ShopScreen> {
                           ),
                           if (_amazingTimerEnabled) ...[
                             const SizedBox(width: 8),
-                            // Fixed LTR order: HH : MM : SS (never reversed in RTL!)
+                            // Fixed LTR order: HH : MM : SS (isolated repaint via ValueListenableBuilder!)
                             Directionality(
                               textDirection: TextDirection.ltr,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _timerBox(faDigits(hh)),
-                                  const Text(' : ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                                  _timerBox(faDigits(mm)),
-                                  const Text(' : ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                                  _timerBox(faDigits(ss)),
-                                ],
+                              child: RepaintBoundary(
+                                child: ValueListenableBuilder<Duration>(
+                                  valueListenable: _dealLeftN,
+                                  builder: (_, d, __) {
+                                    final h = d.inHours.toString().padLeft(2, '0');
+                                    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+                                    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+                                    return Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _timerBox(faDigits(h)),
+                                        const Text(' : ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                                        _timerBox(faDigits(m)),
+                                        const Text(' : ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                                        _timerBox(faDigits(s)),
+                                      ],
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ],
@@ -1578,10 +1590,112 @@ class _ShopScreenState extends State<ShopScreen> {
                         ),
                       );
                     }),
-                    if (_apiCategories.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text('دسته‌های ثبت‌شده فروشگاه (${faFormatInt(_apiCategories.length)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textSecondary)),
-                    ],
+                    if (_apiCategories.isNotEmpty)
+                      Builder(builder: (_) {
+                        bool isLegacy(String raw) {
+                          final s = raw.toLowerCase();
+                          const banned = ['تلگرام', 'telegram', 'کلاد', 'claude', 'chatgpt', 'gpt', 'جمنای', 'جمنی', 'gemini', 'استارز', 'ویزا کارت', 'گوگل ویس', 'google voice', 'نرم‌افزار ویندوز', 'مالتی مدیا', 'اینترنت و شبکه', 'اپلیکیشن‌های پریمیوم', 'پریمیوم', 'تست دسته'];
+                          return banned.any((k) => s.contains(k));
+                        }
+                        final seen = <String>{};
+                        final clean = <Map<String, dynamic>>[];
+                        for (final cat in _apiCategories) {
+                          final title = '${cat['title'] ?? ''}'.trim();
+                          if (title.isEmpty || isLegacy(title)) continue;
+                          final key = title.replaceAll('‌', '').replaceAll(' ', '').toLowerCase();
+                          if (!seen.add(key)) continue;
+                          clean.add(cat);
+                        }
+                        if (clean.isEmpty) return const SizedBox.shrink();
+                        final expanded = _expandedGroups.contains('__store_cats__');
+                        return Container(
+                          margin: const EdgeInsets.only(top: 10),
+                          decoration: BoxDecoration(
+                            color: c.card,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: expanded ? const Color(0xFFFF6B00).withValues(alpha: 0.45) : c.cardBorder),
+                          ),
+                          child: Column(
+                            children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () => setState(() {
+                                  if (expanded) {
+                                    _expandedGroups.remove('__store_cats__');
+                                  } else {
+                                    _expandedGroups.add('__store_cats__');
+                                  }
+                                }),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 30,
+                                        height: 30,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFF6B00).withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(9),
+                                        ),
+                                        child: const Icon(Icons.apps_rounded, size: 16, color: Color(0xFFFF6B00)),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'سایر دسته‌های فروشگاه',
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.6, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFF6B00).withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(99),
+                                        ),
+                                        child: Text(faFormatInt(clean.length), style: const TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, fontWeight: FontWeight.w900, color: Color(0xFFFF6B00))),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      AnimatedRotation(
+                                        turns: expanded ? 0.5 : 0,
+                                        duration: const Duration(milliseconds: 200),
+                                        child: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: c.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (expanded)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: clean.map((cat) {
+                                      final title = '${cat['title'] ?? ''}'.trim();
+                                      return InkWell(
+                                        borderRadius: BorderRadius.circular(10),
+                                        onTap: () {
+                                          HapticFeedback.lightImpact();
+                                          _searchCtrl.text = title;
+                                          _switchTab(0);
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
+                                          decoration: BoxDecoration(
+                                            color: c.surface,
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: c.cardBorder),
+                                          ),
+                                          child: Text(title, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      }),
                   ],
                 ),
               ),
@@ -1636,59 +1750,216 @@ class _ShopScreenState extends State<ShopScreen> {
                   ),
                 )
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 120),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 125),
                   children: [
+                    // Animated Free Shipping Progress Banner
+                    Builder(builder: (_) {
+                      const freeGoal = 2500000;
+                      final ratio = (subtotal / freeGoal).clamp(0.0, 1.0);
+                      final unlocked = subtotal >= freeGoal;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: unlocked
+                                ? [const Color(0xFF10B981).withValues(alpha: 0.16), const Color(0xFF059669).withValues(alpha: 0.06)]
+                                : [const Color(0xFF0EA5E9).withValues(alpha: 0.14), const Color(0xFF6366F1).withValues(alpha: 0.06)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: (unlocked ? const Color(0xFF10B981) : const Color(0xFF0EA5E9)).withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  unlocked ? Icons.verified_rounded : Icons.local_shipping_rounded,
+                                  size: 18,
+                                  color: unlocked ? const Color(0xFF10B981) : const Color(0xFF0EA5E9),
+                                ),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    unlocked
+                                        ? 'سفارش شما مشمول ارسال رایگان پست پیشتاز است!'
+                                        : '${faFormatInt(freeGoal - subtotal)} تومان تا ارسال رایگان پست پیشتاز',
+                                    style: TextStyle(
+                                      fontFamily: 'Shabnam',
+                                      fontSize: 11.2,
+                                      fontWeight: FontWeight.w900,
+                                      color: unlocked ? const Color(0xFF047857) : c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(begin: 0, end: ratio),
+                                duration: const Duration(milliseconds: 500),
+                                builder: (_, v, __) => LinearProgressIndicator(
+                                  value: v,
+                                  minHeight: 6,
+                                  backgroundColor: c.isDark ? Colors.white12 : Colors.white.withValues(alpha: 0.8),
+                                  color: unlocked ? const Color(0xFF10B981) : const Color(0xFF0EA5E9),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ).animate().fadeIn(duration: 260.ms).slideY(begin: -0.05, end: 0);
+                    }),
+
+                    // Luxury Animated Cart Item Cards
                     ..._cart.asMap().entries.map((entry) {
                       final i = entry.key;
                       final it = entry.value;
                       return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
+                        margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
-                        child: Row(
+                        decoration: BoxDecoration(
+                          color: c.card,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: c.cardBorder),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: c.isDark ? 0.18 : 0.045),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
                           children: [
-                            Container(
-                              width: 68,
-                              height: 68,
-                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                              child: it.image.isNotEmpty
-                                  ? Image.network(it.image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag_rounded, color: Color(0xFFFF6B00)))
-                                  : const Icon(Icons.shopping_bag_rounded, color: Color(0xFFFF6B00)),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                                  if (it.variant.isNotEmpty) Text(it.variant, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
-                                  const SizedBox(height: 6),
-                                  Text('${faFormatInt(it.lineTotal)} تومان', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFFF6B00))),
-                                ],
-                              ),
-                            ),
-                            Column(
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                IconButton(
-                                  icon: const Icon(Icons.add_circle_rounded, color: Color(0xFFFF6B00)),
-                                  onPressed: () => setState(() => it.qty++),
+                                Container(
+                                  width: 74,
+                                  height: 74,
+                                  clipBehavior: Clip.antiAlias,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFF6B00).withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.18)),
+                                  ),
+                                  child: it.image.isNotEmpty
+                                      ? Image.network(
+                                          context.read<AppProvider>().resolveMediaUrl(it.image),
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag_rounded, color: Color(0xFFFF6B00), size: 30),
+                                        )
+                                      : const Icon(Icons.shopping_bag_rounded, color: Color(0xFFFF6B00), size: 30),
                                 ),
-                                Text(faFormatInt(it.qty), style: TextStyle(fontWeight: FontWeight.w900, color: c.textPrimary)),
-                                IconButton(
-                                  icon: Icon(it.qty > 1 ? Icons.remove_circle_outline_rounded : Icons.delete_outline_rounded, color: c.danger),
-                                  onPressed: () => setState(() {
-                                    if (it.qty > 1) {
-                                      it.qty--;
-                                    } else {
-                                      _cart.removeAt(i);
-                                    }
-                                  }),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        it.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary, height: 1.4),
+                                      ),
+                                      if (it.variant.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                          decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(7), border: Border.all(color: c.cardBorder)),
+                                          child: Text(it.variant, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: c.textSecondary, fontWeight: FontWeight.w700)),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.verified_outlined, size: 13, color: Color(0xFF10B981)),
+                                          const SizedBox(width: 4),
+                                          Text('ضمانت اصالت و سلامت کالا', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, color: c.textSecondary)),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Divider(height: 1, color: c.cardBorder),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Container(
+                                  height: 36,
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  decoration: BoxDecoration(
+                                    color: c.surface,
+                                    borderRadius: BorderRadius.circular(11),
+                                    border: Border.all(color: c.cardBorder),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: () => setState(() => it.qty++),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(6),
+                                          child: Icon(Icons.add_rounded, size: 18, color: Color(0xFFFF6B00)),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                                        child: Text(faFormatInt(it.qty), style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                                      ),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: () => setState(() {
+                                          if (it.qty > 1) {
+                                            it.qty--;
+                                          } else {
+                                            _cart.removeAt(i);
+                                          }
+                                        }),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: Icon(
+                                            it.qty > 1 ? Icons.remove_rounded : Icons.delete_outline_rounded,
+                                            size: 18,
+                                            color: c.danger,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Spacer(),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    if (it.qty > 1)
+                                      Text(
+                                        'واحد: ${faFormatInt(it.price)} ت',
+                                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, color: c.textSecondary),
+                                      ),
+                                    Text(
+                                      '${faFormatInt(it.lineTotal)} تومان',
+                                      style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13.8, fontWeight: FontWeight.w900, color: Color(0xFFFF6B00)),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
                           ],
                         ),
-                      );
+                      ).animate(delay: Duration(milliseconds: i * 50)).fadeIn(duration: 240.ms).slideX(begin: 0.04, end: 0);
                     }),
                     const SizedBox(height: 6),
                     Container(
@@ -2003,38 +2274,144 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
         ).animate(delay: 50.ms).fadeIn(duration: 240.ms).slideY(begin: 0.03, end: 0),
         const SizedBox(height: 14),
-        // Recent Orders list with tracking code
+        // Recent Orders list with live 4-stage visual tracker & copyable tracking code
         if (_orders.isNotEmpty) ...[
-          Text('آخرین سفارش‌ها', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+          Row(
+            children: [
+              const Icon(Icons.receipt_long_rounded, size: 17, color: Color(0xFFFF6B00)),
+              const SizedBox(width: 6),
+              Text('آخرین سفارش‌ها و وضعیت ارسال', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.4, fontWeight: FontWeight.w900, color: c.textPrimary)),
+            ],
+          ),
           const SizedBox(height: 8),
-          ..._orders.take(10).map((o) => Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+          ..._orders.take(10).toList().asMap().entries.map((entry) {
+            final idx = entry.key;
+            final o = entry.value;
+            final st = '${o['status'] ?? 'pending_review'}';
+            final stageIdx = switch (st) {
+              'delivered' || 'active' => 3,
+              'shipped' => 2,
+              'preparing' => 1,
+              'cancelled' || 'rejected' || 'returned' => -1,
+              _ => 0,
+            };
+            final (String stLabel, Color stColor) = switch (st) {
+              'delivered' || 'active' => ('تحویل‌شده', const Color(0xFF10B981)),
+              'shipped' => ('ارسال‌شده', const Color(0xFF0EA5E9)),
+              'preparing' => ('در حال آماده‌سازی', const Color(0xFF8B5CF6)),
+              'cancelled' || 'rejected' => ('رد / لغو شده', const Color(0xFFEF4444)),
+              'returned' => ('مرجوعی', const Color(0xFFF59E0B)),
+              _ => ('در انتظار تأیید رسید', const Color(0xFFF59E0B)),
+            };
+            final tracking = '${o['tracking_code'] ?? ''}'.trim();
+            final rejectReason = '${o['reject_reason'] ?? ''}'.trim();
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: stColor.withValues(alpha: 0.35), width: 1.2),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? 0.16 : 0.04), blurRadius: 10, offset: const Offset(0, 4))],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text('${o['code'] ?? '#${o['id']}'}', style: const TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFFF6B00))),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: stColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+                        child: Text(stLabel, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, fontWeight: FontWeight.w900, color: stColor)),
+                      ),
+                      const Spacer(),
+                      Text('${faFormatInt(int.tryParse('${o['total'] ?? o['price'] ?? 0}') ?? 0)} ت', style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    '${o['shipping_label'] ?? o['title'] ?? 'سفارش کارا پی'}${('${o['created_jalali'] ?? ''}'.isNotEmpty) ? ' • ${o['created_jalali']}' : ''}',
+                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, color: c.textSecondary),
+                  ),
+                  if (stageIdx >= 0) ...[
+                    const SizedBox(height: 10),
                     Row(
                       children: [
-                        Text('${o['code'] ?? '#${o['id']}'}', style: const TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFFF6B00))),
-                        const Spacer(),
-                        Text('${faFormatInt(int.tryParse('${o['total'] ?? o['price'] ?? 0}') ?? 0)} تومان', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                        for (int s = 0; s < 4; s++) ...[
+                          Expanded(
+                            child: Column(
+                              children: [
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 280),
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: s <= stageIdx ? stColor : (c.isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  const ['تأیید رسید', 'آماده‌سازی', 'ارسال', 'تحویل'][s],
+                                  style: TextStyle(
+                                    fontFamily: 'Shabnam',
+                                    fontSize: 8.8,
+                                    fontWeight: s <= stageIdx ? FontWeight.w900 : FontWeight.w600,
+                                    color: s <= stageIdx ? stColor : c.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (s < 3) const SizedBox(width: 5),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text('${o['shipping_label'] ?? o['title'] ?? 'سفارش کارا پی'}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary)),
-                    if ('${o['tracking_code'] ?? ''}'.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text('کد رهگیری پست/تیپاکس: ${o['tracking_code']}', style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
-                    ],
                   ],
-                ),
-              )),
+                  if (tracking.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: tracking));
+                        karaToast(context, 'کد رهگیری کپی شد.');
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.qr_code_rounded, size: 15, color: Color(0xFF10B981)),
+                            const SizedBox(width: 6),
+                            Expanded(child: Text('کد رهگیری: $tracking', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: Color(0xFF059669)))),
+                            const Icon(Icons.copy_rounded, size: 14, color: Color(0xFF10B981)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (rejectReason.isNotEmpty && stageIdx < 0) ...[
+                    const SizedBox(height: 8),
+                    Text('دلیل رد / لغو: $rejectReason', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
+                  ],
+                ],
+              ),
+            ).animate(delay: Duration(milliseconds: idx * 45)).fadeIn(duration: 240.ms).slideY(begin: 0.04, end: 0);
+          }),
           const SizedBox(height: 6),
         ],
         // Quick menu rows (clean, rich, zero duplicates)
         Container(
-          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.cardBorder)),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: c.cardBorder),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: c.isDark ? 0.18 : 0.04), blurRadius: 12, offset: const Offset(0, 4))],
+          ),
           child: Column(
             children: [
               _menuRow(c, Icons.location_on_rounded, 'دفترچه آدرس‌های من', const Color(0xFFFF6B00), () {
@@ -2056,7 +2433,7 @@ class _ShopScreenState extends State<ShopScreen> {
               _menuRow(c, Icons.support_agent_rounded, 'پشتیبانی و پیگیری مرسوله', const Color(0xFF4F46E5), () => _switchTab(3)),
             ],
           ),
-        ),
+        ).animate(delay: 90.ms).fadeIn(duration: 260.ms).slideY(begin: 0.04, end: 0),
       ],
     );
   }

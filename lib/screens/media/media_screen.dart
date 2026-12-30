@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -36,6 +37,7 @@ class _MediaScreenState extends State<MediaScreen> {
   int _globalExpiresAt = 0;
   bool _expiredNoticeShown = false;
   Timer? _subTimer;
+  final ValueNotifier<int> _subTick = ValueNotifier<int>(0);
   String? _activeVideoId;
   int _walletBalance = 0;
   List<String> _methods = [];
@@ -65,7 +67,11 @@ class _MediaScreenState extends State<MediaScreen> {
         setState(() => _hasSub = false);
         _showExpiredDialog();
       } else {
-        setState(() {});
+        // Update ONLY the VIP banner countdown — never rebuild the whole MediaScreen / video player!
+        final rem = _globalExpiresAt - nowSec;
+        if (rem < 86400 || nowSec % 30 == 0) {
+          _subTick.value = nowSec;
+        }
       }
     });
   }
@@ -73,6 +79,7 @@ class _MediaScreenState extends State<MediaScreen> {
   @override
   void dispose() {
     _subTimer?.cancel();
+    _subTick.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -1604,22 +1611,30 @@ class _MediaScreenState extends State<MediaScreen> {
               ),
 
               if (_hasSub && !_globalFree)
-                _VipMediaBanner(
-                  active: true,
-                  title: _daysLeft() == 0 && _globalExpiresAt > 0
-                      ? 'کمتر از یک روز تا پایان اشتراک!'
-                      : (_daysLeft() <= 7 && _globalExpiresAt > 0
-                          ? 'اشتراک ویژه رو به پایان است'
-                          : 'اشتراک ویژه مولتی‌مدیا فعال است'),
-                  subtitle: _remainingLabel(),
-                  buttonLabel: _plans.isNotEmpty ? 'مدیریت و تمدید اشتراک' : '',
-                  daysLeft: _daysLeft(),
-                  expiresAt: _globalExpiresAt,
-                  onTap: _plans.isNotEmpty ? _openPlansSheet : null,
+                ValueListenableBuilder<int>(
+                  valueListenable: _subTick,
+                  builder: (_, __, ___) {
+                    final dLeft = _daysLeft();
+                    return _VipMediaBanner(
+                      active: true,
+                      pauseFx: _activeVideoId != null,
+                      title: dLeft == 0 && _globalExpiresAt > 0
+                          ? 'کمتر از یک روز تا پایان اشتراک!'
+                          : (dLeft <= 7 && _globalExpiresAt > 0
+                              ? 'اشتراک ویژه رو به پایان است'
+                              : 'اشتراک ویژه مولتی‌مدیا فعال است'),
+                      subtitle: _remainingLabel(),
+                      buttonLabel: _plans.isNotEmpty ? 'مدیریت و تمدید اشتراک' : '',
+                      daysLeft: dLeft,
+                      expiresAt: _globalExpiresAt,
+                      onTap: _plans.isNotEmpty ? _openPlansSheet : null,
+                    );
+                  },
                 )
               else if (!_hasSub && (_plans.isNotEmpty || _monthlyPrice > 0))
                 _VipMediaBanner(
                   active: false,
+                  pauseFx: _activeVideoId != null,
                   title: 'اشتراک ویژه مولتی‌مدیا',
                   subtitle: _plans.isNotEmpty
                       ? '${faFormatInt(_plans.length)} پلن متنوع • دسترسی کامل و فعال‌سازی آنی'
@@ -1754,45 +1769,117 @@ class _MediaScreenState extends State<MediaScreen> {
         : _catTitle('${it['category_id']}');
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
       decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: c.cardBorder),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: _activeVideoId == id ? _igPink.withValues(alpha: 0.45) : c.cardBorder,
+          width: _activeVideoId == id ? 1.35 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (_activeVideoId == id ? _igPink : Colors.black)
+                .withValues(alpha: _activeVideoId == id ? 0.14 : (c.isDark ? 0.24 : 0.05)),
+            blurRadius: _activeVideoId == id ? 18 : 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Post header (Instagram style)
+          // Post header (Framed & crisp)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
             child: Row(
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: _igGrad)),
-                  child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                  width: 40,
+                  height: 40,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(colors: _igGrad, begin: Alignment.topRight, end: Alignment.bottomLeft),
+                    boxShadow: [BoxShadow(color: _igPink.withValues(alpha: 0.26), blurRadius: 8, offset: const Offset(0, 2))],
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: c.card,
+                    ),
+                    child: Container(
+                      margin: const EdgeInsets.all(1.5),
+                      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: _igGrad)),
+                      child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 19),
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${it['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
-                      Text(subHeader, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: seasonHit != null ? const Color(0xFF7C3AED) : c.textSecondary, fontWeight: seasonHit != null ? FontWeight.w800 : FontWeight.w500)),
+                      Text(
+                        '${it['title'] ?? ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.4, fontWeight: FontWeight.w900, color: c.textPrimary),
+                      ),
+                      const SizedBox(height: 3),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: (seasonHit != null ? const Color(0xFF7C3AED) : c.textSecondary).withValues(alpha: c.isDark ? 0.16 : 0.09),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: (seasonHit != null ? const Color(0xFF7C3AED) : c.cardBorder).withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Text(
+                          subHeader,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Shabnam',
+                            fontSize: 9.8,
+                            color: seasonHit != null ? const Color(0xFF7C3AED) : c.textSecondary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
                   decoration: BoxDecoration(
-                    color: (free ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.14),
+                    color: (free ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: c.isDark ? 0.18 : 0.12),
                     borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: (free ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.45),
+                    ),
                   ),
-                  child: Text(
-                    free ? 'رایگان' : 'VIP',
-                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, fontWeight: FontWeight.w800, color: free ? const Color(0xFF10B981) : const Color(0xFFD97706)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        free ? Icons.check_circle_rounded : Icons.workspace_premium_rounded,
+                        size: 12.5,
+                        color: free ? const Color(0xFF10B981) : const Color(0xFFD97706),
+                      ),
+                      const SizedBox(width: 3.5),
+                      Text(
+                        free ? 'رایگان' : 'VIP',
+                        style: TextStyle(
+                          fontFamily: 'Shabnam',
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: free ? const Color(0xFF059669) : const Color(0xFFD97706),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -1801,97 +1888,223 @@ class _MediaScreenState extends State<MediaScreen> {
 
           // Inline In-App Video Player Area
           if (_activeVideoId == id && (free || _hasSub))
-            _InlineMediaVideoPlayer(
-              key: ValueKey('inline_video_$id'),
-              url: _resolveUrl('${it['url'] ?? ''}'),
-              title: '${it['title'] ?? ''}',
-              thumbUrl: thumb,
-              onClose: () => setState(() => _activeVideoId = null),
+            ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(14)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: _InlineMediaVideoPlayer(
+                    key: ValueKey('inline_video_$id'),
+                    url: _resolveUrl('${it['url'] ?? ''}'),
+                    title: '${it['title'] ?? ''}',
+                    thumbUrl: thumb,
+                    onClose: () => setState(() => _activeVideoId = null),
+                  ),
+                ),
+              ),
             )
           else
-            GestureDetector(
-              onTap: () => _openVideo(it),
-              child: Container(
-                height: 215,
-                color: const Color(0xFF0F172A),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (thumb.isNotEmpty)
-                      Image.network(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                    Container(color: Colors.black.withValues(alpha: 0.25)),
-                    Center(
-                      child: Container(
-                        width: 62,
-                        height: 62,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(colors: _igGrad),
-                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 16)],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: GestureDetector(
+                  onTap: () => _openVideo(it),
+                  child: Container(
+                    height: 216,
+                    color: const Color(0xFF0B1120),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (thumb.isNotEmpty)
+                          Image.network(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.14),
+                                Colors.black.withValues(alpha: 0.34),
+                                Colors.black.withValues(alpha: 0.56),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          (!free && !_hasSub) ? Icons.lock_rounded : Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 34,
+                        Center(
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(colors: _igGrad, begin: Alignment.topRight, end: Alignment.bottomLeft),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.65), width: 2),
+                              boxShadow: [
+                                BoxShadow(color: _igPink.withValues(alpha: 0.4), blurRadius: 18, offset: const Offset(0, 5)),
+                                BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 10),
+                              ],
+                            ),
+                            child: Icon(
+                              (!free && !_hasSub) ? Icons.lock_rounded : Icons.play_arrow_rounded,
+                              color: Colors.white,
+                              size: 34,
+                            ),
+                          ),
                         ),
-                      ),
+                        if (!free && !_hasSub)
+                          Positioned(
+                            top: 10,
+                            right: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.68),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.6)),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.lock_rounded, color: Color(0xFFFBBF24), size: 12),
+                                  SizedBox(width: 4),
+                                  Text('نیازمند اشتراک ویژه', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.6, fontWeight: FontWeight.w800)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (duration.isNotEmpty)
+                          Positioned(
+                            bottom: 10,
+                            left: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.schedule_rounded, color: Colors.white70, size: 11.5),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    duration,
+                                    textDirection: TextDirection.ltr,
+                                    style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 10.2, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                    if (duration.isNotEmpty)
-                      Positioned(
-                        bottom: 10,
-                        left: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(7)),
-                          child: Text(duration, style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),
 
-          // Action Bar (Like / Share / Bookmark)
+          // Action Bar (Framed icon pills)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             child: Row(
               children: [
-                IconButton(
-                  onPressed: () {
+                _actionChip(
+                  c,
+                  icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  label: liked ? 'پسندیدید' : 'پسندیدن',
+                  active: liked,
+                  activeColor: const Color(0xFFEF4444),
+                  onTap: () {
                     HapticFeedback.lightImpact();
                     setState(() => liked ? _liked.remove(id) : _liked.add(id));
                   },
-                  icon: Icon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: liked ? const Color(0xFFEF4444) : c.textPrimary),
                 ),
-                IconButton(
-                  onPressed: () {
+                const SizedBox(width: 8),
+                _actionChip(
+                  c,
+                  icon: Icons.share_outlined,
+                  label: 'اشتراک',
+                  active: false,
+                  activeColor: _igPink,
+                  onTap: () {
                     Clipboard.setData(ClipboardData(text: _resolveUrl('${it['url'] ?? ''}')));
                     karaToast(context, 'لینک ویدیو کپی شد.');
                   },
-                  icon: Icon(Icons.share_outlined, color: c.textPrimary),
                 ),
                 const Spacer(),
-                IconButton(
-                  onPressed: () {
+                _actionChip(
+                  c,
+                  icon: saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                  label: saved ? 'ذخیره شد' : 'ذخیره',
+                  active: saved,
+                  activeColor: _igPink,
+                  onTap: () {
                     HapticFeedback.lightImpact();
                     setState(() => saved ? _saved.remove(id) : _saved.add(id));
                   },
-                  icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: saved ? _igPink : c.textPrimary),
                 ),
               ],
             ),
           ),
 
-          // Caption
+          // Framed Caption
           if (caption.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            Container(
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: c.cardBorder),
+              ),
               child: Text(
                 caption,
-                style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, height: 1.55, color: c.textPrimary),
+                style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, height: 1.6, color: c.textPrimary),
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _actionChip(
+    KaraColors c, {
+    required IconData icon,
+    required String label,
+    required bool active,
+    required Color activeColor,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: active ? activeColor.withValues(alpha: c.isDark ? 0.18 : 0.10) : c.surface,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: active ? activeColor.withValues(alpha: 0.45) : c.cardBorder,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: active ? activeColor : c.textSecondary),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Shabnam',
+                fontSize: 10.2,
+                fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                color: active ? activeColor : c.textPrimary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2094,106 +2307,178 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                     if (val.isBuffering && !val.isCompleted)
                       Center(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.65),
-                            borderRadius: BorderRadius.circular(20),
+                            color: Colors.black.withValues(alpha: 0.78),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16)],
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFFE1306C))),
-                              SizedBox(width: 8),
-                              Text('در حال بافر...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11)),
+                              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.3, color: Color(0xFFE1306C))),
+                              SizedBox(width: 10),
+                              Text('در حال بارگذاری ادامه ویدیو...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.4, fontWeight: FontWeight.w800)),
                             ],
                           ),
                         ),
                       ),
                     Positioned(
                       top: 8,
-                      right: 8,
-                      left: 8,
-                      child: Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
-                          ),
-                          Expanded(
-                            child: Text(
-                              widget.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 18,
-                      left: 16,
-                      right: 16,
+                      right: 10,
+                      left: 10,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.70),
+                          color: Colors.black.withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white12),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
                         ),
                         child: Row(
                           children: [
-                            IconButton(
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              icon: Icon(val.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 26),
-                              onPressed: () {
-                                val.isPlaying ? ctrl.pause() : ctrl.play();
-                              },
-                            ),
-                            const SizedBox(width: 8),
                             Expanded(
-                              child: Stack(
-                                alignment: Alignment.centerLeft,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(2),
-                                      child: LinearProgressIndicator(
-                                        value: bufFrac,
-                                        minHeight: 3,
-                                        backgroundColor: Colors.white12,
-                                        valueColor: const AlwaysStoppedAnimation<Color>(Colors.white38),
-                                      ),
-                                    ),
-                                  ),
-                                  SliderTheme(
-                                    data: SliderTheme.of(ctx).copyWith(
-                                      trackHeight: 3,
-                                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                                      activeTrackColor: const Color(0xFFE1306C),
-                                      inactiveTrackColor: Colors.transparent,
-                                    ),
-                                    child: Slider(
-                                      value: posMs,
-                                      max: durMs,
-                                      activeColor: const Color(0xFFE1306C),
-                                      inactiveColor: Colors.transparent,
-                                      onChanged: (v) => setFs(() => fsScrub = v),
-                                      onChangeEnd: (v) {
-                                        fsScrub = null;
-                                        ctrl.seekTo(Duration(milliseconds: v.round()));
-                                      },
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                widget.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.8, fontWeight: FontWeight.w900),
                               ),
                             ),
-                            Text(
-                              '${_fmt(Duration(milliseconds: posMs.round()))} / ${_fmt(val.duration)}',
-                              textDirection: TextDirection.ltr,
-                              style: const TextStyle(fontFamily: 'Poppins', color: Colors.white70, fontSize: 10),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981).withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
+                              ),
+                              child: const Text('کیفیت اصلی', style: TextStyle(fontFamily: 'Shabnam', color: Color(0xFF6EE7B7), fontSize: 9.2, fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: () => Navigator.pop(ctx),
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                                child: const Icon(Icons.close_rounded, color: Colors.white, size: 19),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 16,
+                      left: 14,
+                      right: 14,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(99),
+                                    child: LinearProgressIndicator(
+                                      value: bufFrac,
+                                      minHeight: 3.5,
+                                      backgroundColor: Colors.white12,
+                                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.white38),
+                                    ),
+                                  ),
+                                ),
+                                SliderTheme(
+                                  data: SliderTheme.of(ctx).copyWith(
+                                    trackHeight: 3.5,
+                                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+                                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                                    activeTrackColor: const Color(0xFFE1306C),
+                                    inactiveTrackColor: Colors.transparent,
+                                  ),
+                                  child: Slider(
+                                    value: posMs,
+                                    max: durMs,
+                                    activeColor: const Color(0xFFE1306C),
+                                    inactiveColor: Colors.transparent,
+                                    onChanged: (v) => setFs(() => fsScrub = v),
+                                    onChangeEnd: (v) {
+                                      fsScrub = null;
+                                      ctrl.seekTo(Duration(milliseconds: v.round()));
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              children: [
+                                GestureDetector(
+                                  onTap: () => val.isPlaying ? ctrl.pause() : ctrl.play(),
+                                  child: Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE1306C),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(val.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                GestureDetector(
+                                  onTap: () => _seekBy(-10),
+                                  child: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 21),
+                                ),
+                                const SizedBox(width: 6),
+                                GestureDetector(
+                                  onTap: () => _seekBy(10),
+                                  child: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 21),
+                                ),
+                                const SizedBox(width: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '${_fmt(Duration(milliseconds: posMs.round()))} / ${_fmt(val.duration)}',
+                                    textDirection: TextDirection.ltr,
+                                    style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 10.2, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                                const Spacer(),
+                                GestureDetector(
+                                  onTap: _cycleSpeed,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                                    decoration: BoxDecoration(
+                                      color: _speed == 1.0 ? Colors.white12 : const Color(0xFFE1306C),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: Colors.white24),
+                                    ),
+                                    child: Text(
+                                      '${_speed == _speed.roundToDouble() ? _speed.toInt() : _speed}x',
+                                      textDirection: TextDirection.ltr,
+                                      style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 9.8, fontWeight: FontWeight.w800),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -2215,11 +2500,11 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
   Widget build(BuildContext context) {
     final ctrl = _ctrl;
     final ratio = (ctrl != null && _ready && ctrl.value.aspectRatio > 0)
-        ? ctrl.value.aspectRatio.clamp(0.75, 2.2)
+        ? ctrl.value.aspectRatio.clamp(0.56, 2.2)
         : 16 / 9;
 
     return Container(
-      color: Colors.black,
+      color: const Color(0xFF090D16),
       child: AspectRatio(
         aspectRatio: ratio,
         child: GestureDetector(
@@ -2245,6 +2530,30 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
           child: Stack(
             fit: StackFit.expand,
             children: [
+              // Ambient blurred backdrop (eliminates harsh pure-black pillarbox bars!)
+              if (widget.thumbUrl.isNotEmpty)
+                Positioned.fill(
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: Opacity(
+                      opacity: 0.42,
+                      child: Image.network(widget.thumbUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    ),
+                  ),
+                )
+              else
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: [Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF090D16)],
+                      ),
+                    ),
+                  ),
+                ),
+
               // Isolated VideoPlayer surface — never rebuilt by position ticks!
               if (_ready && ctrl != null)
                 RepaintBoundary(
@@ -2260,40 +2569,78 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
 
               if (!_ready && !_error)
                 Container(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  child: const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 2.6, color: Color(0xFFE1306C))),
-                        SizedBox(height: 8),
-                        Text('در حال اتصال و آماده‌سازی پخش روان...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.8, fontWeight: FontWeight.w700)),
-                      ],
+                  color: Colors.black.withValues(alpha: 0.38),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16)],
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFFE1306C))),
+                          SizedBox(width: 11),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('در حال آماده‌سازی پخش', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 11.6, fontWeight: FontWeight.w900)),
+                              SizedBox(height: 1),
+                              Text('کیفیت اصلی بدون افت', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white70, fontSize: 9.8, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
 
               if (_error)
                 Container(
-                  color: const Color(0xFF0F172A),
+                  color: const Color(0xFF0B1120).withValues(alpha: 0.92),
                   padding: const EdgeInsets.all(16),
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.wifi_off_rounded, color: Color(0xFFF87171), size: 34),
-                        const SizedBox(height: 8),
-                        const Text('ارتباط پخش ویدیو قطع شد', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
-                        const Text('با تلاش مجدد از ادامه ویدیو پخش می‌شود', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.4)),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => _initPlayer(fallback: _usedFallback),
-                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white30)),
-                          icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: const Text('ادامه پخش', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11)),
-                        ),
-                      ],
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF131C31),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444).withValues(alpha: 0.16),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.wifi_off_rounded, color: Color(0xFFF87171), size: 22),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text('ارتباط پخش ویدیو قطع شد', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.2, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 3),
+                          const Text('با تلاش مجدد از ادامه ویدیو پخش می‌شود', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.2)),
+                          const SizedBox(height: 11),
+                          FilledButton.icon(
+                            onPressed: () => _initPlayer(fallback: _usedFallback),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFE1306C),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                            ),
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('ادامه پخش', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -2304,14 +2651,25 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white24),
+                      color: Colors.black.withValues(alpha: 0.78),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
                     ),
-                    child: Text(
-                      _skipBadge!,
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _skipBadge!.startsWith('+') ? Icons.fast_forward_rounded : Icons.fast_rewind_rounded,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _skipBadge!,
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -2328,38 +2686,105 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                     return Stack(
                       fit: StackFit.expand,
                       children: [
-                        // Smart buffering indicator (only visible when genuinely stalling)
+                        // Smart buffering indicator (framed pill card)
                         if (val.isBuffering && !val.isCompleted)
                           IgnorePointer(
                             child: Center(
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.68),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: Colors.white12),
+                                  color: Colors.black.withValues(alpha: 0.78),
+                                  borderRadius: BorderRadius.circular(15),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 12)],
                                 ),
                                 child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2.1, color: Color(0xFFE1306C))),
+                                    SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFFE1306C))),
                                     SizedBox(width: 8),
-                                    Text('در حال بافر...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.6, fontWeight: FontWeight.w700)),
+                                    Text('در حال بارگذاری...', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.8, fontWeight: FontWeight.w800)),
                                   ],
                                 ),
                               ),
                             ),
                           ),
-                        // Auto-hiding controls overlay
+                        // Auto-hiding cinema controls overlay
                         IgnorePointer(
                           ignoring: !showOverlay,
                           child: AnimatedOpacity(
                             opacity: showOverlay ? 1.0 : 0.0,
-                            duration: const Duration(milliseconds: 220),
+                            duration: const Duration(milliseconds: 200),
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                Container(color: Colors.black.withValues(alpha: 0.24)),
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.black.withValues(alpha: 0.45),
+                                        Colors.black.withValues(alpha: 0.14),
+                                        Colors.black.withValues(alpha: 0.58),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                // Top bar: framed title pill + HD badge + close
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  left: 8,
+                                  child: Row(
+                                    children: [
+                                      Flexible(
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.62),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 6,
+                                                height: 6,
+                                                decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Flexible(
+                                                child: Text(
+                                                  widget.title,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 10.6, fontWeight: FontWeight.w800),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      if (widget.onClose != null)
+                                        GestureDetector(
+                                          onTap: widget.onClose,
+                                          child: Container(
+                                            width: 30,
+                                            height: 30,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: Colors.black.withValues(alpha: 0.68),
+                                              border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+                                            ),
+                                            child: const Icon(Icons.close_rounded, color: Colors.white, size: 17),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                                 // Center controls (-10s | Play/Pause | +10s)
                                 if (!(val.isBuffering && !val.isCompleted))
                                   Center(
@@ -2373,8 +2798,8 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                                             height: 40,
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              color: Colors.black.withValues(alpha: 0.48),
-                                              border: Border.all(color: Colors.white24),
+                                              color: Colors.black.withValues(alpha: 0.56),
+                                              border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
                                             ),
                                             child: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 22),
                                           ),
@@ -2396,8 +2821,9 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                                             height: 56,
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              color: Colors.black.withValues(alpha: 0.58),
-                                              border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 1.4),
+                                              gradient: const LinearGradient(colors: [Color(0xFF833AB4), Color(0xFFE1306C)]),
+                                              border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1.6),
+                                              boxShadow: [BoxShadow(color: const Color(0xFFE1306C).withValues(alpha: 0.42), blurRadius: 16)],
                                             ),
                                             child: Icon(
                                               val.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
@@ -2414,8 +2840,8 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                                             height: 40,
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              color: Colors.black.withValues(alpha: 0.48),
-                                              border: Border.all(color: Colors.white24),
+                                              color: Colors.black.withValues(alpha: 0.56),
+                                              border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
                                             ),
                                             child: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 22),
                                           ),
@@ -2423,41 +2849,33 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                                       ],
                                     ),
                                   ),
-                                // Bottom Controls Bar with buffered track & debounced seek
+                                // Bottom 2-Row Cinema Controls Bar (uncluttered on narrow phones!)
                                 Positioned(
                                   left: 8,
                                   right: 8,
                                   bottom: 8,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                    padding: const EdgeInsets.fromLTRB(9, 2, 9, 6),
                                     decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.72),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                                      color: Colors.black.withValues(alpha: 0.78),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
                                     ),
-                                    child: Row(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        GestureDetector(
-                                          onTap: () {
-                                            _muted = !_muted;
-                                            ctrl.setVolume(_muted ? 0 : 1);
-                                            setState(() {});
-                                            _scheduleAutoHide();
-                                          },
-                                          child: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 18.5),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Expanded(
+                                        SizedBox(
+                                          height: 22,
                                           child: Stack(
                                             alignment: Alignment.centerLeft,
                                             children: [
                                               Padding(
-                                                padding: const EdgeInsets.symmetric(horizontal: 9),
+                                                padding: const EdgeInsets.symmetric(horizontal: 10),
                                                 child: ClipRRect(
-                                                  borderRadius: BorderRadius.circular(2),
+                                                  borderRadius: BorderRadius.circular(99),
                                                   child: LinearProgressIndicator(
                                                     value: bufFrac,
-                                                    minHeight: 2.8,
+                                                    minHeight: 3,
                                                     backgroundColor: Colors.white12,
                                                     valueColor: const AlwaysStoppedAnimation<Color>(Colors.white38),
                                                   ),
@@ -2465,8 +2883,8 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                                               ),
                                               SliderTheme(
                                                 data: SliderTheme.of(context).copyWith(
-                                                  trackHeight: 2.8,
-                                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                                                  trackHeight: 3,
+                                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.8),
                                                   overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
                                                   activeTrackColor: const Color(0xFFE1306C),
                                                   inactiveTrackColor: Colors.transparent,
@@ -2476,12 +2894,8 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                                                   max: durMs,
                                                   activeColor: const Color(0xFFE1306C),
                                                   inactiveColor: Colors.transparent,
-                                                  onChangeStart: (_) {
-                                                    _hideTimer?.cancel();
-                                                  },
-                                                  onChanged: (v) {
-                                                    setState(() => _scrubMs = v);
-                                                  },
+                                                  onChangeStart: (_) => _hideTimer?.cancel(),
+                                                  onChanged: (v) => setState(() => _scrubMs = v),
                                                   onChangeEnd: (v) {
                                                     _scrubMs = null;
                                                     ctrl.seekTo(Duration(milliseconds: v.round()));
@@ -2492,54 +2906,74 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                                             ],
                                           ),
                                         ),
-                                        Text(
-                                          '${_fmt(Duration(milliseconds: posMs.round()))} / ${_fmt(val.duration)}',
-                                          textDirection: TextDirection.ltr,
-                                          style: const TextStyle(fontFamily: 'Poppins', color: Colors.white70, fontSize: 8.9, fontWeight: FontWeight.w600),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        GestureDetector(
-                                          onTap: _cycleSpeed,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: _speed == 1.0 ? Colors.white12 : const Color(0xFFE1306C),
-                                              borderRadius: BorderRadius.circular(6),
+                                        Row(
+                                          children: [
+                                            GestureDetector(
+                                              onTap: () {
+                                                _muted = !_muted;
+                                                ctrl.setVolume(_muted ? 0 : 1);
+                                                setState(() {});
+                                                _scheduleAutoHide();
+                                              },
+                                              child: Container(
+                                                width: 26,
+                                                height: 26,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white.withValues(alpha: 0.12),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                ),
+                                                child: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 16),
+                                              ),
                                             ),
-                                            child: Text(
-                                              '${_speed == _speed.roundToDouble() ? _speed.toInt() : _speed}x',
-                                              textDirection: TextDirection.ltr,
-                                              style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 8.8, fontWeight: FontWeight.w800),
+                                            const SizedBox(width: 7),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withValues(alpha: 0.10),
+                                                borderRadius: BorderRadius.circular(7),
+                                              ),
+                                              child: Text(
+                                                '${_fmt(Duration(milliseconds: posMs.round()))} / ${_fmt(val.duration)}',
+                                                textDirection: TextDirection.ltr,
+                                                style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 9.4, fontWeight: FontWeight.w600),
+                                              ),
                                             ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 5),
-                                        GestureDetector(
-                                          onTap: _openFullscreen,
-                                          child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 19.5),
+                                            const Spacer(),
+                                            GestureDetector(
+                                              onTap: _cycleSpeed,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                                decoration: BoxDecoration(
+                                                  color: _speed == 1.0 ? Colors.white12 : const Color(0xFFE1306C),
+                                                  borderRadius: BorderRadius.circular(7),
+                                                  border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                                                ),
+                                                child: Text(
+                                                  '${_speed == _speed.roundToDouble() ? _speed.toInt() : _speed}x',
+                                                  textDirection: TextDirection.ltr,
+                                                  style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 9.2, fontWeight: FontWeight.w800),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            GestureDetector(
+                                              onTap: _openFullscreen,
+                                              child: Container(
+                                                width: 26,
+                                                height: 26,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white.withValues(alpha: 0.12),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                ),
+                                                child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 18),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
                                   ),
                                 ),
-                                if (widget.onClose != null)
-                                  Positioned(
-                                    top: 8,
-                                    left: 8,
-                                    child: GestureDetector(
-                                      onTap: widget.onClose,
-                                      child: Container(
-                                        width: 30,
-                                        height: 30,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: Colors.black.withValues(alpha: 0.6),
-                                          border: Border.all(color: Colors.white24),
-                                        ),
-                                        child: const Icon(Icons.close_rounded, color: Colors.white, size: 17),
-                                      ),
-                                    ),
-                                  ),
                               ],
                             ),
                           ),
@@ -2573,6 +3007,7 @@ class _MediaCardDashFormatter extends TextInputFormatter {
 
 class _VipMediaBanner extends StatefulWidget {
   final bool active;
+  final bool pauseFx;
   final String title;
   final String subtitle;
   final String buttonLabel;
@@ -2582,6 +3017,7 @@ class _VipMediaBanner extends StatefulWidget {
 
   const _VipMediaBanner({
     required this.active,
+    this.pauseFx = false,
     required this.title,
     required this.subtitle,
     required this.buttonLabel,
@@ -2600,7 +3036,20 @@ class _VipMediaBannerState extends State<_VipMediaBanner> with SingleTickerProvi
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))..repeat();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 3400));
+    if (!widget.pauseFx) _ctrl.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _VipMediaBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.pauseFx != oldWidget.pauseFx) {
+      if (widget.pauseFx) {
+        _ctrl.stop();
+      } else {
+        _ctrl.repeat();
+      }
+    }
   }
 
   @override
@@ -2625,7 +3074,8 @@ class _VipMediaBannerState extends State<_VipMediaBanner> with SingleTickerProvi
         ? (isUrgent ? const Color(0xFF991B1B) : (isWarn ? const Color(0xFF92400E) : const Color(0xFF065F46)))
         : const Color(0xFF7E22CE);
 
-    return AnimatedBuilder(
+    return RepaintBoundary(
+      child: AnimatedBuilder(
       animation: _ctrl,
       builder: (context, _) {
         final t = _ctrl.value;
@@ -2839,6 +3289,7 @@ class _VipMediaBannerState extends State<_VipMediaBanner> with SingleTickerProvi
           ),
         );
       },
+      ),
     );
   }
 }

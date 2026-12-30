@@ -344,13 +344,19 @@ class _AdminShellState extends State<_AdminShell> {
 
   int? _tabForAlertKind(String kind) {
     final k = kind.toLowerCase();
-    if (k.contains('order') || k.contains('cancel') || k.contains('renew')) return 16; // سفارش‌ها
-    if (k.contains('receipt') || k.contains('pay') || k.contains('invoice') || k.contains('deposit')) return 15; // بخش مالی
+    // Specific modules FIRST so substrings like 'order' or 'ad' never misroute!
+    if (k.contains('banner_ad') || k.contains('banner') || k.contains('promo')) return 18; // بنرهای صفحه اصلی
+    if (k.contains('karapay') || k.contains('shop') || k.contains('store') || k.contains('product')) return 11; // کارا پی
+    if (k.contains('virtual')) return 19; // محصولات مجازی
+    if (k.contains('media') || k.contains('video')) return 14; // مولتی‌مدیا
+    if (k.contains('intel') || k.contains('report_info')) return 21; // گزارش اطلاعاتی
+    if (k.contains('discount') || k.contains('coupon')) return 22; // کدهای تخفیف
+    if (k.contains('book') || k.contains('stay') || k.contains('reserv') || k.contains('hotel')) return 6; // اقامتگاه‌ها
+    if (k.contains('ad_') || k == 'ad' || k.contains('classified') || k.contains('listing')) return 4; // آگهی‌ها
     if (k.contains('ticket') || k.contains('support')) return 3; // تیکت‌ها
+    if (k.contains('receipt') || k.contains('card_payment') || k.contains('topup') || k.contains('pay') || k.contains('invoice') || k.contains('deposit')) return 15; // بخش مالی
+    if (k.contains('order') || k.contains('cancel') || k.contains('renew')) return 16; // سفارش‌ها (VPN)
     if (k.contains('user') || k.contains('signup') || k.contains('register')) return 1; // کاربران
-    if (k.contains('ad') || k.contains('classified') || k.contains('listing')) return 4; // آگهی‌ها
-    if (k.contains('book') || k.contains('stay') || k.contains('reserv')) return 6; // رزروها
-    if (k.contains('shop') || k.contains('store') || k.contains('product')) return 11; // فروشگاه من
     return null;
   }
 
@@ -384,20 +390,38 @@ class _AdminShellState extends State<_AdminShell> {
         api.get('/api/admin/stats'),
         api.get('/api/admin/orders?status=pending'),
         api.get('/api/admin/alerts?after_id=0'),
+        api.get('/api/admin/banner-ads/orders').catchError((_) => <String, dynamic>{}),
+        api.get('/api/admin/shop/orders').catchError((_) => <String, dynamic>{}),
+        api.get('/api/admin/intel-reports').catchError((_) => <String, dynamic>{}),
       ]);
       if (!mounted) return;
       final stats = results[0];
       final ordersRes = results[1];
       final alertsRes = results[2];
+      final bannerAdsRes = results[3];
+      final shopOrdersRes = results[4];
+      final intelRes = results[5];
       final openTickets = int.tryParse('${stats['open_tickets'] ?? 0}') ?? 0;
       final pendingAds = int.tryParse('${stats['pending_ads'] ?? 0}') ?? 0;
       final pendingOrders = int.tryParse('${(ordersRes['counts'] is Map ? ordersRes['counts']['pending'] : 0) ?? 0}') ?? 0;
       final pendingReceipts = int.tryParse('${alertsRes['pending_receipts'] ?? 0}') ?? 0;
+      final pendingBannerAds = _list(bannerAdsRes['items'])
+          .where((o) => o['status'] == 'pending_review' || o['status'] == 'payment_review')
+          .length;
+      final pendingShopOrders = _list(shopOrdersRes['items'])
+          .where((o) => o['status'] == 'pending_review' || o['status'] == 'pending' || o['status'] == 'new')
+          .length;
+      final pendingIntel = _list(intelRes['items'])
+          .where((r) => r['status'] == 'queued' || r['status'] == 'pending' || r['status'] == 'reviewing')
+          .length;
       _currentPendingReceipts = pendingReceipts;
       setState(() {
         if (openTickets > 0 && !_seenTabs.contains(3) && _index != 3) _unreadByTab[3] = openTickets;
         if (pendingAds > 0 && !_seenTabs.contains(4) && _index != 4) _unreadByTab[4] = pendingAds;
         if (pendingOrders > 0 && !_seenTabs.contains(16) && _index != 16) _unreadByTab[16] = pendingOrders;
+        if (pendingShopOrders > 0 && !_seenTabs.contains(11) && _index != 11) _unreadByTab[11] = pendingShopOrders;
+        if (pendingBannerAds > 0 && !_seenTabs.contains(18) && _index != 18) _unreadByTab[18] = pendingBannerAds;
+        if (pendingIntel > 0 && !_seenTabs.contains(21) && _index != 21) _unreadByTab[21] = pendingIntel;
         if (pendingReceipts > _lastSeenPendingReceipts && _index != 15) {
           _unreadByTab[15] = pendingReceipts - _lastSeenPendingReceipts;
         }
@@ -12322,7 +12346,7 @@ class _HealthTabState extends State<_HealthTab> {
           _adminCenteredHeader(c: c, title: 'هسته و سرویس‌های اصلی', icon: Icons.monitor_heart_rounded, color: const Color(0xFF10B981), delayMs: 60),
           const SizedBox(height: 12),
 
-          // 2) Core Services 2-Column Grid
+          // 2) Core Services 2-Column Grid (4 balanced cards + full-width SSL card)
           GridView.count(
             crossAxisCount: 2,
             crossAxisSpacing: 10,
@@ -12335,17 +12359,21 @@ class _HealthTabState extends State<_HealthTab> {
               _serviceHealthCard(c, 'پایگاه داده', '${h['database']}' == 'up', '${faFormatInt(h['database_ms'] ?? 0)} ms', Icons.storage_rounded, const Color(0xFF6366F1), 1),
               _serviceHealthCard(c, 'حافظه Redis', '${h['redis']}' == 'up', '${faFormatInt(h['redis_ms'] ?? 0)} ms', Icons.memory_rounded, const Color(0xFFEF4444), 2),
               _serviceHealthCard(c, 'سرورهای VPS', '${h['servers_status']}' != 'down', '${faFormatInt(h['servers'] ?? 0)} سرور', Icons.dns_rounded, const Color(0xFF10B981), 3),
-              _serviceHealthCard(c, 'پردازش ویدیو (FFmpeg)', '${h['ffmpeg']}' == 'up', '${h['ffmpeg']}' == 'up' ? 'آماده' : 'نصب‌نشده', Icons.movie_filter_rounded, const Color(0xFFE11D48), 4),
-              _serviceHealthCard(
-                c,
-                'گواهی SSL دامنه',
-                h['ssl_active'] == true,
-                h['ssl_active'] == true ? 'فعال' : 'حالت IP',
-                Icons.https_rounded,
-                const Color(0xFFF59E0B),
-                5,
-              ),
             ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 92,
+            width: double.infinity,
+            child: _serviceHealthCard(
+              c,
+              'گواهی SSL دامنه',
+              h['ssl_active'] == true,
+              h['ssl_active'] == true ? 'فعال' : 'حالت IP',
+              Icons.https_rounded,
+              const Color(0xFFF59E0B),
+              4,
+            ),
           ),
 
           // 3) Server Resources Card
@@ -17964,7 +17992,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
     _active = b?['active'] != false;
     _mediaUrl = '${b?['media_url'] ?? ''}'.trim();
     _mediaType = '${b?['media_type'] ?? 'none'}'.trim();
-    _mediaFit = '${b?['media_fit'] ?? 'contain_blur'}'.trim();
+    _mediaFit = '${b?['media_fit'] ?? 'smart_cover'}'.trim();
     _mediaAnim = '${b?['media_anim'] ?? 'ken_burns'}'.trim();
     _mediaOpacity = (num.tryParse('${b?['media_opacity'] ?? 0.78}') ?? 0.78).toDouble().clamp(0.15, 1.0);
     final rawMode = '${b?['duration_mode'] ?? 'none'}'.trim().toLowerCase();
@@ -18007,7 +18035,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
           _mediaUrl = url;
           _mediaType = 'image';
           // Always auto-fit cleanly with zero cropping (full image/text visible inside banner)
-          _mediaFit = 'contain_blur';
+          _mediaFit = 'smart_cover';
           if (_mediaAnim == 'none') _mediaAnim = 'ken_burns';
         });
         karaToast(context, 'عکس بنر آپلود و روی کل کادر به‌صورت هوشمند تنظیم شد ✓');
@@ -18041,7 +18069,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
         setState(() {
           _mediaUrl = url;
           _mediaType = 'video';
-          _mediaFit = 'contain_blur';
+          _mediaFit = 'smart_cover';
         });
         karaToast(context, 'ویدیو بنر آپلود و روی پیش‌نمایش اعمال شد ✓');
       }
@@ -19642,7 +19670,7 @@ class _HomeBannerAdminCardState extends State<_HomeBannerAdminCard> with SingleT
                           KaraBannerMediaLayer(
                             url: context.read<AppProvider>().resolveMediaUrl('${b['media_url']}'),
                             mediaType: '${b['media_type'] ?? 'image'}',
-                            fitMode: '${b['media_fit'] ?? 'contain_blur'}',
+                            fitMode: '${b['media_fit'] ?? 'smart_cover'}',
                             animMode: '${b['media_anim'] ?? 'ken_burns'}',
                             opacity: (num.tryParse('${b['media_opacity'] ?? 0.78}') ?? 0.78).toDouble().clamp(0.15, 1.0),
                             progress: _anim.value,

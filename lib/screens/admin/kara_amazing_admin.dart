@@ -178,11 +178,27 @@ class _KaraAmazingAdminPanelState extends State<KaraAmazingAdminPanel> {
                       ],
                     ),
                   ),
-                  Switch(
-                    value: _enabled,
-                    activeTrackColor: Colors.white.withValues(alpha: 0.4),
-                    activeColor: Colors.white,
-                    onChanged: (v) => setState(() => _enabled = v),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Switch(
+                        value: _enabled,
+                        activeTrackColor: const Color(0xFF10B981),
+                        activeColor: Colors.white,
+                        inactiveThumbColor: Colors.white70,
+                        inactiveTrackColor: Colors.black38,
+                        onChanged: _saving
+                            ? null
+                            : (v) async {
+                                setState(() => _enabled = v);
+                                await _save();
+                              },
+                      ),
+                      Text(
+                        _enabled ? 'روشن' : 'خاموش',
+                        style: const TextStyle(fontFamily: 'Shabnam', fontSize: 9.2, fontWeight: FontWeight.w900, color: Colors.white),
+                      ),
+                    ],
                   ),
                 ],
               ),

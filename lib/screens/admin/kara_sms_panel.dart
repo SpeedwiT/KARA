@@ -9,6 +9,7 @@ import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
 import '../../widgets/kara_banner_fx.dart';
 import '../../widgets/kara_kit.dart';
+import 'kara_push_guide_card.dart';
 
 /// مرکز فرماندهی هوشمند پیامک و اعلان‌های کارا (پیکربندی، رویدادها، تست و گزارش زنده).
 class KaraSmsPanel extends StatefulWidget {
@@ -378,6 +379,8 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
                 _subTab(1, 'رویدادها', Icons.notifications_active_rounded, const Color(0xFFF59E0B), c),
                 const SizedBox(width: 4),
                 _subTab(2, 'تست و گزارش', Icons.send_rounded, const Color(0xFF10B981), c),
+                const SizedBox(width: 4),
+                _subTab(3, 'موبایل', Icons.phone_android_rounded, const Color(0xFF8B5CF6), c),
               ],
             ),
           ),
@@ -388,7 +391,9 @@ class _KaraSmsPanelState extends State<KaraSmsPanel> {
             duration: const Duration(milliseconds: 220),
             child: _sub == 0
                 ? _buildConfigTab(c, isDark, activeProv)
-                : (_sub == 1 ? _buildEventsTab(c, isDark) : _buildTestAndLogTab(c, isDark)),
+                : (_sub == 1
+                    ? _buildEventsTab(c, isDark)
+                    : (_sub == 3 ? const KaraPushGuideCard() : _buildTestAndLogTab(c, isDark))),
           ),
         ],
       ),

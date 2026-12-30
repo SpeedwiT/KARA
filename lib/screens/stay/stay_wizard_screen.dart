@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_provider.dart';
+import '../../services/api/kara_api_client.dart';
 import '../../theme/kara/kara_colors.dart';
 import 'iran_locations.dart';
 import 'iran_osm_map.dart';
@@ -646,7 +647,12 @@ class _StayWizardScreenState extends State<StayWizardScreen> {
           ],
         ),
       );
-    } catch (_) {
+    } on KaraApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message.isNotEmpty ? e.message : 'ثبت اقامتگاه انجام نشد.')),
+      );
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت اقامتگاه انجام نشد.')));
     } finally {

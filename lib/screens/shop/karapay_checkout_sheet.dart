@@ -11,6 +11,7 @@ import '../../widgets/kara_discount_field.dart';
 import '../../widgets/kara_kit.dart';
 import '../stay/iran_locations.dart';
 import 'karapay_addresses_sheet.dart';
+import 'karapay_shipping_admin_sheet.dart';
 import 'karapay_data.dart';
 
 class KaraPayCheckoutScreen extends StatefulWidget {
@@ -32,8 +33,11 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _streetCtrl = TextEditingController();
+  final _plaqueCtrl = TextEditingController();
+  final _unitCtrl = TextEditingController();
   final _postalCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
+  bool _saveToAddressBook = true;
 
   String _province = 'تهران';
   String _city = 'تهران';
@@ -42,6 +46,8 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
   bool _useWallet = true;
   int _walletBalance = 0;
   List<Map<String, dynamic>> _cards = [];
+  List<String> _enabledGateways = ['card'];
+  List<Map<String, dynamic>> _shippingMethods = [];
   String _receiptUrl = '';
   bool _uploading = false;
   bool _submitting = false;
@@ -56,6 +62,22 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
       _phoneCtrl.text = app.phone!;
     }
     _loadWallet();
+    _loadShipping();
+  }
+
+  Future<void> _loadShipping() async {
+    try {
+      final res = await context.read<AppProvider>().api.get('/api/shop/shipping');
+      final raw = (res['items'] as List?) ?? const [];
+      final items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      if (!mounted || items.isEmpty) return;
+      setState(() {
+        _shippingMethods = items;
+        if (!items.any((m) => '${m['key'] ?? m['id']}' == _shippingId)) {
+          _shippingId = '${items.first['key'] ?? items.first['id']}';
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -63,6 +85,8 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _streetCtrl.dispose();
+    _plaqueCtrl.dispose();
+    _unitCtrl.dispose();
     _postalCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
@@ -76,15 +100,28 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      final gwRaw = (res['gateways'] as List?) ?? const [];
+      final gws = <String>[];
+      for (final g in gwRaw) {
+        if (g is String) {
+          gws.add(g);
+        } else if (g is Map && g['enabled'] != false) {
+          final id = '${g['id'] ?? g['key'] ?? ''}'.trim();
+          if (id.isNotEmpty) gws.add(id);
+        }
+      }
+      if (cards.isNotEmpty && !gws.contains('card')) gws.add('card');
+      if (gws.isEmpty) gws.add('card');
       if (!mounted) return;
       setState(() {
         _walletBalance = bal;
         _cards = cards;
+        _enabledGateways = gws;
         _useWallet = bal > 0;
         if (bal >= _total) {
           _paymentMethod = 'wallet';
-        } else if (cards.isNotEmpty) {
-          _paymentMethod = 'card';
+        } else if (gws.isNotEmpty) {
+          _paymentMethod = gws.first;
         }
       });
     } catch (_) {}
@@ -94,6 +131,16 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
   KaraPayShippingOption get _shipping =>
       kKaraPayShippingOptions.firstWhere((e) => e.id == _shippingId, orElse: () => kKaraPayShippingOptions.first);
   int get _shippingCost {
+    if (_shippingMethods.isNotEmpty) {
+      final m = _shippingMethods.firstWhere(
+        (x) => '${x['key'] ?? x['id']}' == _shippingId,
+        orElse: () => _shippingMethods.first,
+      );
+      if (m['pay_on_delivery'] == true) return 0;
+      final freeOver = int.tryParse('${m['free_over'] ?? 0}') ?? 0;
+      if (freeOver > 0 && _subtotal >= freeOver) return 0;
+      return int.tryParse('${m['price'] ?? 0}') ?? 0;
+    }
     if (_shipping.id == 'pishtaz' && _subtotal >= 2500000) return 0;
     return _shipping.price;
   }
@@ -270,10 +317,30 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
           'phone': _phoneCtrl.text.trim(),
           'province': _province,
           'city': _city,
-          'street': _streetCtrl.text.trim(),
+          'street': [
+            _streetCtrl.text.trim(),
+            if (_plaqueCtrl.text.trim().isNotEmpty) 'پلاک ${_plaqueCtrl.text.trim()}',
+            if (_unitCtrl.text.trim().isNotEmpty) 'واحد ${_unitCtrl.text.trim()}',
+          ].join('، '),
           'postal_code': _postalCtrl.text.trim(),
         },
+        if (_discount != null) 'discount_code': _discount!.code,
       });
+      if (_saveToAddressBook && _streetCtrl.text.trim().isNotEmpty) {
+        try {
+          await context.read<AppProvider>().api.post('/api/shop/addresses', {
+            'label': 'منزل',
+            'receiver_name': _nameCtrl.text.trim(),
+            'phone': _phoneCtrl.text.trim(),
+            'province': _province,
+            'city': _city,
+            'address': _streetCtrl.text.trim(),
+            'plaque': _plaqueCtrl.text.trim(),
+            'unit': _unitCtrl.text.trim(),
+            'postal_code': _postalCtrl.text.trim(),
+          });
+        } catch (_) {}
+      }
       if (!mounted) return;
       final code = '${res['code'] ?? 'KP-1001'}';
       await showDialog<void>(
@@ -463,16 +530,51 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
           ),
         ),
         Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [const Color(0xFFFF6B00).withValues(alpha: 0.14), const Color(0xFFEC4899).withValues(alpha: 0.08)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.32)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.shopping_bag_rounded, size: 19, color: Color(0xFFFF6B00)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'خلاصه سفارش: ${faFormatInt(widget.items.fold<int>(0, (s, e) => s + e.qty))} کالا',
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.6, fontWeight: FontWeight.w800, color: c.textPrimary),
+                ),
+              ),
+              Text(
+                '${faFormatInt(_subtotal)} تومان',
+                style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFFFF6B00)),
+              ),
+            ],
+          ),
+        ),
+        Container(
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: c.cardBorder)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('اطلاعات گیرنده', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+              Row(
+                children: [
+                  const Icon(Icons.person_pin_circle_rounded, size: 18, color: Color(0xFFFF6B00)),
+                  const SizedBox(width: 6),
+                  Text('اطلاعات گیرنده و نشانی دقیق', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                ],
+              ),
               const SizedBox(height: 12),
-              _input(c, _nameCtrl, 'نام و نام خانوادگی گیرنده', Icons.person_outline_rounded),
+              _input(c, _nameCtrl, 'نام و نام خانوادگی گیرنده *', Icons.person_outline_rounded),
               const SizedBox(height: 10),
-              _input(c, _phoneCtrl, 'شماره موبایل (مثلاً 0912...)', Icons.phone_android_rounded, type: TextInputType.phone),
+              _input(c, _phoneCtrl, 'شماره موبایل (مثلاً 0912...) *', Icons.phone_android_rounded, type: TextInputType.phone),
               const SizedBox(height: 10),
               InkWell(
                 onTap: _pickCity,
@@ -485,7 +587,7 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
                       const Icon(Icons.location_on_outlined, color: Color(0xFFFF6B00), size: 20),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text('استان $_province  ·  شهر $_city', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                        child: Text('استان $_province  ·  شهر $_city', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary)),
                       ),
                       Icon(Icons.keyboard_arrow_down_rounded, color: c.textSecondary),
                     ],
@@ -493,45 +595,89 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              _input(c, _streetCtrl, 'آدرس کامل (خیابان، کوچه، پلاک، واحد)', Icons.home_outlined, maxLines: 2),
+              _input(c, _streetCtrl, 'آدرس کامل (خیابان، کوچه، محله) *', Icons.home_outlined, maxLines: 2),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: _input(c, _plaqueCtrl, 'پلاک', Icons.pin_rounded)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _input(c, _unitCtrl, 'واحد', Icons.door_front_door_outlined)),
+                ],
+              ),
               const SizedBox(height: 10),
               _input(c, _postalCtrl, 'کد پستی ۱۰ رقمی', Icons.markunread_mailbox_outlined, type: TextInputType.number),
               const SizedBox(height: 10),
-              _input(c, _noteCtrl, 'توضیحات اختیاری برای ارسال', Icons.note_outlined),
+              _input(c, _noteCtrl, 'توضیحات اختیاری برای ارسال (ساعت تحویل و...)', Icons.note_outlined),
+              const SizedBox(height: 6),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _saveToAddressBook,
+                activeColor: const Color(0xFF10B981),
+                title: Text(
+                  'ذخیره این نشانی در دفترچه آدرس‌ها برای خریدهای بعدی',
+                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w700, color: c.textPrimary),
+                ),
+                onChanged: (v) => setState(() => _saveToAddressBook = v),
+              ),
             ],
           ),
         ).animate().fadeIn(duration: 240.ms).slideY(begin: 0.06, end: 0),
       ];
 
-  List<Widget> _buildShippingStep(KaraColors c) => [
-        ...kKaraPayShippingOptions.asMap().entries.map((entry) {
+  List<Widget> _buildShippingStep(KaraColors c) {
+        final list = _shippingMethods.isNotEmpty
+            ? _shippingMethods
+            : kKaraPayShippingOptions
+                .map((o) => <String, dynamic>{
+                      'key': o.id,
+                      'title': o.title,
+                      'subtitle': o.subtitle,
+                      'eta': o.eta,
+                      'price': o.price,
+                      'free_over': o.id == 'pishtaz' ? 2500000 : 0,
+                      'pay_on_delivery': o.id == 'tipax_cod',
+                      'badge': o.badge ?? '',
+                      'icon': o.id == 'tipax_prepaid'
+                          ? 'tipax'
+                          : (o.id == 'tipax_cod' ? 'cod' : (o.id == 'courier' ? 'courier' : 'post')),
+                      'color': '#${o.color.toARGB32().toRadixString(16).substring(2)}',
+                    })
+                .toList();
+        return [
+        ...list.asMap().entries.map((entry) {
           final i = entry.key;
-          final opt = entry.value;
-          final sel = _shippingId == opt.id;
-          final freePishtaz = opt.id == 'pishtaz' && _subtotal >= 2500000;
-          final cost = freePishtaz ? 0 : opt.price;
+          final m = entry.value;
+          final id = '${m['key'] ?? m['id']}';
+          final sel = _shippingId == id;
+          final cod = m['pay_on_delivery'] == true;
+          final basePrice = int.tryParse('${m['price'] ?? 0}') ?? 0;
+          final freeOver = int.tryParse('${m['free_over'] ?? 0}') ?? 0;
+          final isFree = !cod && ((freeOver > 0 && _subtotal >= freeOver) || basePrice == 0);
+          final cost = (cod || isFree) ? 0 : basePrice;
+          final col = karaShipColor(m['color']?.toString());
+          final badge = '${m['badge'] ?? ''}'.trim();
           return GestureDetector(
             onTap: () {
               HapticFeedback.selectionClick();
-              setState(() => _shippingId = opt.id);
+              setState(() => _shippingId = id);
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               margin: const EdgeInsets.only(bottom: 11),
               padding: const EdgeInsets.all(15),
               decoration: BoxDecoration(
-                color: sel ? opt.color.withValues(alpha: 0.08) : c.card,
+                color: sel ? col.withValues(alpha: 0.08) : c.card,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: sel ? opt.color : c.cardBorder, width: sel ? 1.6 : 1),
-                boxShadow: sel ? [BoxShadow(color: opt.color.withValues(alpha: 0.16), blurRadius: 14, offset: const Offset(0, 5))] : const [],
+                border: Border.all(color: sel ? col : c.cardBorder, width: sel ? 1.6 : 1),
+                boxShadow: sel ? [BoxShadow(color: col.withValues(alpha: 0.16), blurRadius: 14, offset: const Offset(0, 5))] : const [],
               ),
               child: Row(
                 children: [
                   Container(
                     width: 46,
                     height: 46,
-                    decoration: BoxDecoration(color: sel ? opt.color : opt.color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
-                    child: Icon(opt.icon, color: sel ? Colors.white : opt.color, size: 24),
+                    decoration: BoxDecoration(color: sel ? col : col.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+                    child: Icon(karaShipIcon(m['icon']?.toString()), color: sel ? Colors.white : col, size: 24),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -541,28 +687,28 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(opt.title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                              child: Text('${m['title'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.2, fontWeight: FontWeight.w900, color: c.textPrimary)),
                             ),
-                            if (opt.badge != null)
+                            if (badge.isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(color: opt.color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
-                                child: Text(opt.badge!, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 9.2, fontWeight: FontWeight.w800, color: opt.color)),
+                                decoration: BoxDecoration(color: col.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+                                child: Text(badge, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.2, fontWeight: FontWeight.w800, color: col)),
                               ),
                           ],
                         ),
                         const SizedBox(height: 3),
-                        Text(opt.subtitle, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.8, color: c.textSecondary)),
+                        Text('${m['subtitle'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, color: c.textSecondary)),
                         const SizedBox(height: 5),
                         Row(
                           children: [
-                            Icon(Icons.schedule_rounded, size: 13, color: opt.color),
+                            Icon(Icons.schedule_rounded, size: 13, color: col),
                             const SizedBox(width: 4),
-                            Text(opt.eta, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.8, fontWeight: FontWeight.w700, color: opt.color)),
+                            Text('${m['eta'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w700, color: col)),
                             const Spacer(),
                             Text(
-                              cost == 0 ? (opt.id == 'tipax_cod' ? 'پس‌کرایه' : 'رایگان') : '${faFormatInt(cost)} تومان',
-                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w900, color: cost == 0 ? const Color(0xFF10B981) : c.textPrimary),
+                              cod ? 'پس‌کرایه' : (isFree ? 'رایگان' : '${faFormatInt(cost)} تومان'),
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w900, color: (cod || isFree) ? const Color(0xFF10B981) : c.textPrimary),
                             ),
                           ],
                         ),
@@ -574,9 +720,59 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
             ).animate(delay: Duration(milliseconds: i * 50)).fadeIn(duration: 220.ms).slideY(begin: 0.08, end: 0),
           );
         }),
-      ];
+        ];
+  }
 
-  List<Widget> _buildPaymentStep(KaraColors c) => [
+  List<Widget> _buildPaymentStep(KaraColors c) {
+    final shipObj = _shippingMethods.isNotEmpty
+        ? _shippingMethods.firstWhere(
+            (x) => '${x['key'] ?? x['id']}' == _shippingId,
+            orElse: () => _shippingMethods.first,
+          )
+        : null;
+    final shipTitle = shipObj != null ? '${shipObj['title'] ?? ''}' : _shipping.title;
+    final isCod = shipObj != null ? (shipObj['pay_on_delivery'] == true) : (_shipping.id == 'tipax_cod');
+    return [
+        // Delivery Summary Strip
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: c.cardBorder),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.local_shipping_rounded, size: 18, color: Color(0xFFFF6B00)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ارسال به: $_province، $_city (${_nameCtrl.text.trim().isEmpty ? 'گیرنده' : _nameCtrl.text.trim()})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w800, color: c.textPrimary),
+                    ),
+                    Text(
+                      'روش ارسال: $shipTitle',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, color: c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: Size.zero),
+                onPressed: () => setState(() => _step = 0),
+                child: const Text('ویرایش', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800, color: Color(0xFFFF6B00))),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
         KaraDiscountField(
           amount: _rawTotal,
           scope: 'shop',
@@ -590,10 +786,12 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
           child: Column(
             children: [
               _row(c, 'جمع کالاها (${faFormatInt(widget.items.length)})', '${faFormatInt(_subtotal)} تومان'),
-              _row(c, 'هزینه ارسال (${_shipping.title})', _shippingCost == 0 ? (_shipping.id == 'tipax_cod' ? 'پس‌کرایه' : 'رایگان') : '${faFormatInt(_shippingCost)} تومان'),
+              _row(c, 'هزینه ارسال ($shipTitle)', _shippingCost == 0 ? (isCod ? 'پس‌کرایه' : 'رایگان') : '${faFormatInt(_shippingCost)} تومان'),
+              if (_discount != null)
+                _row(c, 'تخفیف (${_discount!.code})', '- ${faFormatInt(_discount!.discountAmount)} تومان', color: const Color(0xFF10B981)),
               if (_walletUsed > 0) _row(c, 'کسر از کیف پول کارا', '- ${faFormatInt(_walletUsed)} تومان', color: const Color(0xFF10B981)),
               Divider(color: c.cardBorder),
-              _row(c, 'مبلغ باقی‌مانده', '${faFormatInt(_remaining)} تومان', bold: true),
+              _row(c, _remaining == 0 ? 'وضعیت پرداخت' : 'مبلغ باقی‌مانده', _remaining == 0 ? 'تسویه کامل با کیف پول ✓' : '${faFormatInt(_remaining)} تومان', bold: true, color: _remaining == 0 ? const Color(0xFF10B981) : null),
             ],
           ),
         ),
@@ -619,6 +817,29 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
               ],
             ),
           ),
+        if (_remaining == 0) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.45)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 24),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'موجودی کیف‌پول شما کل مبلغ سفارش را پوشش می‌دهد؛ با زدن «تأیید و ثبت سفارش» خرید شما به‌صورت آنی تکمیل می‌شود.',
+                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w700, color: Color(0xFF047857), height: 1.55),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (_remaining > 0) ...[
           const SizedBox(height: 12),
           Container(
@@ -627,9 +848,58 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('روش پرداخت باقی‌مانده', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                Text('روش پرداخت باقی‌مانده', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
                 const SizedBox(height: 10),
-                if (_cards.isNotEmpty) ...[
+                // Live Gateways Selector (matching Wallet & other KARA checkouts)
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    for (final gw in const [
+                      (id: 'zarinpal', name: 'زرین‌پال', cap: 'آنلاین شتابی', col: Color(0xFFDDAA33), ic: Icons.account_balance_wallet_rounded),
+                      (id: 'cubipal', name: 'کیوبی‌پال', cap: 'کارت شتابی', col: Color(0xFF06B6D4), ic: Icons.credit_card_rounded),
+                      (id: 'card', name: 'کارت به کارت', cap: 'ارسال رسید', col: Color(0xFF10B981), ic: Icons.payments_rounded),
+                      (id: 'crypto', name: 'ارز دیجیتال', cap: 'کریپتو خودکار', col: Color(0xFFF59E0B), ic: Icons.currency_bitcoin_rounded),
+                      (id: 'cafebazaar', name: 'کافه‌بازار', cap: 'درون‌برنامه‌ای', col: Color(0xFF16A34A), ic: Icons.storefront_rounded),
+                      (id: 'myket', name: 'مایکت', cap: 'درون‌برنامه‌ای', col: Color(0xFF2563EB), ic: Icons.shopping_bag_rounded),
+                    ])
+                      if (_enabledGateways.contains(gw.id))
+                        GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _paymentMethod = gw.id);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: _paymentMethod == gw.id ? gw.col.withValues(alpha: 0.16) : c.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _paymentMethod == gw.id ? gw.col : c.cardBorder,
+                                width: _paymentMethod == gw.id ? 1.5 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(gw.ic, size: 17, color: gw.col),
+                                const SizedBox(width: 6),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(gw.name, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                                    Text(gw.cap, style: TextStyle(fontFamily: 'Shabnam', fontSize: 9, color: c.textSecondary)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_paymentMethod == 'card' && _cards.isNotEmpty) ...[
                   KaraDestCardBox.fromMap(_cards.first),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
@@ -650,6 +920,7 @@ class _KaraPayCheckoutScreenState extends State<KaraPayCheckoutScreen> {
           ),
         ],
       ];
+  }
 
   Widget _input(KaraColors c, TextEditingController ctrl, String hint, IconData icon, {TextInputType? type, int maxLines = 1}) => TextField(
         controller: ctrl,

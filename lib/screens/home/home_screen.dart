@@ -182,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
             actionTarget: '${item['action_target'] ?? ''}',
             mediaUrl: '${item['media_url'] ?? ''}'.trim(),
             mediaType: '${item['media_type'] ?? 'none'}'.trim(),
-            mediaFit: '${item['media_fit'] ?? 'contain_blur'}'.trim(),
+            mediaFit: '${item['media_fit'] ?? 'smart_cover'}'.trim(),
             mediaAnim: '${item['media_anim'] ?? 'ken_burns'}'.trim(),
             mediaOpacity: (num.tryParse('${item['media_opacity'] ?? 0.78}') ?? 0.78).toDouble().clamp(0.15, 1.0),
             expiresAt: expAt,
@@ -263,7 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final absDiff = diff.abs();
     String reasonText = '';
     try {
-      final nRes = await context.read<AppProvider>().api.get('/api/notifications');
+      final nRes = await context.read<AppProvider>().api.get('/api/account/notifications');
       final items = (nRes['items'] as List?) ?? [];
       for (final raw in items) {
         if (raw is Map) {
@@ -536,7 +536,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // Also fetch unread notification count if dashboard didn't include it.
         if (dashUnread < 0) {
           try {
-            final nRes = await app.api.get('/api/notifications');
+            final nRes = await app.api.get('/api/account/notifications');
             final list = (nRes['items'] as List?) ?? [];
             final unreadCnt = list.where((e) => e is Map && e['read'] != true).length;
             if (mounted && unreadCnt != _unreadNotifs) {
@@ -1482,7 +1482,7 @@ class _PromoBanner {
     this.style = 'aurora',
     this.mediaUrl = '',
     this.mediaType = 'none',
-    this.mediaFit = 'contain_blur',
+    this.mediaFit = 'smart_cover',
     this.mediaAnim = 'ken_burns',
     this.mediaOpacity = 0.78,
     this.expiresAt,
@@ -1522,7 +1522,8 @@ class _BannerCardState extends State<_BannerCard> with SingleTickerProviderState
     final banner = widget.banner;
     final hasAction = banner.actionType != 'none' && banner.actionTarget.trim().isNotEmpty;
     final showCta = banner.cta.trim().isNotEmpty;
-    return GestureDetector(
+    return RepaintBoundary(
+      child: GestureDetector(
       onTap: hasAction ? widget.onTap : null,
       child: AnimatedBuilder(
         animation: _anim,
@@ -1678,6 +1679,7 @@ class _BannerCardState extends State<_BannerCard> with SingleTickerProviderState
             ],
           ),
         ),
+      ),
       ),
     );
   }

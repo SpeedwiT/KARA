@@ -42,6 +42,7 @@ class _StayScreenState extends State<StayScreen> {
   // Live countdown timer for Last-Minute Deals
   Timer? _countdownTimer;
   Duration _remaining = const Duration(hours: 3, minutes: 29, seconds: 45);
+  late final ValueNotifier<Duration> _remainingN = ValueNotifier<Duration>(_remaining);
 
   @override
   void initState() {
@@ -49,13 +50,13 @@ class _StayScreenState extends State<StayScreen> {
     _load();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() {
-        if (_remaining.inSeconds > 1) {
-          _remaining = Duration(seconds: _remaining.inSeconds - 1);
-        } else {
-          _remaining = const Duration(hours: 4);
-        }
-      });
+      if (_remaining.inSeconds > 1) {
+        _remaining = Duration(seconds: _remaining.inSeconds - 1);
+      } else {
+        _remaining = const Duration(hours: 4);
+      }
+      // Update ONLY the 3 countdown boxes — never rebuild the whole 1,450-line StayScreen!
+      _remainingN.value = _remaining;
     });
   }
 
@@ -78,6 +79,7 @@ class _StayScreenState extends State<StayScreen> {
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _remainingN.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -694,14 +696,24 @@ class _StayScreenState extends State<StayScreen> {
                             ],
                           ),
                         ),
-                        Row(
-                          children: [
-                            _tickBox(ss),
-                            const Text(' : ', style: TextStyle(fontWeight: FontWeight.w900)),
-                            _tickBox(mm),
-                            const Text(' : ', style: TextStyle(fontWeight: FontWeight.w900)),
-                            _tickBox(hh),
-                          ],
+                        RepaintBoundary(
+                          child: ValueListenableBuilder<Duration>(
+                            valueListenable: _remainingN,
+                            builder: (_, d, __) {
+                              final h = d.inHours.toString().padLeft(2, '0');
+                              final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+                              final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+                              return Row(
+                                children: [
+                                  _tickBox(s),
+                                  const Text(' : ', style: TextStyle(fontWeight: FontWeight.w900)),
+                                  _tickBox(m),
+                                  const Text(' : ', style: TextStyle(fontWeight: FontWeight.w900)),
+                                  _tickBox(h),
+                                ],
+                              );
+                            },
+                          ),
                         ),
                       ],
                     ),
