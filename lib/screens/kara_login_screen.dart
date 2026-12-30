@@ -1591,131 +1591,338 @@ class _ForgotPasswordSheetState extends State<_ForgotPasswordSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
+    final sheetBg = isDark ? const Color(0xFF0B1120) : Colors.white;
+    final innerBg = isDark ? const Color(0xFF131C31) : const Color(0xFFF8FAFC);
+    final lineCol = isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0);
+    final ink = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subInk = isDark ? Colors.white.withValues(alpha: 0.64) : const Color(0xFF64748B);
+    const accent = Color(0xFF4F46E5);
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Container(
         padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(context).viewInsets.bottom + 24),
-        decoration: const BoxDecoration(
-          color: Color(0xFF0F172A),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border(top: BorderSide(color: Colors.white12)),
+        decoration: BoxDecoration(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border(top: BorderSide(color: lineCol, width: 1.2)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.12),
+              blurRadius: 28,
+              offset: const Offset(0, -6),
+            ),
+          ],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4.5,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)]),
-                    borderRadius: BorderRadius.circular(12),
+                    color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(99),
                   ),
-                  child: const Icon(Icons.lock_reset_rounded, color: Colors.white, size: 22),
                 ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(color: accent.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4)),
+                      ],
+                    ),
+                    child: const Icon(Icons.lock_reset_rounded, color: Colors.white, size: 23),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'بازیابی رمز عبور ایمیلی',
+                          style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 15, fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'دریافت کد تأیید ۶ رقمی و تنظیم رمز عبور جدید',
+                          style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10.6, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: innerBg,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: lineCol),
+                      ),
+                      child: Icon(Icons.close_rounded, color: subInk, size: 18),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // 2-Step Visual Indicator
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: innerBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: lineCol),
+                ),
+                child: Row(
+                  children: [
+                    for (final st in const [(0, '۱. ارسال کد ایمیل', Icons.mark_email_read_rounded), (1, '۲. ثبت رمز جدید', Icons.password_rounded)])
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: _step == st.$1
+                                ? (isDark ? accent.withValues(alpha: 0.25) : Colors.white)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            border: _step == st.$1
+                                ? Border.all(color: accent.withValues(alpha: isDark ? 0.55 : 0.35))
+                                : null,
+                            boxShadow: _step == st.$1 && !isDark
+                                ? [BoxShadow(color: accent.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2))]
+                                : const [],
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                _step > st.$1 ? Icons.check_circle_rounded : st.$3,
+                                size: 15,
+                                color: _step > st.$1
+                                    ? const Color(0xFF10B981)
+                                    : (_step == st.$1 ? accent : subInk),
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  st.$2,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Shabnam',
+                                    fontSize: 10.6,
+                                    fontWeight: _step == st.$1 ? FontWeight.w900 : FontWeight.w700,
+                                    color: _step == st.$1 ? ink : subInk,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Email Field
+              TextField(
+                controller: _emailCtrl,
+                enabled: _step == 0,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.emailAddress,
+                style: TextStyle(fontFamily: 'Poppins', color: ink, fontSize: 13.2, fontWeight: FontWeight.w600),
+                decoration: InputDecoration(
+                  labelText: 'آدرس ایمیل حساب',
+                  hintText: 'you@example.com',
+                  hintStyle: TextStyle(fontFamily: 'Poppins', color: subInk.withValues(alpha: 0.65), fontSize: 12),
+                  labelStyle: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 11.4, fontWeight: FontWeight.w700),
+                  prefixIcon: const Icon(Icons.alternate_email_rounded, color: accent, size: 19),
+                  filled: true,
+                  fillColor: innerBg,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                  disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: accent, width: 1.5)),
+                ),
+              ),
+
+              if (_step == 1) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _loading ? null : () => setState(() { _step = 0; _error = null; }),
+                    icon: const Icon(Icons.edit_rounded, size: 14),
+                    label: const Text('ویرایش آدرس ایمیل', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800)),
+                    style: TextButton.styleFrom(foregroundColor: accent, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2)),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                TextField(
+                  controller: _codeCtrl,
+                  textDirection: TextDirection.ltr,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  style: TextStyle(fontFamily: 'Poppins', color: ink, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 8),
+                  textAlign: TextAlign.center,
+                  decoration: InputDecoration(
+                    counterText: '',
+                    labelText: 'کد تأیید ۶ رقمی',
+                    hintText: '• • • • • •',
+                    labelStyle: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 11.4, fontWeight: FontWeight.w700),
+                    filled: true,
+                    fillColor: innerBg,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: accent, width: 1.5)),
+                  ),
+                ),
+                const SizedBox(height: 11),
+                TextField(
+                  controller: _passCtrl,
+                  obscureText: _obscure,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(fontFamily: 'Poppins', color: ink, fontSize: 13.2, fontWeight: FontWeight.w600),
+                  decoration: InputDecoration(
+                    labelText: 'رمز عبور جدید (حداقل ۸ کاراکتر، حرف و عدد)',
+                    labelStyle: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 11.2, fontWeight: FontWeight.w700),
+                    prefixIcon: const Icon(Icons.lock_outline_rounded, color: accent, size: 19),
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded, color: subInk, size: 19),
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                    ),
+                    filled: true,
+                    fillColor: innerBg,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: lineCol)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: accent, width: 1.5)),
+                  ),
+                ),
+              ],
+
+              if (_info != null) ...[
+                const SizedBox(height: 11),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.16 : 0.10),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.40)),
+                  ),
+                  child: Row(
                     children: [
-                      Text('بازیابی رمز عبور ایمیلی', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900)),
-                      Text('دریافت کد تأیید ۶ رقمی روی ایمیل', style: TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 10.6)),
+                      const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _info!,
+                          style: TextStyle(fontFamily: 'Shabnam', color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857), fontSize: 11.2, fontWeight: FontWeight.w800),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: Colors.white60)),
               ],
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _emailCtrl,
-              enabled: _step == 0,
-              textDirection: TextDirection.ltr,
-              keyboardType: TextInputType.emailAddress,
-              style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 13),
-              decoration: InputDecoration(
-                labelText: 'آدرس ایمیل حساب',
-                labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
-                prefixIcon: const Icon(Icons.alternate_email_rounded, color: Color(0xFF818CF8), size: 18),
-                filled: true,
-                fillColor: const Color(0xFF1E293B),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
-              ),
-            ),
-            if (_step == 1) ...[
-              const SizedBox(height: 10),
-              TextField(
-                controller: _codeCtrl,
-                textDirection: TextDirection.ltr,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 6),
-                textAlign: TextAlign.center,
-                decoration: InputDecoration(
-                  counterText: '',
-                  labelText: 'کد تأیید ۶ رقمی',
-                  labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
-                  filled: true,
-                  fillColor: const Color(0xFF1E293B),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _passCtrl,
-                obscureText: _obscure,
-                style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 13),
-                decoration: InputDecoration(
-                  labelText: 'رمز عبور جدید (حداقل ۸ کاراکتر)',
-                  labelStyle: const TextStyle(fontFamily: 'Shabnam', color: Colors.white60, fontSize: 11),
-                  prefixIcon: const Icon(Icons.lock_outline_rounded, color: Color(0xFF818CF8), size: 18),
-                  suffixIcon: IconButton(
-                    icon: Icon(_obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded, color: Colors.white54, size: 18),
-                    onPressed: () => setState(() => _obscure = !_obscure),
+              if (_error != null) ...[
+                const SizedBox(height: 11),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.16 : 0.09),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.40)),
                   ),
-                  filled: true,
-                  fillColor: const Color(0xFF1E293B),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide.none),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: TextStyle(fontFamily: 'Shabnam', color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C), fontSize: 11.2, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 16),
+              Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: [
+                    BoxShadow(color: accent.withValues(alpha: 0.30), blurRadius: 14, offset: const Offset(0, 5)),
+                  ],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(15),
+                    onTap: _loading ? null : (_step == 0 ? _sendCode : _resetPassword),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 13.5, horizontal: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (_loading)
+                            const SizedBox(width: 19, height: 19, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                          else
+                            Icon(_step == 0 ? Icons.send_rounded : Icons.check_circle_rounded, color: Colors.white, size: 19),
+                          const SizedBox(width: 8),
+                          Text(
+                            _loading
+                                ? 'لطفاً صبر کنید...'
+                                : (_step == 0 ? 'ارسال کد بازیابی به ایمیل' : 'تأیید کد و ثبت رمز جدید'),
+                            style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ],
-            if (_info != null) ...[
-              const SizedBox(height: 10),
-              Text(_info!, style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF6EE7B7), fontSize: 11, fontWeight: FontWeight.w700)),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              Text(_error!, style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFFFCA5A5), fontSize: 11, fontWeight: FontWeight.w700)),
-            ],
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 48,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              if (_step == 1) ...[
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _loading ? null : _sendCode,
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('ارسال مجدد کد تأیید', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800)),
+                    style: TextButton.styleFrom(foregroundColor: accent),
+                  ),
                 ),
-                onPressed: _loading ? null : (_step == 0 ? _sendCode : _resetPassword),
-                icon: _loading
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : Icon(_step == 0 ? Icons.send_rounded : Icons.check_circle_rounded, size: 19),
-                label: Text(
-                  _step == 0 ? 'ارسال کد بازیابی به ایمیل' : 'تأیید کد و ثبت رمز جدید',
-                  style: const TextStyle(fontFamily: 'Shabnam', fontSize: 12.8, fontWeight: FontWeight.w900),
-                ),
-              ),
-            ),
-            if (_step == 1)
-              TextButton(
-                onPressed: _loading ? null : _sendCode,
-                child: const Text('ارسال مجدد کد', style: TextStyle(fontFamily: 'Shabnam', color: Color(0xFF818CF8), fontSize: 11.2, fontWeight: FontWeight.w700)),
-              ),
-          ],
+              ],
+            ],
+          ),
         ),
       ),
     );
