@@ -71,10 +71,77 @@ class KaraApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child!,
-      ),
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        final isWide = mq.size.width > 560;
+        final appContent = Directionality(
+          textDirection: TextDirection.rtl,
+          child: child!,
+        );
+        if (!isWide) return appContent;
+        const frameWidth = 460.0;
+        final bgOuter = isDark ? const Color(0xFF070A12) : const Color(0xFFEEF2F7);
+        final borderCol = isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFF0F172A).withValues(alpha: 0.10);
+        return ColoredBox(
+          color: bgOuter,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Subtle ambient desktop framing glow
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0.75, -0.75),
+                      radius: 1.1,
+                      colors: [
+                        const Color(0xFFFF6B00).withValues(alpha: isDark ? 0.14 : 0.08),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(-0.75, 0.75),
+                      radius: 1.1,
+                      colors: [
+                        const Color(0xFF7C3AED).withValues(alpha: isDark ? 0.16 : 0.08),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Center(
+                child: Container(
+                  width: frameWidth,
+                  height: double.infinity,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF0F1115) : Colors.white,
+                    border: Border.symmetric(vertical: BorderSide(color: borderCol, width: 1)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.10),
+                        blurRadius: 36,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: MediaQuery(
+                    data: mq.copyWith(size: Size(frameWidth, mq.size.height)),
+                    child: appContent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
       initialRoute: '/splash',
       routes: {
         '/splash': (_) => const KaraSplashScreen(),
