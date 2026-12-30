@@ -155,8 +155,6 @@ class _AdminLoginState extends State<_AdminLogin> {
   void initState() {
     super.initState();
     _error = widget.error;
-    // Passwordless quick-entry for testing
-    WidgetsBinding.instance.addPostFrameCallback((_) => _submit());
   }
 
   @override
