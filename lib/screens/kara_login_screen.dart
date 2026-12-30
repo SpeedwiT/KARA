@@ -1107,6 +1107,13 @@ class _OtpPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
+    final ink = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subInk = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final lineCol = isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1);
+    final boxFill = isDark ? Colors.black.withValues(alpha: 0.30) : const Color(0xFFF8FAFC);
+
     return KaraGlass(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1115,28 +1122,38 @@ class _OtpPanel extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: GestureDetector(
               onTap: onBack,
-              child: const Icon(Icons.arrow_forward_rounded, color: Color(0xFF94A3B8), size: 22),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: boxFill,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: lineCol),
+                ),
+                child: Icon(Icons.arrow_forward_rounded, color: subInk, size: 19),
+              ),
             ),
           ),
-          const SizedBox(height: 6),
-          const Text(
+          const SizedBox(height: 8),
+          Text(
             'کد تأیید',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+              fontFamily: 'Shabnam',
               fontSize: 19,
               fontWeight: FontWeight.w900,
-              color: Colors.white,
+              color: ink,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             'کد ۵ رقمی ارسال‌شده به $phone را وارد کنید',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+            style: TextStyle(
+              fontFamily: 'Shabnam',
               fontSize: 12,
-              color: Color(0xFF94A3B8),
+              color: subInk,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 22),
@@ -1155,20 +1172,22 @@ class _OtpPanel extends StatelessWidget {
               pinTheme: PinTheme(
                 shape: PinCodeFieldShape.box,
                 borderRadius: BorderRadius.circular(14),
-                fieldHeight: 56,
-                fieldWidth: 50,
+                borderWidth: 1.4,
+                fieldHeight: 58,
+                fieldWidth: 52,
                 activeColor: const Color(0xFFFF6B00),
-                inactiveColor: Colors.white.withValues(alpha: 0.14),
+                inactiveColor: lineCol,
                 selectedColor: const Color(0xFFFF6B00),
-                activeFillColor: const Color(0xFFFF6B00).withValues(alpha: 0.14),
-                inactiveFillColor: Colors.black.withValues(alpha: 0.28),
-                selectedFillColor: const Color(0xFFFF6B00).withValues(alpha: 0.10),
+                activeFillColor: const Color(0xFFFF6B00).withValues(alpha: isDark ? 0.16 : 0.10),
+                inactiveFillColor: boxFill,
+                selectedFillColor: const Color(0xFFFF6B00).withValues(alpha: isDark ? 0.12 : 0.08),
               ),
-              textStyle: const TextStyle(
-                fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
-                fontSize: 21,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
+              textStyle: TextStyle(
+                fontFamily: 'Poppins',
+                fontFamilyFallback: const ['Shabnam'],
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: ink,
               ),
               onChanged: (_) {},
               onCompleted: onComplete,
@@ -1191,10 +1210,11 @@ class _OtpPanel extends StatelessWidget {
             Center(
               child: Text(
                 'ارسال مجدد تا $resendSeconds ثانیه',
-                style: const TextStyle(
-                  fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                style: TextStyle(
+                  fontFamily: 'Shabnam',
                   fontSize: 12,
-                  color: Color(0xFF94A3B8),
+                  color: subInk,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             )
@@ -1205,9 +1225,9 @@ class _OtpPanel extends StatelessWidget {
                 child: const Text(
                   'ارسال مجدد کد',
                   style: TextStyle(
-                    fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'],
+                    fontFamily: 'Shabnam',
                     fontSize: 13,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w900,
                     color: Color(0xFFFF6B00),
                   ),
                 ),
