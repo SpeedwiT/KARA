@@ -850,6 +850,71 @@ class _AdminShellState extends State<_AdminShell> {
                   },
                 ),
               ),
+              // Framed Footer Switch-to-App Card (keeps admin session active for testing)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(15),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.of(context).pushReplacementNamed('/home');
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            const Color(0xFF0EA5E9).withValues(alpha: isDark ? 0.18 : 0.12),
+                            const Color(0xFF10B981).withValues(alpha: isDark ? 0.14 : 0.08),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF14171D) : Colors.white,
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.3)),
+                            ),
+                            child: Center(
+                              child: KaraDuotoneIcon(
+                                icon: Icons.phone_android_rounded,
+                                color: const Color(0xFF0EA5E9),
+                                size: 23,
+                                isDark: isDark,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'ورود به اپلیکیشن',
+                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: const Color(0xFF0EA5E9)),
+                                ),
+                                Text(
+                                  'تست و مشاهده بخش کاربران',
+                                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_left_rounded, color: Color(0xFF0EA5E9), size: 19),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               // Framed Footer Logout Card
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),

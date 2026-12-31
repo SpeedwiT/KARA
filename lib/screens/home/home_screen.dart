@@ -2107,6 +2107,73 @@ class _KaraDrawer extends StatelessWidget {
                     },
                   ),
                   // ---- Admin-Only Section (completely hidden from normal users) ----
+                  if (app.isAdmin) ...[
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(15),
+                          onTap: () {
+                            Navigator.pop(context);
+                            Navigator.of(context).pushReplacementNamed('/admin');
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  const Color(0xFFFF6B00).withValues(alpha: isDark ? 0.20 : 0.12),
+                                  const Color(0xFFEC4899).withValues(alpha: isDark ? 0.14 : 0.08),
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(15),
+                              border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.42)),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(colors: [Color(0xFFFF6B00), Color(0xFFEC4899)]),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: const Icon(Icons.admin_panel_settings_rounded, color: Colors.white, size: 21),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'ورود به بخش ادمین',
+                                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.8, fontWeight: FontWeight.w900, color: c.textPrimary),
+                                      ),
+                                      Text(
+                                        'بازگشت به پنل مدیریت کارا',
+                                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFF6B00),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text('ادمین', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   ],
                 ),
               ),
