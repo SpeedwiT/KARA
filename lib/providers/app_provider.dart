@@ -18,12 +18,12 @@ class AppProvider extends ChangeNotifier {
   // The app is sold to customers who each run their own server, so the API address is not
   // fixed at build time: the app asks for it on the first run (the installer prints it).
   static String get _defaultBaseUrl {
-    if (!kIsWeb) return '';
+    if (!kIsWeb) return 'https://api.kara.hyperamlak.com';
     final origin = Uri.base.origin;
     if (Uri.base.scheme == 'https' && origin.startsWith('https://')) {
       return origin.replaceAll(RegExp(r'/+$'), '');
     }
-    return 'http://104.237.232.237:8080';
+    return 'https://api.kara.hyperamlak.com';
   }
 
   late SharedPreferences _prefs;
@@ -105,10 +105,11 @@ class AppProvider extends ChangeNotifier {
     _isAdmin = _prefs.getBool(_keyIsAdmin) ?? false;
     _phone = _prefs.getString(_keyPhone);
     _isGuest = _prefs.getBool(_keyGuest) ?? false;
-    final rawBase = _prefs.getString(_keyBaseUrl) ?? '';
-    final baseUrl = (kIsWeb && Uri.base.scheme == 'https' && (rawBase.isEmpty || rawBase.startsWith('http://')))
+    final rawBase = (_prefs.getString(_keyBaseUrl) ?? '').trim();
+    final hasValidScheme = rawBase.startsWith('https://') || rawBase.startsWith('http://');
+    final baseUrl = (!hasValidScheme || (kIsWeb && Uri.base.scheme == 'https' && rawBase.startsWith('http://')))
         ? _defaultBaseUrl
-        : (rawBase.isNotEmpty ? rawBase : _defaultBaseUrl);
+        : rawBase;
     _mediaBaseUrl = _prefs.getString(_keyMediaBaseUrl) ?? '';
     _webBaseUrl = _prefs.getString(_keyWebBaseUrl) ?? '';
     _domainSslActive = _prefs.getBool(_keyDomainSsl) ?? false;

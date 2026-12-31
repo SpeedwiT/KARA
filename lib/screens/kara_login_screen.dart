@@ -120,11 +120,14 @@ String _friendlyError(Object error) {
     return 'خطایی رخ داد. کمی بعد دوباره تلاش کنید.';
   }
   final text = error.toString();
-  if (text.contains('SocketException') || text.contains('Failed host lookup')) {
+  if (text.contains('SocketException') || text.contains('Failed host lookup') || text.contains('ClientException')) {
     return 'به سرور وصل نشدیم. اینترنت یا آدرس سرور را بررسی کنید.';
   }
   if (text.contains('TimeoutException')) {
     return 'سرور جواب نداد. کمی بعد دوباره تلاش کنید.';
+  }
+  if (text.contains('No host specified') || text.contains('Invalid argument')) {
+    return 'آدرس سرور تنظیم نشده است. لطفاً اپ را به‌روزرسانی کنید.';
   }
   return 'خطایی رخ داد. کمی بعد دوباره تلاش کنید.';
 }
