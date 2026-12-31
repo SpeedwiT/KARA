@@ -368,6 +368,15 @@ String _friendlyError(Object error) {
         });
         return;
       }
+      if (kIsWeb) {
+        final base = app.api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+        await launchUrl(
+          Uri.parse('$base/api/auth/google/login'),
+          mode: LaunchMode.platformDefault,
+          webOnlyWindowName: '_self',
+        );
+        return;
+      }
       final google = GoogleSignIn(
         scopes: <String>['email', 'profile'],
         clientId: kIsWeb ? effectiveCid : null,
