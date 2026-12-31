@@ -313,7 +313,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 c: c,
                 icon: Icons.layers_rounded,
                 label: 'سفارش‌ها و سرویس‌های من',
-                subtitle: app.vpnEnabled ? 'مشاهده قندشکن، محصولات و خریدهای فعال' : 'مشاهده سرویس‌ها، محصولات و خریدهای فعال',
+                subtitle: 'مشاهده سرویس‌های ویژه، محصولات و خریدهای فعال',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const MyServicesScreen()),
                 ),
