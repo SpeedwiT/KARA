@@ -13110,9 +13110,12 @@ class _SecurityTabState extends State<_SecurityTab> {
   final _passCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   final _adminEmailCtrl = TextEditingController();
+  final _adminPhoneCtrl = TextEditingController();
   List<String> _adminEmails = const [];
+  List<String> _adminPhones = const [];
   String _defaultAdminEmail = 'alireza.oliaei1208@gmail.com';
   bool _savingAdminEmail = false;
+  bool _savingAdminPhone = false;
 
   @override
   void initState() {
@@ -13126,7 +13129,50 @@ class _SecurityTabState extends State<_SecurityTab> {
     _passCtrl.dispose();
     _confirmCtrl.dispose();
     _adminEmailCtrl.dispose();
+    _adminPhoneCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _addAdminPhone() async {
+    final ph = _adminPhoneCtrl.text.trim();
+    if (ph.length < 10) {
+      karaToast(context, 'لطفاً شماره موبایل معتبر وارد کنید (مثال: 09123456789).', error: true);
+      return;
+    }
+    setState(() => _savingAdminPhone = true);
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/admin/security/admin-phones', {'phone': ph});
+      if (!mounted) return;
+      final items = (res['items'] is List) ? (res['items'] as List).map((e) => '$e').toList() : <String>[];
+      setState(() {
+        _adminPhones = items;
+        _adminPhoneCtrl.clear();
+        _savingAdminPhone = false;
+      });
+      karaToast(context, 'شماره «${res['added'] ?? ph}» به لیست دسترسی مدیریت اضافه شد ✓');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _savingAdminPhone = false);
+      karaToast(context, e is KaraApiException ? e.message : 'ثبت شماره مدیریت ناموفق بود.', error: true);
+    }
+  }
+
+  Future<void> _removeAdminPhone(String ph) async {
+    setState(() => _savingAdminPhone = true);
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/admin/security/admin-phones/remove', {'phone': ph});
+      if (!mounted) return;
+      final items = (res['items'] is List) ? (res['items'] as List).map((e) => '$e').toList() : <String>[];
+      setState(() {
+        _adminPhones = items;
+        _savingAdminPhone = false;
+      });
+      karaToast(context, 'دسترسی مدیریت شماره «$ph» حذف شد.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _savingAdminPhone = false);
+      karaToast(context, e is KaraApiException ? e.message : 'حذف شماره ناموفق بود.', error: true);
+    }
   }
 
   Future<void> _addAdminEmail() async {
@@ -13201,11 +13247,19 @@ class _SecurityTabState extends State<_SecurityTab> {
           defAdmEmail = '${er['default_email']}'.trim().toLowerCase();
         }
       } catch (_) {}
+      List<String> admPhones = const [];
+      try {
+        final pr = await api.get('/api/admin/security/admin-phones');
+        if (pr['items'] is List) {
+          admPhones = (pr['items'] as List).map((e) => '$e').where((e) => e.isNotEmpty).toList();
+        }
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _sessions = _list(data['items']);
         _blocked = _list(data['blocked']);
         _adminEmails = admEmails;
+        _adminPhones = admPhones;
         _defaultAdminEmail = defAdmEmail;
         _userCtrl.text = uname;
         _adminFullName = fName;
@@ -13864,6 +13918,151 @@ class _SecurityTabState extends State<_SecurityTab> {
                 ],
               ),
             ).animate(delay: 110.ms).fadeIn(duration: 280.ms).slideY(begin: 0.04, end: 0),
+            const SizedBox(height: 14),
+            // Smart Admin Phone Access Card
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0EA5E9).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: const Icon(Icons.phone_android_rounded, color: Color(0xFF0EA5E9), size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'دسترسی مدیریت با شماره موبایل',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary),
+                            ),
+                            Text(
+                              'ورود مستقیم به پنل ادمین با کد پیامکی (OTP)',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0EA5E9).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${faFormatInt(_adminPhones.length)} شماره',
+                          style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF0EA5E9)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'هر کاربری که با یکی از شماره‌های مجاز زیر (از طریق پیامک OTP) وارد شود، به‌صورت خودکار دسترسی مدیریت گرفته و مستقیم وارد پنل ادمین می‌شود.',
+                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary, height: 1.55),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: TextField(
+                            controller: _adminPhoneCtrl,
+                            keyboardType: TextInputType.phone,
+                            style: TextStyle(fontFamily: 'Poppins', fontSize: 12.5, color: c.textPrimary),
+                            decoration: InputDecoration(
+                              hintText: '09123456789',
+                              prefixIcon: const Icon(Icons.call_outlined, size: 18, color: Color(0xFF0EA5E9)),
+                              isDense: true,
+                              filled: true,
+                              fillColor: c.surface,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0EA5E9), width: 1.4)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        height: 44,
+                        child: FilledButton.icon(
+                          onPressed: _savingAdminPhone ? null : _addAdminPhone,
+                          icon: _savingAdminPhone
+                              ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('افزودن', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800)),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF0EA5E9),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_adminPhones.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ..._adminPhones.map((ph) => Container(
+                          margin: const EdgeInsets.only(bottom: 7),
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.35)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.verified_user_rounded, size: 17, color: Color(0xFF0EA5E9)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: Text(
+                                    ph,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontFamily: 'Poppins', fontSize: 12.2, fontWeight: FontWeight.w700, color: c.textPrimary),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                tooltip: 'حذف دسترسی',
+                                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                                onPressed: _savingAdminPhone ? null : () => _removeAdminPhone(ph),
+                              ),
+                            ],
+                          ),
+                        )),
+                  ] else ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'هنوز شماره‌ای برای ورود مستقیم ادمین ثبت نشده است.',
+                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary),
+                    ),
+                  ],
+                ],
+              ),
+            ).animate(delay: 145.ms).fadeIn(duration: 280.ms).slideY(begin: 0.04, end: 0),
           ] else if (_tab == 1) ...[
             if (_loading)
               const Padding(

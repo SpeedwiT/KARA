@@ -217,9 +217,9 @@ String _friendlyError(Object error) {
         _verified = true;
         _loading = false;
       });
-      await Future.delayed(const Duration(milliseconds: 1500));
+      await Future.delayed(const Duration(milliseconds: 1200));
       if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/home');
+      await _routeAfterUserLogin(app);
     } catch (e) {
       if (!mounted) return;
       setState(() {
