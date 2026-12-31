@@ -238,7 +238,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   String _imgUrl(String baseUrl, Map<String, dynamic> p) {
     final specs = (p['specs'] is Map) ? p['specs'] as Map : const {};
-    final raw = '${specs['image'] ?? p['image'] ?? ''}'.trim();
+    final raw = '${specs['image_url'] ?? specs['image'] ?? p['image'] ?? ''}'.trim();
     if (raw.isEmpty) return '';
     if (raw.startsWith('http')) return raw;
     return raw.startsWith('/') ? '$baseUrl$raw' : '$baseUrl/$raw';

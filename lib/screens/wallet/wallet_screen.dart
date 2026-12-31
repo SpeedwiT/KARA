@@ -1633,7 +1633,7 @@ class _TxRow extends StatelessWidget {
 
   String _prettyTitle(String raw, String bucket) {
     final lower = raw.trim().toLowerCase();
-    if (lower.isEmpty || lower == 'purchase') return 'خرید سرویس قندشکن';
+    if (lower.isEmpty || lower == 'purchase') return 'خرید سرویس ویژه';
     if (lower == 'renew') return 'تمدید سرویس';
     if (lower == 'topup' || lower == 'charge' || lower == 'deposit') return 'شارژ کیف پول';
     if (lower == 'withdraw') return 'برداشت از کیف پول';
@@ -1867,7 +1867,7 @@ class _DepositSheetState extends State<_DepositSheet> {
   String? _error;
 
   static const List<({String label, IconData icon, Color color})> _purposes = [
-    (label: 'قندشکن / VPN', icon: Icons.shield_rounded, color: Color(0xFFFF6B00)),
+    (label: 'سرویس ویژه / VPN', icon: Icons.shield_rounded, color: Color(0xFFFF6B00)),
     (label: 'محصولات مجازی', icon: Icons.auto_awesome_rounded, color: Color(0xFF7C3AED)),
     (label: 'مولتی‌مدیا', icon: Icons.play_circle_filled_rounded, color: Color(0xFFE1306C)),
     (label: 'دانلودر', icon: Icons.download_for_offline_rounded, color: Color(0xFF0EA5E9)),

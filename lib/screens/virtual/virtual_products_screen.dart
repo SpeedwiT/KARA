@@ -197,6 +197,32 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
     final delivery = '${p['delivery_time'] ?? 'تحویل آنی'}'.trim();
     final custLabel = '${p['customer_field_label'] ?? ''}'.trim();
     final custReq = p['customer_field_required'] == true;
+    final List<({String label, bool required, TextEditingController ctrl})> extraCustFields = [];
+    final rawCf = p['customer_fields'];
+    if (rawCf is List && rawCf.isNotEmpty) {
+      for (final item in rawCf) {
+        if (item is Map) {
+          final lbl = '${item['label'] ?? ''}'.trim();
+          if (lbl.isNotEmpty) {
+            extraCustFields.add((label: lbl, required: item['required'] == true, ctrl: TextEditingController()));
+          }
+        }
+      }
+    }
+    // First field uses existing `accCtrl` so all existing UI/focus/paste stays untouched
+    final additionalFields = extraCustFields.length > 1 ? extraCustFields.sublist(1) : <({String label, bool required, TextEditingController ctrl})>[];
+    String buildCombinedAccountInfo() {
+      if (extraCustFields.isEmpty) return accCtrl.text.trim();
+      if (extraCustFields.length == 1) return accCtrl.text.trim();
+      final parts = <String>[];
+      final v0 = accCtrl.text.trim();
+      if (v0.isNotEmpty) parts.add('${extraCustFields.first.label}: $v0');
+      for (final ef in additionalFields) {
+        final v = ef.ctrl.text.trim();
+        if (v.isNotEmpty) parts.add('${ef.label}: $v');
+      }
+      return parts.join(' | ');
+    }
 
     bool useWallet = _walletBalance > 0;
     bool buying = false;
@@ -748,6 +774,72 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                   }),
                   ],
 
+                  // Additional customer input fields (2nd, 3rd, ...)
+                  ...additionalFields.map((ef) {
+                    final hasVal = ef.ctrl.text.trim().isNotEmpty;
+                    final efAccent = const Color(0xFF38BDF8);
+                    return Container(
+                      margin: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: hasVal
+                              ? const Color(0xFF10B981).withValues(alpha: 0.65)
+                              : (ef.required ? efAccent.withValues(alpha: 0.5) : lineCol),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  ef.label,
+                                  style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: (hasVal ? const Color(0xFF10B981) : (ef.required ? const Color(0xFFF59E0B) : const Color(0xFF64748B))).withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  hasVal ? 'تکمیل شد ✓' : (ef.required ? 'الزامی' : 'اختیاری'),
+                                  style: TextStyle(
+                                    fontFamily: 'Shabnam',
+                                    fontSize: 9.4,
+                                    fontWeight: FontWeight.w900,
+                                    color: hasVal ? const Color(0xFF10B981) : (ef.required ? const Color(0xFFF59E0B) : subInk),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: ef.ctrl,
+                            onChanged: (_) => setS(() {}),
+                            style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.6, fontWeight: FontWeight.w700),
+                            decoration: InputDecoration(
+                              hintText: '${ef.label} را وارد کنید...',
+                              hintStyle: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 11.4),
+                              filled: true,
+                              fillColor: innerBg,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: lineCol)),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: lineCol)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+
                   // 4. Smart Wallet Deduction Toggle Card (VPN-style)
                   const SizedBox(height: 12),
                   GestureDetector(
@@ -1063,6 +1155,13 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                               karaToast(context, 'لطفاً «${custLabel.isNotEmpty ? custLabel : 'اطلاعات مورد نیاز'}» را وارد کنید.', error: true);
                               return;
                             }
+                            for (final ef in additionalFields) {
+                              if (ef.required && ef.ctrl.text.trim().isEmpty) {
+                                karaToast(context, 'لطفاً «${ef.label}» را وارد کنید.', error: true);
+                                return;
+                              }
+                            }
+                            final combinedAccInfo = buildCombinedAccountInfo();
                             if (needGateway) {
                               if (selGateway == 'card') {
                                 if (uploadingReceipt) {
@@ -1077,7 +1176,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                                 try {
                                   final rRes = await context.read<AppProvider>().api.post('/api/virtual/buy-card', {
                                     'product_id': p['id'],
-                                    'account_info': accCtrl.text.trim(),
+                                    'account_info': combinedAccInfo,
                                     'payer_card': payerCardCtrl.text.trim(),
                                     'receipt_url': receiptUrl,
                                     'amount': payable,
@@ -1118,7 +1217,7 @@ class _VirtualProductsScreenState extends State<VirtualProductsScreen> with Sing
                             try {
                               final res = await context.read<AppProvider>().api.post('/api/virtual/buy', {
                                 'product_id': p['id'],
-                                'account_info': accCtrl.text.trim(),
+                                'account_info': combinedAccInfo,
                               });
                               if (!mounted) return;
                               HapticFeedback.heavyImpact();

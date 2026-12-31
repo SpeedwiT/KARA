@@ -217,7 +217,42 @@ class _MyShopScreenState extends State<MyShopScreen> {
     final modelCtrl = TextEditingController(text: '${specs['model'] ?? ''}');
     final originCtrl = TextEditingController(text: '${specs['origin'] ?? ''}');
     final shippingCtrl = TextEditingController(text: '${specs['shipping_time'] ?? 'ارسال ۱ تا ۲ روز کاری'}');
-    final highlightsCtrl = TextEditingController(text: '${specs['highlights'] ?? ''}');
+    final customSpecRows = <Map<String, TextEditingController>>[];
+    if (specs['custom_specs'] is List && (specs['custom_specs'] as List).isNotEmpty) {
+      for (final item in (specs['custom_specs'] as List)) {
+        if (item is Map) {
+          final k = '${item['label'] ?? item['key'] ?? item['name'] ?? ''}'.trim();
+          final v = '${item['value'] ?? ''}'.trim();
+          customSpecRows.add({
+            'label': TextEditingController(text: k),
+            'value': TextEditingController(text: v),
+          });
+        }
+      }
+    } else if ('${specs['highlights'] ?? ''}'.trim().isNotEmpty) {
+      for (final rawLine in '${specs['highlights']}'.split(RegExp(r'[\n\r]+'))) {
+        final line = rawLine.trim();
+        if (line.isEmpty) continue;
+        final colonIdx = line.indexOf(':');
+        if (colonIdx > 0) {
+          customSpecRows.add({
+            'label': TextEditingController(text: line.substring(0, colonIdx).trim()),
+            'value': TextEditingController(text: line.substring(colonIdx + 1).trim()),
+          });
+        } else {
+          customSpecRows.add({
+            'label': TextEditingController(text: line),
+            'value': TextEditingController(text: ''),
+          });
+        }
+      }
+    }
+    if (customSpecRows.isEmpty) {
+      customSpecRows.add({
+        'label': TextEditingController(),
+        'value': TextEditingController(),
+      });
+    }
     final inBoxCtrl = TextEditingController(text: '${specs['in_box'] ?? ''}');
     String condition = '${specs['condition'] ?? 'نو / آکبند'}';
     final selectedColors = <String>{
@@ -236,7 +271,18 @@ class _MyShopScreenState extends State<MyShopScreen> {
       'صورتی',
       'خاکستری',
     ];
-    final imageCtrl = TextEditingController(text: '${specs['image_url'] ?? ''}');
+    final galleryImages = <String>[];
+    if (specs['images'] is List) {
+      for (final im in (specs['images'] as List)) {
+        final u = '$im'.trim();
+        if (u.isNotEmpty && !galleryImages.contains(u)) galleryImages.add(u);
+      }
+    }
+    final legacyImg = '${specs['image_url'] ?? ''}'.trim();
+    if (legacyImg.isNotEmpty && !galleryImages.contains(legacyImg)) {
+      galleryImages.insert(0, legacyImg);
+    }
+    final imageCtrl = TextEditingController(text: '');
     final videoCtrl = TextEditingController(text: '${specs['video_url'] ?? ''}');
     final descCtrl = TextEditingController(text: '${existing?['description'] ?? ''}');
     final promptCtrl = TextEditingController(text: '${existing?['input_prompt'] ?? specs['input_prompt'] ?? ''}');
@@ -531,7 +577,20 @@ class _MyShopScreenState extends State<MyShopScreen> {
                           children: [
                             const Icon(Icons.perm_media_rounded, size: 17, color: Color(0xFF0EA5E9)),
                             const SizedBox(width: 6),
-                            Text('عکس و ویدیوی محصول (آپلود مستقیم)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                            Expanded(
+                              child: Text('گالری تصاویر و ویدیوی محصول', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                '${faFormatInt(galleryImages.length)} / ۱۰',
+                                style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF0EA5E9)),
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -545,24 +604,35 @@ class _MyShopScreenState extends State<MyShopScreen> {
                                   minimumSize: const Size.fromHeight(42),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
                                 ),
-                                onPressed: uploadingImg
+                                onPressed: uploadingImg || galleryImages.length >= 10
                                     ? null
                                     : () async {
-                                        final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 88);
-                                        if (x == null) return;
+                                        final picked = await ImagePicker().pickMultiImage(maxWidth: 1600, imageQuality: 88);
+                                        if (picked.isEmpty) return;
                                         setS(() => uploadingImg = true);
                                         try {
-                                          final bytes = await x.readAsBytes();
-                                          final res = await context.read<AppProvider>().api.uploadBytes(
-                                            '/api/admin/virtual/upload-file',
-                                            'file',
-                                            bytes,
-                                            filename: x.name.isNotEmpty ? x.name : 'product.jpg',
-                                          );
-                                          final url = '${res['url'] ?? ''}'.trim();
-                                          if (url.isNotEmpty) {
-                                            setS(() => imageCtrl.text = url);
-                                            if (ctx.mounted) karaToast(ctx, 'تصویر محصول آپلود شد ✓');
+                                          int added = 0;
+                                          for (final x in picked) {
+                                            if (galleryImages.length >= 10) break;
+                                            final bytes = await x.readAsBytes();
+                                            if (bytes.isEmpty || !ctx.mounted) continue;
+                                            final res = await context.read<AppProvider>().api.uploadBytes(
+                                              '/api/admin/virtual/upload-file',
+                                              'file',
+                                              bytes,
+                                              filename: x.name.isNotEmpty ? x.name : 'product.jpg',
+                                            );
+                                            final url = '${res['url'] ?? ''}'.trim();
+                                            if (url.isNotEmpty && !galleryImages.contains(url)) {
+                                              galleryImages.add(url);
+                                              added++;
+                                            }
+                                          }
+                                          if (ctx.mounted) {
+                                            setS(() {});
+                                            if (added > 0) {
+                                              karaToast(ctx, '${faFormatInt(added)} تصویر به گالری محصول اضافه شد ✓');
+                                            }
                                           }
                                         } catch (_) {
                                           if (ctx.mounted) karaToast(ctx, 'آپلود تصویر ناموفق بود.', error: true);
@@ -572,8 +642,8 @@ class _MyShopScreenState extends State<MyShopScreen> {
                                       },
                                 icon: uploadingImg
                                     ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
-                                    : const Icon(Icons.photo_library_rounded, size: 17),
-                                label: const Text('آپلود عکس', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w800)),
+                                    : const Icon(Icons.add_photo_alternate_rounded, size: 17),
+                                label: const Text('افزودن عکس (چندتایی)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.6, fontWeight: FontWeight.w800)),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -622,34 +692,87 @@ class _MyShopScreenState extends State<MyShopScreen> {
                             ),
                           ],
                         ),
-                        if (imageCtrl.text.trim().isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: Image.network(
-                                  context.read<AppProvider>().resolveMediaUrl(imageCtrl.text.trim()),
-                                  height: 110,
-                                  width: double.infinity,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const SizedBox(height: 40, child: Center(child: Text('پیش‌نمایش تصویر در دسترس نیست', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10)))),
-                                ),
-                              ),
-                              Positioned(
-                                top: 6,
-                                left: 6,
-                                child: CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor: Colors.black54,
-                                  child: IconButton(
-                                    padding: EdgeInsets.zero,
-                                    icon: const Icon(Icons.close_rounded, color: Colors.white, size: 16),
-                                    onPressed: () => setS(() => imageCtrl.clear()),
+                        if (galleryImages.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 106,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: galleryImages.length,
+                              separatorBuilder: (_, __) => const SizedBox(width: 8),
+                              itemBuilder: (_, idx) {
+                                final imgU = galleryImages[idx];
+                                final isCover = idx == 0;
+                                return GestureDetector(
+                                  onTap: () {
+                                    if (!isCover) {
+                                      setS(() {
+                                        galleryImages.removeAt(idx);
+                                        galleryImages.insert(0, imgU);
+                                      });
+                                      karaToast(ctx, 'تصویر انتخاب‌شده به‌عنوان کاور اصلی تنظیم شد.');
+                                    }
+                                  },
+                                  child: Container(
+                                    width: 106,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: isCover ? const Color(0xFFFF6B00) : c.cardBorder,
+                                        width: isCover ? 2 : 1,
+                                      ),
+                                      color: c.card,
+                                    ),
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(11),
+                                          child: Image.network(
+                                            context.read<AppProvider>().resolveMediaUrl(imgU),
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, size: 22)),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 4,
+                                          left: 4,
+                                          child: GestureDetector(
+                                            onTap: () => setS(() => galleryImages.removeAt(idx)),
+                                            child: Container(
+                                              width: 22,
+                                              height: 22,
+                                              decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                                              child: const Icon(Icons.close_rounded, color: Colors.white, size: 14),
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          bottom: 4,
+                                          right: 4,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: isCover ? const Color(0xFFFF6B00) : Colors.black54,
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              isCover ? 'اصلی' : '${faFormatInt(idx + 1)}',
+                                              style: const TextStyle(fontFamily: 'Shabnam', fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ],
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'برای تعیین تصویر اصلی، روی هر عکس بزنید.',
+                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, color: c.textSecondary),
                           ),
                         ],
                         if (videoCtrl.text.trim().isNotEmpty) ...[
@@ -777,8 +900,154 @@ class _MyShopScreenState extends State<MyShopScreen> {
                         ),
                         const SizedBox(height: 10),
                         _sheetField(c, 'توضیحات کامل محصول', descCtrl, hint: 'معرفی کامل، کاربرد و جزئیات محصول...', maxLines: 3),
-                        const SizedBox(height: 8),
-                        _sheetField(c, 'ویژگی‌های کلیدی (هر مورد در یک خط)', highlightsCtrl, hint: 'صفحه‌نمایش AMOLED\nباتری ۵۰۰۰ میلی‌آمپر', maxLines: 2),
+                        const SizedBox(height: 12),
+                        // Smart Two-Column Key-Value Specifications Builder
+                        Container(
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: c.cardBorder),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.tune_rounded, size: 16, color: Color(0xFFFF6B00)),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'مشخصات و ویژگی‌های فنی (کلید / مقدار)',
+                                      style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFF6B00).withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      '${faFormatInt(customSpecRows.length)} ردیف',
+                                      style: const TextStyle(fontFamily: 'Shabnam', fontSize: 9.8, fontWeight: FontWeight.w800, color: Color(0xFFFF6B00)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 2),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'نام متغیر',
+                                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w800, color: c.textSecondary),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'مقدار متغیر',
+                                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w800, color: c.textSecondary),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 30),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              ...List.generate(customSpecRows.length, (idx) {
+                                final row = customSpecRows[idx];
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 7),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextField(
+                                          controller: row['label'],
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, color: c.textPrimary),
+                                          decoration: InputDecoration(
+                                            hintText: idx == 0 ? 'مثلاً رم گوشی' : 'نام ویژگی',
+                                            hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary.withValues(alpha: 0.7)),
+                                            isDense: true,
+                                            filled: true,
+                                            fillColor: c.card,
+                                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.cardBorder)),
+                                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.cardBorder)),
+                                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFFF6B00), width: 1.4)),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: row['value'],
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, color: c.textPrimary),
+                                          decoration: InputDecoration(
+                                            hintText: idx == 0 ? 'مثلاً ۸ گیگابایت' : 'مقدار ویژگی',
+                                            hintStyle: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary.withValues(alpha: 0.7)),
+                                            isDense: true,
+                                            filled: true,
+                                            fillColor: c.card,
+                                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.cardBorder)),
+                                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.cardBorder)),
+                                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFFF6B00), width: 1.4)),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      SizedBox(
+                                        width: 26,
+                                        height: 26,
+                                        child: IconButton(
+                                          padding: EdgeInsets.zero,
+                                          tooltip: 'حذف ردیف',
+                                          icon: Icon(Icons.close_rounded, size: 17, color: customSpecRows.length > 1 ? const Color(0xFFEF4444) : c.textSecondary.withValues(alpha: 0.45)),
+                                          onPressed: () {
+                                            setS(() {
+                                              if (customSpecRows.length > 1) {
+                                                customSpecRows.removeAt(idx);
+                                              } else {
+                                                row['label']!.clear();
+                                                row['value']!.clear();
+                                              }
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                              const SizedBox(height: 4),
+                              OutlinedButton.icon(
+                                onPressed: customSpecRows.length >= 40
+                                    ? null
+                                    : () => setS(() {
+                                          customSpecRows.add({
+                                            'label': TextEditingController(),
+                                            'value': TextEditingController(),
+                                          });
+                                        }),
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: const Text(
+                                  'افزودن ویژگی جدید',
+                                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w800),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFFFF6B00),
+                                  side: const BorderSide(color: Color(0xFFFF6B00)),
+                                  minimumSize: const Size.fromHeight(38),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         _sheetField(c, 'اقلام داخل جعبه', inBoxCtrl, hint: 'مثلاً کابل شارژ، دفترچه راهنما، قاب ژله‌ای'),
                         const SizedBox(height: 8),
@@ -837,9 +1106,32 @@ class _MyShopScreenState extends State<MyShopScreen> {
                                 'shipping_time': shippingCtrl.text.trim(),
                                 'condition': condition,
                                 'colors': selectedColors.toList(),
-                                'highlights': highlightsCtrl.text.trim(),
+                                'custom_specs': customSpecRows
+                                    .map((r) => {
+                                          'label': r['label']!.text.trim(),
+                                          'value': r['value']!.text.trim(),
+                                        })
+                                    .where((m) => m['label']!.isNotEmpty || m['value']!.isNotEmpty)
+                                    .toList(),
+                                'highlights': customSpecRows
+                                    .map((r) {
+                                      final k = r['label']!.text.trim();
+                                      final v = r['value']!.text.trim();
+                                      if (k.isEmpty && v.isEmpty) return '';
+                                      if (v.isEmpty) return k;
+                                      if (k.isEmpty) return v;
+                                      return '$k: $v';
+                                    })
+                                    .where((s) => s.isNotEmpty)
+                                    .join('\n'),
                                 'in_box': inBoxCtrl.text.trim(),
-                                'image_url': imageCtrl.text.trim(),
+                                'image_url': galleryImages.isNotEmpty ? galleryImages.first : imageCtrl.text.trim(),
+                                'images': () {
+                                  final typed = imageCtrl.text.trim();
+                                  final out = <String>[...galleryImages];
+                                  if (typed.isNotEmpty && !out.contains(typed)) out.add(typed);
+                                  return out.take(10).toList();
+                                }(),
                                 'video_url': videoCtrl.text.trim(),
                                 'amazing_offer': amazing,
                                 'stock': stockCtrl.text.trim().isEmpty ? null : _parseDigits(stockCtrl.text),

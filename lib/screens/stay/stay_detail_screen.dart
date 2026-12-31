@@ -529,23 +529,8 @@ class _StayDetailScreenState extends State<StayDetailScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  // Quick specs
-                  Container(
-                    key: _keys[1],
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 10,
-                      children: [
-                        _specPill(c, Icons.villa_rounded, stayKindLabel('${_data['kind'] ?? 'villa'}')),
-                        _specPill(c, Icons.people_rounded, 'تا ${stayFaNum(_data['max_guests'] ?? 6)} مهمان'),
-                        _specPill(c, Icons.bed_rounded, '${stayFaNum(_data['bedrooms'] ?? 1)} اتاق خواب'),
-                        if ((int.tryParse('${_data['building_area'] ?? 0}') ?? 0) > 0)
-                          _specPill(c, Icons.square_foot_rounded, '${stayFaNum(_data['building_area'])} متر'),
-                      ],
-                    ),
-                  ),
+                  // Complete framed specs section
+                  _buildFullSpecsSection(c, specs, instant),
                   const SizedBox(height: 16),
                   // Description
                   _sectionTitle(c, 'درباره اقامتگاه'),
@@ -559,31 +544,12 @@ class _StayDetailScreenState extends State<StayDetailScreen> {
                     onPressed: () => setState(() => _descExpanded = !_descExpanded),
                     child: Text(_descExpanded ? 'نمایش کمتر' : 'مشاهده کامل', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w700, color: c.primary)),
                   ),
-                  // Amenities
-                  _sectionTitle(c, 'امکانات اقامتگاه'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: (_amenitiesExpanded ? amenities : amenities.take(6).toList()).map((a) => Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.cardBorder)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(stayAmenityIcon(a), size: 16, color: c.primary),
-                              const SizedBox(width: 6),
-                              Text(stayAmenityLabel(a, amenityLabels), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textPrimary)),
-                            ],
-                          ),
-                        )).toList(),
-                  ),
-                  if (amenities.length > 6)
-                    TextButton(
-                      onPressed: () => setState(() => _amenitiesExpanded = !_amenitiesExpanded),
-                      child: Text(_amenitiesExpanded ? 'بستن' : 'مشاهده همه (${stayFaNum(amenities.length)})', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w700, color: c.primary)),
-                    ),
+                  // Amenities (Persian labels + notes + other amenities)
+                  _buildAmenitiesSection(c, amenities, amenityLabels, specs),
+                  // Hygiene & Safety checklists (if registered)
+                  _buildHygieneAndSafety(c, specs),
                   const SizedBox(height: 16),
-                  // Jalali Pricing Calendar
+                  // Jalali Pricing Calendar + Seasonal rates + Discounts
                   Container(
                     key: _keys[2],
                     child: Column(
@@ -621,26 +587,13 @@ class _StayDetailScreenState extends State<StayDetailScreen> {
                             },
                           ),
                         ),
+                        _buildSeasonalAndDiscounts(c, specs, price),
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Cancel Policy & Rules
-                  _sectionTitle(c, 'مقررات لغو و تحویل'),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.cardBorder)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('سیاست ${stayCancelLabel('${_data['cancel_policy'] ?? 'balanced'}')}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.primary)),
-                        const SizedBox(height: 4),
-                        Text(stayCancelDesc('${_data['cancel_policy'] ?? 'balanced'}'), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),
-                        const Divider(height: 20),
-                        Text('ورود: ${specs['check_in_from'] ?? '۱۴:۰۰'}  ·  خروج: ${specs['check_out_time'] ?? '۱۱ صبح'}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textPrimary)),
-                      ],
-                    ),
-                  ),
+                  // Cancel Policy & Rules (complete check-in window + rules pills + note)
+                  _buildRulesSection(c, specs),
                   const SizedBox(height: 16),
                   // Map
                   Container(
@@ -764,7 +717,7 @@ class _StayDetailScreenState extends State<StayDetailScreen> {
                         Text(stayToman(oldPrice), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, decoration: TextDecoration.lineThrough, color: c.textSecondary)),
                       ],
                     ),
-                  Text('شبی ${stayToman(price)}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                  Text('شبی ${stayFaNum(stayToman(price))}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 14, fontWeight: FontWeight.w900, color: c.textPrimary)),
                 ],
               ),
               const SizedBox(width: 10),
@@ -789,6 +742,616 @@ class _StayDetailScreenState extends State<StayDetailScreen> {
           ),
         ).animate().slideY(begin: 0.2, end: 0, duration: 240.ms),
       ),
+    );
+  }
+
+  Widget _buildFullSpecsSection(KaraColors c, Map<String, dynamic> specs, bool instant) {
+    final kindLabel = stayKindLabel('${_data['kind'] ?? 'villa'}');
+    final spaceType = '${specs['space_type'] ?? _data['space_type'] ?? ''}'.trim();
+    final region = '${specs['region'] ?? _data['region'] ?? ''}'.trim();
+    final province = '${specs['province'] ?? _data['province'] ?? ''}'.trim();
+    final stdGuests = int.tryParse('${specs['standard_guests'] ?? _data['standard_guests'] ?? 0}') ?? 0;
+    final maxGuests = int.tryParse('${_data['max_guests'] ?? 0}') ?? 0;
+    final bedrooms = int.tryParse('${specs['bedrooms'] ?? _data['bedrooms'] ?? 0}') ?? 0;
+    final buildingArea = int.tryParse('${specs['building_area'] ?? _data['building_area'] ?? 0}') ?? 0;
+    final landArea = int.tryParse('${specs['land_area'] ?? _data['land_area'] ?? 0}') ?? 0;
+    final minNights = int.tryParse('${specs['min_nights'] ?? 0}') ?? 0;
+    final ownershipType = '${specs['ownership_type'] ?? ''}'.trim();
+
+    final items = <({IconData icon, String label, String value})>[
+      (icon: Icons.villa_rounded, label: 'نوع اقامتگاه', value: kindLabel),
+      if (spaceType.isNotEmpty) (icon: Icons.meeting_room_outlined, label: 'نوع فضا', value: spaceType),
+      if (region.isNotEmpty) (icon: Icons.landscape_rounded, label: 'بافت منطقه', value: region),
+      if (province.isNotEmpty) (icon: Icons.map_outlined, label: 'استان', value: province),
+      if (stdGuests > 0) (icon: Icons.group_outlined, label: 'ظرفیت استاندارد', value: '${stayFaNum(stdGuests)} نفر'),
+      if (maxGuests > 0) (icon: Icons.groups_rounded, label: 'حداکثر ظرفیت', value: '${stayFaNum(maxGuests)} نفر'),
+      if (bedrooms >= 0) (icon: Icons.bed_rounded, label: 'اتاق خواب', value: bedrooms == 0 ? 'بدون اتاق (سوئیت)' : '${stayFaNum(bedrooms)} اتاق'),
+      if (buildingArea > 0) (icon: Icons.square_foot_rounded, label: 'زیربنا', value: '${stayFaNum(buildingArea)} متر'),
+      if (landArea > 0) (icon: Icons.straighten_rounded, label: 'مساحت زمین', value: '${stayFaNum(landArea)} متر'),
+      if (minNights > 0) (icon: Icons.nights_stay_outlined, label: 'حداقل اقامت', value: '${stayFaNum(minNights)} شب'),
+      (icon: instant ? Icons.bolt_rounded : Icons.verified_user_outlined, label: 'نوع رزرو', value: instant ? 'رزرو فوری' : 'تأیید میزبان'),
+      if (ownershipType.isNotEmpty) (icon: Icons.badge_outlined, label: 'نوع مالکیت', value: ownershipType),
+    ];
+
+    // Sleeping spaces
+    final sleepMap = specs['sleeping_spaces'] is Map ? Map<String, dynamic>.from(specs['sleeping_spaces'] as Map) : const <String, dynamic>{};
+    final sleepRooms = sleepMap['rooms'] is List ? (sleepMap['rooms'] as List).whereType<Map>().toList() : const <Map>[];
+    final commonMap = sleepMap['common'] is Map ? Map<String, dynamic>.from(sleepMap['common'] as Map) : const <String, dynamic>{};
+    final sleepNote = '${sleepMap['note'] ?? ''}'.trim();
+
+    String formatBeds(Map m) {
+      final parts = <String>[];
+      final d = int.tryParse('${m['double'] ?? 0}') ?? 0;
+      final s = int.tryParse('${m['single'] ?? 0}') ?? 0;
+      final t = int.tryParse('${m['traditional'] ?? 0}') ?? 0;
+      final f = int.tryParse('${m['sofa'] ?? 0}') ?? 0;
+      if (d > 0) parts.add('${stayFaNum(d)} تخت دونفره');
+      if (s > 0) parts.add('${stayFaNum(s)} تخت تک‌نفره');
+      if (t > 0) parts.add('${stayFaNum(t)} رختخواب سنتی');
+      if (f > 0) parts.add('${stayFaNum(f)} مبل تخت‌خواب‌شو');
+      return parts.join(' · ');
+    }
+
+    final roomLines = <({String title, String detail})>[];
+    for (var i = 0; i < sleepRooms.length; i++) {
+      final detail = formatBeds(sleepRooms[i]);
+      if (detail.isNotEmpty) {
+        roomLines.add((title: 'اتاق ${stayFaNum(i + 1)}', detail: detail));
+      }
+    }
+    final commonDetail = formatBeds(commonMap);
+    if (commonDetail.isNotEmpty) {
+      roomLines.add((title: 'فضای مشترک', detail: commonDetail));
+    }
+
+    return Container(
+      key: _keys[1],
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: c.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.fact_check_outlined, size: 17, color: c.primary),
+              const SizedBox(width: 6),
+              Text(
+                'مشخصات اصلی اقامتگاه',
+                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (ctx, box) {
+              final tileW = (box.maxWidth - 10) / 2;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: items
+                    .map((it) => SizedBox(
+                          width: tileW,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: c.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: c.cardBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: c.primary.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                  child: Icon(it.icon, size: 16, color: c.primary),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        it.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10, color: c.textSecondary),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        it.value,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ))
+                    .toList(),
+              );
+            },
+          ),
+          if (roomLines.isNotEmpty || sleepNote.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.cardBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.king_bed_outlined, size: 16, color: c.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        'فضای خواب و تخت‌ها',
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ...roomLines.map((rl) => Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${rl.title}: ',
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                            ),
+                            Expanded(
+                              child: Text(
+                                rl.detail,
+                                style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )),
+                  if (sleepNote.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      sleepNote,
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary, height: 1.5),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAmenitiesSection(
+    KaraColors c,
+    List<String> amenities,
+    Map<String, dynamic> amenityLabels,
+    Map<String, dynamic> specs,
+  ) {
+    final notesMap = specs['amenity_notes'] is Map ? Map<String, dynamic>.from(specs['amenity_notes'] as Map) : const <String, dynamic>{};
+    final otherAmenities = '${specs['other_amenities'] ?? ''}'.trim();
+    final validNotes = notesMap.entries.where((e) => '${e.value}'.trim().isNotEmpty).toList();
+    if (amenities.isEmpty && otherAmenities.isEmpty && validNotes.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final shownAmenities = _amenitiesExpanded ? amenities : amenities.take(10).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(c, 'امکانات اقامتگاه'),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: c.cardBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (shownAmenities.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: shownAmenities
+                      .map((a) => Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: c.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: c.cardBorder),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(stayAmenityIcon(a), size: 16, color: c.primary),
+                                const SizedBox(width: 6),
+                                Text(
+                                  stayAmenityLabel(a, amenityLabels),
+                                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary),
+                                ),
+                              ],
+                            ),
+                          ))
+                      .toList(),
+                ),
+              if (amenities.length > 10)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => setState(() => _amenitiesExpanded = !_amenitiesExpanded),
+                    child: Text(
+                      _amenitiesExpanded ? 'بستن' : 'مشاهده همه (${stayFaNum(amenities.length)})',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontWeight: FontWeight.w700, color: c.primary),
+                    ),
+                  ),
+                ),
+              if (validNotes.isNotEmpty) ...[
+                const Divider(height: 20),
+                ...validNotes.map((e) => Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(stayAmenityIcon(e.key), size: 14, color: c.primary),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${stayAmenityLabel(e.key, amenityLabels)}: ${'${e.value}'.trim()}',
+                              style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary, height: 1.45),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )),
+              ],
+              if (otherAmenities.isNotEmpty) ...[
+                const Divider(height: 20),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.add_circle_outline_rounded, size: 15, color: c.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'سایر امکانات: $otherAmenities',
+                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary, height: 1.45),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHygieneAndSafety(KaraColors c, Map<String, dynamic> specs) {
+    final hygiene = specs['hygiene_items'] is List
+        ? (specs['hygiene_items'] as List).map((e) => '$e'.trim()).where((e) => e.isNotEmpty).toList()
+        : <String>[];
+    final otherHygiene = '${specs['other_hygiene'] ?? ''}'.trim();
+    final safety = specs['safety_items'] is List
+        ? (specs['safety_items'] as List).map((e) => '$e'.trim()).where((e) => e.isNotEmpty).toList()
+        : <String>[];
+    if (hygiene.isEmpty && otherHygiene.isEmpty && safety.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hygiene.isNotEmpty || otherHygiene.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _sectionTitle(c, 'اقلام و موارد بهداشتی'),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: c.cardBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...hygiene.map((item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 7),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF10B981)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(item, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textPrimary)),
+                          ),
+                        ],
+                      ),
+                    )),
+                if (otherHygiene.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'توضیحات بهداشتی: $otherHygiene',
+                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary, height: 1.5),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (safety.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _sectionTitle(c, 'تجهیزات ایمنی'),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: c.cardBorder),
+            ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: safety
+                  .map((item) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0EA5E9).withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.shield_outlined, size: 15, color: Color(0xFF0EA5E9)),
+                            const SizedBox(width: 6),
+                            Text(item, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                          ],
+                        ),
+                      ))
+                  .toList(),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSeasonalAndDiscounts(KaraColors c, Map<String, dynamic> specs, num basePrice) {
+    final nowruz = int.tryParse('${specs['nowruz_rate'] ?? 0}') ?? 0;
+    final seasonal = specs['seasonal_rates'] is Map ? Map<String, dynamic>.from(specs['seasonal_rates'] as Map) : const <String, dynamic>{};
+    final discounts = specs['discounts'] is Map ? Map<String, dynamic>.from(specs['discounts'] as Map) : const <String, dynamic>{};
+    final midDisc = int.tryParse('${discounts['mid_term_percent'] ?? 0}') ?? 0;
+    final longDisc = int.tryParse('${discounts['long_term_percent'] ?? 0}') ?? 0;
+
+    final seasonRows = <({String season, int mid, int wknd, int peak})>[];
+    for (final s in kStaySeasons) {
+      final m = seasonal[s];
+      if (m is Map) {
+        final mid = int.tryParse('${m['mid'] ?? 0}') ?? 0;
+        final wknd = int.tryParse('${m['wknd'] ?? 0}') ?? 0;
+        final peak = int.tryParse('${m['peak'] ?? 0}') ?? 0;
+        if (mid > 0 || wknd > 0 || peak > 0) {
+          seasonRows.add((season: s, mid: mid, wknd: wknd, peak: peak));
+        }
+      }
+    }
+
+    if (seasonRows.isEmpty && midDisc <= 0 && longDisc <= 0 && (nowruz <= 0 || nowruz == basePrice.round())) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: c.cardBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (midDisc > 0 || longDisc > 0) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (midDisc > 0)
+                    _discountPill(c, 'تخفیف میان‌مدت (هفتگی)', '${stayFaNum(midDisc)}٪'),
+                  if (longDisc > 0)
+                    _discountPill(c, 'تخفیف بلندمدت (ماهانه)', '${stayFaNum(longDisc)}٪'),
+                ],
+              ),
+              if (seasonRows.isNotEmpty || nowruz > 0) const Divider(height: 20),
+            ],
+            if (nowruz > 0 && nowruz != basePrice.round())
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    const Icon(Icons.celebration_outlined, size: 16, color: Color(0xFFF59E0B)),
+                    const SizedBox(width: 6),
+                    Text('نرخ نوروز:', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w700, color: c.textSecondary)),
+                    const Spacer(),
+                    Text(stayFaNum(stayToman(nowruz)), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                  ],
+                ),
+              ),
+            ...seasonRows.map((r) => Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: c.cardBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('نرخ فصل ${r.season}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: c.primary)),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
+                          children: [
+                            if (r.mid > 0) Text('عادی: ${stayFaNum(stayToman(r.mid))}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                            if (r.wknd > 0) Text('آخر هفته: ${stayFaNum(stayToman(r.wknd))}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                            if (r.peak > 0) Text('ایام اوج: ${stayFaNum(stayToman(r.peak))}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, color: c.textSecondary)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _discountPill(KaraColors c, String title, String percent) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF10B981).withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+        ),
+        child: Text(
+          '$title: $percent',
+          style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
+        ),
+      );
+
+  Widget _buildRulesSection(KaraColors c, Map<String, dynamic> specs) {
+    final checkInFrom = '${specs['check_in_from'] ?? '۱۴:۰۰'}'.trim();
+    final checkInTo = specs['check_in_24h'] == true ? 'نامحدود (۲۴ ساعته)' : '${specs['check_in_to'] ?? ''}'.trim();
+    final checkOut = '${specs['check_out_time'] ?? '۱۱ صبح'}'.trim();
+    final rules = specs['rules'] is Map ? Map<String, dynamic>.from(specs['rules'] as Map) : const <String, dynamic>{};
+    final ruleNote = '${rules['note'] ?? ''}'.trim();
+    final ruleDefs = <({String key, String label, IconData icon})>[
+      (key: 'pets', label: 'حیوان خانگی', icon: Icons.pets_rounded),
+      (key: 'party', label: 'مهمانی و دورهمی', icon: Icons.celebration_rounded),
+      (key: 'smoking', label: 'استعمال دخانیات', icon: Icons.smoke_free_rounded),
+      (key: 'foreign', label: 'پذیرش اتباع خارجی', icon: Icons.public_rounded),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(c, 'مقررات لغو و تحویل'),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.cardBorder)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('سیاست ${stayCancelLabel('${_data['cancel_policy'] ?? 'balanced'}')}', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w800, color: c.primary)),
+              const SizedBox(height: 4),
+              Text(stayCancelDesc('${_data['cancel_policy'] ?? 'balanced'}'), style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, color: c.textSecondary)),
+              const Divider(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(11), border: Border.all(color: c.cardBorder)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('ساعت ورود', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
+                          const SizedBox(height: 2),
+                          Text(
+                            checkInTo.isNotEmpty ? '$checkInFrom تا $checkInTo' : checkInFrom,
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(11), border: Border.all(color: c.cardBorder)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('ساعت خروج', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary)),
+                          const SizedBox(height: 2),
+                          Text(checkOut, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (rules.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: ruleDefs.where((r) => rules.containsKey(r.key)).map((r) {
+                    final allowed = rules[r.key] == true;
+                    final col = allowed ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: col.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: col.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(r.icon, size: 14, color: col),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${r.label}: ${allowed ? 'مجاز' : 'غیرمجاز'}',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: col),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+              if (ruleNote.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'توضیحات قوانین: $ruleNote',
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, color: c.textSecondary, height: 1.5),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 

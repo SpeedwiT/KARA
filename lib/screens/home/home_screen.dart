@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
@@ -47,7 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const _banners = [
     _PromoBanner(
-      title: 'اشتراک ویژه قندشکن پرسرعت',
+      title: 'اشتراک ویژه سرویس هوشمند پرسرعت',
       subtitle: 'اتصال پایدار و بدون قطعی در تمام اپراتورها',
       cta: 'مشاهده پلن‌ها',
       colors: [Color(0xFF4C1D95), Color(0xFF7C3AED)],
@@ -576,13 +577,64 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _handleBanner(_PromoBanner b) {
-    if (b.actionType == 'none' || b.actionTarget.trim().isEmpty) return;
+  Future<void> _handleBanner(_PromoBanner b) async {
+    final target = b.actionTarget.trim();
+    if (b.actionType == 'none' || target.isEmpty) return;
     if (b.actionType == 'tab') {
-      _goTab(int.tryParse(b.actionTarget) ?? 0);
-    } else {
-      _openRoute(b.actionTarget);
+      _goTab(int.tryParse(target) ?? 0);
+      return;
     }
+    final lower = target.toLowerCase();
+    final looksExternal = b.actionType == 'url' ||
+        b.actionType == 'link' ||
+        b.actionType == 'external' ||
+        lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.startsWith('tg://') ||
+        lower.startsWith('tel:') ||
+        lower.startsWith('mailto:') ||
+        lower.startsWith('t.me/') ||
+        lower.startsWith('www.') ||
+        lower.startsWith('@');
+    if (looksExternal) {
+      String normalized = target;
+      if (normalized.startsWith('@')) {
+        normalized = 'https://t.me/${normalized.substring(1).trim()}';
+      } else if (!lower.startsWith('http://') &&
+          !lower.startsWith('https://') &&
+          !lower.startsWith('tg://') &&
+          !lower.startsWith('tel:') &&
+          !lower.startsWith('mailto:')) {
+        normalized = 'https://$normalized';
+      }
+      final uri = Uri.tryParse(normalized);
+      if (uri == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('آدرس لینک بنر نامعتبر است.')),
+          );
+        }
+        return;
+      }
+      try {
+        final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (!ok) {
+          await launchUrl(uri, mode: LaunchMode.platformDefault);
+        }
+      } catch (_) {
+        try {
+          await launchUrl(uri, mode: LaunchMode.platformDefault);
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('امکان باز کردن این لینک وجود ندارد.')),
+            );
+          }
+        }
+      }
+      return;
+    }
+    _openRoute(target);
   }
 
   @override
@@ -617,7 +669,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final tiles = <_ServiceTileData>[
       if (app.vpnEnabled)
         _ServiceTileData(
-          label: 'قندشکن',
+          label: 'سرویس ویژه',
           icon: Icons.shield_rounded,
           color: const Color(0xFF2563EB),
           onTap: () => _goTab(1),
@@ -2394,7 +2446,7 @@ class _KaraGlobalSearchSheetState extends State<_KaraGlobalSearchSheet> {
     final modules = <({String title, String sub, IconData icon, Color color, String keywords, VoidCallback onTap})>[
       if (widget.vpnEnabled)
         (
-          title: 'قندشکن پرسرعت کارا',
+          title: 'سرویس هوشمند پرسرعت کارا',
           sub: 'خرید پلن، مدیریت سرویس و کانفیگ‌ها',
           icon: Icons.shield_rounded,
           color: const Color(0xFF3B82F6),
@@ -2534,7 +2586,7 @@ class _KaraGlobalSearchSheetState extends State<_KaraGlobalSearchSheet> {
       ('هوش مصنوعی', Icons.auto_awesome_rounded, const Color(0xFF7C3AED)),
       ('دلار', Icons.currency_exchange_rounded, const Color(0xFFD97706)),
       ('اقامتگاه', Icons.villa_rounded, const Color(0xFF0D9488)),
-      if (widget.vpnEnabled) ('قندشکن', Icons.shield_rounded, const Color(0xFF4F46E5)),
+      if (widget.vpnEnabled) ('سرویس ویژه', Icons.shield_rounded, const Color(0xFF4F46E5)),
       ('کارا پی', Icons.shopping_bag_rounded, const Color(0xFFE11D48)),
       ('مولتی‌مدیا', Icons.play_circle_rounded, const Color(0xFFDB2777)),
     ];

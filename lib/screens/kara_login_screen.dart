@@ -180,6 +180,22 @@ String _friendlyError(Object error) {
     }
   }
 
+  Future<void> _routeAfterUserLogin(AppProvider app) async {
+    try {
+      final adm = await app.api.post('/api/admin/login-by-email', {});
+      final admToken = '${adm['token'] ?? adm['access_token'] ?? ''}'.trim();
+      if (adm['ok'] == true && adm['is_admin'] == true && admToken.isNotEmpty) {
+        await app.setAdminSession(admToken);
+        await app.setIsAdmin(true);
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(context, '/admin');
+        return;
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, '/home');
+  }
+
   Future<void> _verifyOtp(String otp) async {
     if (otp.length < 5) return;
     final phone = _phoneCtrl.text.trim();
@@ -252,7 +268,7 @@ String _friendlyError(Object error) {
           if (verifiedToken != null && verifiedToken.isNotEmpty) {
             await app.setToken(verifiedToken, email);
             if (!mounted) return;
-            Navigator.pushReplacementNamed(context, '/home');
+            await _routeAfterUserLogin(app);
           }
           return;
         }
@@ -268,7 +284,7 @@ String _friendlyError(Object error) {
       if (token.isEmpty) throw Exception('خطا در دریافت توکن ورود.');
       await app.setToken(token, email);
       if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/home');
+      await _routeAfterUserLogin(app);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -364,7 +380,7 @@ String _friendlyError(Object error) {
         final raw = e.toString();
         if (raw.contains('Null check') || raw.contains('gsi') || raw.contains('google.accounts')) {
           throw Exception(
-            'اسکریپت ورود گوگل بارگذاری نشده است. قندشکن را بررسی کنید و یک‌بار صفحه را رفرش نمایید.',
+            'اسکریپت ورود گوگل بارگذاری نشده است. اتصال اینترنت را بررسی کنید و یک‌بار صفحه را رفرش نمایید.',
           );
         }
         throw Exception(_googleErrorText(e is Exception ? e : Exception(raw)));
@@ -395,7 +411,7 @@ String _friendlyError(Object error) {
           : account.email;
       await app.setToken(token, phone);
       if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/home');
+      await _routeAfterUserLogin(app);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -428,7 +444,7 @@ String _friendlyError(Object error) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'باز کردن صفحه ورود رسمی تلگرام ناموفق بود. قندشکن خود را بررسی کنید.';
+        _error = 'باز کردن صفحه ورود رسمی تلگرام ناموفق بود. اتصال اینترنت خود را بررسی کنید.';
       });
     }
   }
@@ -456,7 +472,7 @@ String _friendlyError(Object error) {
       return 'شناسه Google Web Client ID نامعتبر است.';
     }
     if (low.contains('network_error') || low.contains('failed host lookup')) {
-      return 'اتصال اینترنت برقرار نشد. قندشکن خود را بررسی کنید.';
+      return 'اتصال اینترنت برقرار نشد. وضعیت اینترنت خود را بررسی کنید.';
     }
     if (low.contains('sign_in_failed')) {
       return 'ورود با گوگل ناموفق بود. تنظیمات SHA-1 برنامه را بررسی کنید.';

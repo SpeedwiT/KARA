@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
@@ -2238,7 +2240,9 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
       }
       if (_muted) await ctrl.setVolume(0);
       if (_speed != 1.0) await ctrl.setPlaybackSpeed(_speed);
+      ctrl.addListener(_syncWakelock);
       await ctrl.play();
+      _syncWakelock();
       if (mounted) {
         setState(() => _ready = true);
         _scheduleAutoHide();
@@ -2253,11 +2257,36 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
     }
   }
 
+  bool _wakelockOn = false;
+
+  void _syncWakelock() {
+    final playing = _ctrl?.value.isPlaying == true && _ctrl?.value.isCompleted != true;
+    if (playing == _wakelockOn) return;
+    _wakelockOn = playing;
+    if (playing) {
+      WakelockPlus.enable().catchError((_) {});
+    } else {
+      WakelockPlus.disable().catchError((_) {});
+    }
+  }
+
   @override
   void dispose() {
     _hideTimer?.cancel();
     _skipTimer?.cancel();
+    _ctrl?.removeListener(_syncWakelock);
     _ctrl?.dispose();
+    if (_wakelockOn) {
+      _wakelockOn = false;
+      WakelockPlus.disable().catchError((_) {});
+    }
+    if (!kIsWeb) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+    }
     super.dispose();
   }
 
@@ -2280,23 +2309,38 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
     final ctrl = _ctrl;
     if (ctrl == null || !_ready) return;
     _hideTimer?.cancel();
+    if (!kIsWeb) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    }
+    WakelockPlus.enable().catchError((_) {});
+    _wakelockOn = true;
+
     double? fsScrub;
+    bool showFsControls = true;
+    bool isLandscape = true;
     showGeneralDialog<void>(
       context: context,
-      barrierDismissible: true,
+      barrierDismissible: false,
       barrierLabel: 'video_fullscreen',
-      barrierColor: Colors.black.withValues(alpha: 0.96),
+      barrierColor: Colors.black,
       pageBuilder: (ctx, _, __) => Scaffold(
         backgroundColor: Colors.black,
-        body: SafeArea(
-          child: ValueListenableBuilder<VideoPlayerValue>(
-            valueListenable: ctrl,
-            builder: (ctx, val, _) {
-              final durMs = (val.duration.inMilliseconds > 0 ? val.duration.inMilliseconds : 1).toDouble();
-              final posMs = (fsScrub ?? val.position.inMilliseconds.toDouble()).clamp(0.0, durMs);
-              final bufFrac = _bufferedFraction(val, durMs);
-              return StatefulBuilder(
-                builder: (ctx, setFs) => Stack(
+        body: ValueListenableBuilder<VideoPlayerValue>(
+          valueListenable: ctrl,
+          builder: (ctx, val, _) {
+            final durMs = (val.duration.inMilliseconds > 0 ? val.duration.inMilliseconds : 1).toDouble();
+            final posMs = (fsScrub ?? val.position.inMilliseconds.toDouble()).clamp(0.0, durMs);
+            final bufFrac = _bufferedFraction(val, durMs);
+            return StatefulBuilder(
+              builder: (ctx, setFs) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setFs(() => showFsControls = !showFsControls),
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
                     Center(
                       child: AspectRatio(
@@ -2324,174 +2368,212 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                           ),
                         ),
                       ),
-                    Positioned(
-                      top: 8,
-                      right: 10,
-                      left: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                widget.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.8, fontWeight: FontWeight.w900),
-                              ),
+                    if (showFsControls)
+                      Positioned(
+                        top: 12,
+                        right: 16,
+                        left: 16,
+                        child: SafeArea(
+                          bottom: false,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.65),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
                             ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.22),
-                                borderRadius: BorderRadius.circular(99),
-                                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
-                              ),
-                              child: const Text('کیفیت اصلی', style: TextStyle(fontFamily: 'Shabnam', color: Color(0xFF6EE7B7), fontSize: 9.2, fontWeight: FontWeight.w800)),
-                            ),
-                            const SizedBox(width: 8),
-                            GestureDetector(
-                              onTap: () => Navigator.pop(ctx),
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                  border: Border.all(color: Colors.white24),
-                                ),
-                                child: const Icon(Icons.close_rounded, color: Colors.white, size: 19),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 16,
-                      left: 14,
-                      right: 14,
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.78),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Stack(
-                              alignment: Alignment.centerLeft,
+                            child: Row(
                               children: [
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(99),
-                                    child: LinearProgressIndicator(
-                                      value: bufFrac,
-                                      minHeight: 3.5,
-                                      backgroundColor: Colors.white12,
-                                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.white38),
-                                    ),
-                                  ),
-                                ),
-                                SliderTheme(
-                                  data: SliderTheme.of(ctx).copyWith(
-                                    trackHeight: 3.5,
-                                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
-                                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                                    activeTrackColor: const Color(0xFFE1306C),
-                                    inactiveTrackColor: Colors.transparent,
-                                  ),
-                                  child: Slider(
-                                    value: posMs,
-                                    max: durMs,
-                                    activeColor: const Color(0xFFE1306C),
-                                    inactiveColor: Colors.transparent,
-                                    onChanged: (v) => setFs(() => fsScrub = v),
-                                    onChangeEnd: (v) {
-                                      fsScrub = null;
-                                      ctrl.seekTo(Duration(milliseconds: v.round()));
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Row(
-                              children: [
-                                GestureDetector(
-                                  onTap: () => val.isPlaying ? ctrl.pause() : ctrl.play(),
-                                  child: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE1306C),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Icon(val.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                                Expanded(
+                                  child: Text(
+                                    widget.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 12.8, fontWeight: FontWeight.w900),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                GestureDetector(
-                                  onTap: () => _seekBy(-10),
-                                  child: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 21),
-                                ),
-                                const SizedBox(width: 6),
-                                GestureDetector(
-                                  onTap: () => _seekBy(10),
-                                  child: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 21),
-                                ),
-                                const SizedBox(width: 10),
+                                if (!kIsWeb)
+                                  GestureDetector(
+                                    onTap: () {
+                                      setFs(() => isLandscape = !isLandscape);
+                                      SystemChrome.setPreferredOrientations(
+                                        isLandscape
+                                            ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+                                            : [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown],
+                                      );
+                                    },
+                                    child: Container(
+                                      width: 32,
+                                      height: 32,
+                                      margin: const EdgeInsets.only(left: 6),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Colors.white.withValues(alpha: 0.14),
+                                        border: Border.all(color: Colors.white24),
+                                      ),
+                                      child: const Icon(Icons.screen_rotation_rounded, color: Colors.white, size: 17),
+                                    ),
+                                  ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: const Color(0xFF10B981).withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
                                   ),
-                                  child: Text(
-                                    '${_fmt(Duration(milliseconds: posMs.round()))} / ${_fmt(val.duration)}',
-                                    textDirection: TextDirection.ltr,
-                                    style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 10.2, fontWeight: FontWeight.w600),
-                                  ),
+                                  child: const Text('تمام صفحه', style: TextStyle(fontFamily: 'Shabnam', color: Color(0xFF6EE7B7), fontSize: 9.2, fontWeight: FontWeight.w800)),
                                 ),
-                                const Spacer(),
+                                const SizedBox(width: 8),
                                 GestureDetector(
-                                  onTap: _cycleSpeed,
+                                  onTap: () => Navigator.pop(ctx),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                                    width: 32,
+                                    height: 32,
                                     decoration: BoxDecoration(
-                                      color: _speed == 1.0 ? Colors.white12 : const Color(0xFFE1306C),
-                                      borderRadius: BorderRadius.circular(8),
+                                      shape: BoxShape.circle,
+                                      color: Colors.white.withValues(alpha: 0.14),
                                       border: Border.all(color: Colors.white24),
                                     ),
-                                    child: Text(
-                                      '${_speed == _speed.roundToDouble() ? _speed.toInt() : _speed}x',
-                                      textDirection: TextDirection.ltr,
-                                      style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 9.8, fontWeight: FontWeight.w800),
-                                    ),
+                                    child: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white, size: 20),
                                   ),
                                 ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
+                    if (showFsControls)
+                      Positioned(
+                        bottom: 14,
+                        left: 16,
+                        right: 16,
+                        child: SafeArea(
+                          top: false,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Stack(
+                                  alignment: Alignment.centerLeft,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(99),
+                                        child: LinearProgressIndicator(
+                                          value: bufFrac,
+                                          minHeight: 3.5,
+                                          backgroundColor: Colors.white12,
+                                          valueColor: const AlwaysStoppedAnimation<Color>(Colors.white38),
+                                        ),
+                                      ),
+                                    ),
+                                    SliderTheme(
+                                      data: SliderTheme.of(ctx).copyWith(
+                                        trackHeight: 3.5,
+                                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+                                        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                                        activeTrackColor: const Color(0xFFE1306C),
+                                        inactiveTrackColor: Colors.transparent,
+                                      ),
+                                      child: Slider(
+                                        value: posMs,
+                                        max: durMs,
+                                        activeColor: const Color(0xFFE1306C),
+                                        inactiveColor: Colors.transparent,
+                                        onChanged: (v) => setFs(() => fsScrub = v),
+                                        onChangeEnd: (v) {
+                                          fsScrub = null;
+                                          ctrl.seekTo(Duration(milliseconds: v.round()));
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  children: [
+                                    GestureDetector(
+                                      onTap: () => val.isPlaying ? ctrl.pause() : ctrl.play(),
+                                      child: Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE1306C),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Icon(val.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    GestureDetector(
+                                      onTap: () => _seekBy(-10),
+                                      child: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 21),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    GestureDetector(
+                                      onTap: () => _seekBy(10),
+                                      child: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 21),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '${_fmt(Duration(milliseconds: posMs.round()))} / ${_fmt(val.duration)}',
+                                        textDirection: TextDirection.ltr,
+                                        style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 10.2, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    GestureDetector(
+                                      onTap: _cycleSpeed,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                                        decoration: BoxDecoration(
+                                          color: _speed == 1.0 ? Colors.white12 : const Color(0xFFE1306C),
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: Colors.white24),
+                                        ),
+                                        child: Text(
+                                          '${_speed == _speed.roundToDouble() ? _speed.toInt() : _speed}x',
+                                          textDirection: TextDirection.ltr,
+                                          style: const TextStyle(fontFamily: 'Poppins', color: Colors.white, fontSize: 9.8, fontWeight: FontWeight.w800),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     ).then((_) {
+      if (!kIsWeb) {
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+        SystemChrome.setPreferredOrientations([
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+        ]);
+      }
+      _syncWakelock();
       if (mounted) _scheduleAutoHide();
     });
   }

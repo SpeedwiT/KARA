@@ -340,7 +340,7 @@ class _DivarAdDetailScreenState extends State<DivarAdDetailScreen> {
     // 3-column key stats based on category specs
     final statTriples = <({String label, String value})>[];
     if ('${specs['mileage'] ?? ''}'.isNotEmpty) statTriples.add((label: 'کارکرد', value: faFormatInt(num.tryParse('${specs['mileage']}') ?? 0)));
-    if ('${specs['storage'] ?? ''}'.isNotEmpty) statTriples.add((label: 'حافظه', value: '${specs['storage']}'));
+    if (cat.id != 'real_estate' && '${specs['storage'] ?? ''}'.isNotEmpty) statTriples.add((label: 'حافظه', value: '${specs['storage']}'));
     if ('${specs['area'] ?? ''}'.isNotEmpty) statTriples.add((label: 'متراژ', value: '${faFormatInt(num.tryParse('${specs['area']}') ?? 0)} م'));
     if ('${specs['year'] ?? ''}'.isNotEmpty) statTriples.add((label: 'مدل / ساخت', value: '${specs['year']}'));
     if ('${specs['ram'] ?? ''}'.isNotEmpty) statTriples.add((label: 'رم', value: '${specs['ram']}'));
@@ -356,22 +356,73 @@ class _DivarAdDetailScreenState extends State<DivarAdDetailScreen> {
       if ('${specs['body'] ?? ''}'.isNotEmpty) (label: 'بدنه', value: '${specs['body']}'),
       if ('${specs['gearbox'] ?? ''}'.isNotEmpty) (label: 'گیربکس', value: '${specs['gearbox']}'),
     ];
-
-    // Remaining spec rows
-    final specLabels = <String, String>{
-      'brand_model': 'برند و مدل',
-      'sim_count': 'تعداد سیم‌کارت',
-      'authenticity': 'اصالت برند',
-      'insurance': 'مهلت بیمهٔ شخص ثالث',
-      'floor': 'طبقه',
-      'parking': 'پارکینگ',
-      'elevator': 'آسانسور',
-      'condition': 'وضعیت کالا',
+    final evalKeys = <String>{
+      if ('${specs['engine'] ?? ''}'.isNotEmpty) 'engine',
+      if ('${specs['chassis'] ?? ''}'.isNotEmpty) 'chassis',
+      if ('${specs['body'] ?? ''}'.isNotEmpty) 'body',
+      if ('${specs['gearbox'] ?? ''}'.isNotEmpty) 'gearbox',
     };
+
+    // Show ALL registered spec fields in order, using exact category labels + fallback map
+    const skipMetaKeys = <String>{
+      'lat',
+      'lng',
+      'loc_exact',
+      'chat_enabled',
+      'call_enabled',
+      'hide_phone',
+      'images',
+      'contact_phone',
+      'fixed_price',
+      'installment',
+      'exchangeable',
+    };
+    final catFields = divarSpecsForCategory(cat.id);
+    final fallbackLabels = <String, String>{};
+    for (final dc in kDivarCategories) {
+      for (final f in divarSpecsForCategory(dc.id)) {
+        fallbackLabels.putIfAbsent(f.key, () => f.label);
+      }
+    }
+    fallbackLabels.putIfAbsent('authenticity', () => 'اصالت کالا');
+
+    String formatSpecValue(String key, dynamic raw) {
+      if (raw == null) return '';
+      if (raw is bool) return raw ? 'بله' : 'خیر';
+      final s = '$raw'.trim();
+      if (s.isEmpty) return '';
+      if (key == 'area') {
+        final n = num.tryParse(s);
+        return n != null ? '${faFormatInt(n)} متر مربع' : s;
+      }
+      if (key == 'mileage') {
+        final n = num.tryParse(s);
+        return n != null ? '${faFormatInt(n)} کیلومتر' : s;
+      }
+      return s;
+    }
+
     final detailRows = <({String label, String value})>[];
-    for (final e in specLabels.entries) {
-      final val = '${specs[e.key] ?? ''}'.trim();
-      if (val.isNotEmpty) detailRows.add((label: e.value, value: val));
+    final shownKeys = <String>{...evalKeys};
+    for (final f in catFields) {
+      if (shownKeys.contains(f.key)) continue;
+      final val = formatSpecValue(f.key, specs[f.key]);
+      if (val.isNotEmpty) {
+        final cleanLabel = f.label.replaceAll(' (متر مربع)', '').replaceAll(' (کیلومتر)', '');
+        detailRows.add((label: cleanLabel, value: val));
+        shownKeys.add(f.key);
+      }
+    }
+    for (final e in specs.entries) {
+      if (skipMetaKeys.contains(e.key) || shownKeys.contains(e.key)) continue;
+      if (e.value is Map || e.value is List) continue;
+      final val = formatSpecValue(e.key, e.value);
+      if (val.isEmpty) continue;
+      final label = (fallbackLabels[e.key] ?? e.key)
+          .replaceAll(' (متر مربع)', '')
+          .replaceAll(' (کیلومتر)', '');
+      detailRows.add((label: label, value: val));
+      shownKeys.add(e.key);
     }
     if (specs['installment'] == true) detailRows.add((label: 'شرایط فروش', value: 'امکان فروش قسطی'));
     if (specs['fixed_price'] == true) detailRows.add((label: 'نوع قیمت', value: 'مقطوع'));

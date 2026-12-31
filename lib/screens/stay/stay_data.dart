@@ -253,12 +253,17 @@ IconData stayAmenityIcon(String key) {
 }
 
 String stayAmenityLabel(String key, [Map<String, dynamic>? labels]) {
-  if (labels != null && labels[key] != null && '${labels[key]}'.isNotEmpty) {
-    return '${labels[key]}';
+  final raw = labels?[key];
+  if (raw != null) {
+    final s = '$raw'.trim();
+    if (s.isNotEmpty && s.toLowerCase() != key.trim().toLowerCase()) {
+      return s;
+    }
   }
   for (final a in kStayAmenities) {
     if (a['key'] == key) return a['label'] as String;
   }
+  if (raw != null && '$raw'.trim().isNotEmpty) return '$raw'.trim();
   return key;
 }
 

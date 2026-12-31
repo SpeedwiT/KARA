@@ -27,6 +27,7 @@ import '../stay/stay_wizard_screen.dart';
 import 'kara_sms_panel.dart';
 import 'kara_domain_admin.dart';
 import 'kara_backup_admin.dart';
+import 'kara_broadcast_sheet.dart';
 import 'kara_auth_admin.dart';
 import 'kara_revenue_admin.dart';
 import 'kara_stay_settings_panel.dart';
@@ -2313,6 +2314,80 @@ class _UsersTabState extends State<_UsersTab> {
           ),
         ),
 
+        // Smart Broadcast Message Strip
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => showKaraBroadcastSheet(
+                context,
+                totalUsers: _total,
+                activeUsers: activeCount,
+                bannedUsers: bannedCount,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFFFF6B00).withValues(alpha: 0.16),
+                      const Color(0xFFEC4899).withValues(alpha: 0.12),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.42)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFFF6B00), Color(0xFFEC4899)]),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.campaign_rounded, color: Colors.white, size: 19),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ارسال پیام همگانی به کاربران',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w900, color: c.textPrimary),
+                          ),
+                          Text(
+                            'اعلان آنی برای همه یا گروه‌های انتخابی + تاریخچه',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 10.5, color: c.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF6B00),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.send_rounded, size: 13, color: Colors.white),
+                          SizedBox(width: 4),
+                          Text('ارسال', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+
         // App Users Status Filter Bar (All / Active / Banned)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -2392,6 +2467,7 @@ class _UsersTabState extends State<_UsersTab> {
                         itemBuilder: (context, i) {
                           final u = visibleUsers[i];
                           final banned = u['is_banned'] == true;
+                          final isOnline = !banned && u['is_online'] == true;
                           final accent = banned ? c.danger : c.primary;
                           final displayName = stripEmojis('${u['full_name'] ?? ''}').trim();
                           final title = displayName.isNotEmpty
@@ -2450,16 +2526,12 @@ class _UsersTabState extends State<_UsersTab> {
                                                 borderWidth: 1.5,
                                               ),
                                               Positioned(
-                                                bottom: -1,
-                                                left: -1,
-                                                child: Container(
-                                                  width: 12,
-                                                  height: 12,
-                                                  decoration: BoxDecoration(
-                                                    color: banned ? c.danger : c.success,
-                                                    shape: BoxShape.circle,
-                                                    border: Border.all(color: c.card, width: 2),
-                                                  ),
+                                                bottom: -2,
+                                                left: -2,
+                                                child: _OnlinePulseDot(
+                                                  isOnline: isOnline,
+                                                  isBanned: banned,
+                                                  borderColor: c.card,
                                                 ),
                                               ),
                                             ],
@@ -2489,11 +2561,14 @@ class _UsersTabState extends State<_UsersTab> {
                                                     Container(
                                                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                                       decoration: BoxDecoration(
-                                                        color: (banned ? c.danger : c.success).withValues(alpha: 0.12),
+                                                        color: (banned
+                                                                ? c.danger
+                                                                : (isOnline ? const Color(0xFF10B981) : c.success))
+                                                            .withValues(alpha: 0.12),
                                                         borderRadius: BorderRadius.circular(99),
                                                       ),
                                                       child: Text(
-                                                        banned ? 'مسدود' : 'فعال',
+                                                        banned ? 'مسدود' : (isOnline ? 'آنلاین' : 'فعال'),
                                                         style: TextStyle(
                                                           fontFamily: 'Poppins',
                                                           fontFamilyFallback: const ['Shabnam'],
@@ -13034,6 +13109,10 @@ class _SecurityTabState extends State<_SecurityTab> {
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
+  final _adminEmailCtrl = TextEditingController();
+  List<String> _adminEmails = const [];
+  String _defaultAdminEmail = 'alireza.oliaei1208@gmail.com';
+  bool _savingAdminEmail = false;
 
   @override
   void initState() {
@@ -13046,7 +13125,50 @@ class _SecurityTabState extends State<_SecurityTab> {
     _userCtrl.dispose();
     _passCtrl.dispose();
     _confirmCtrl.dispose();
+    _adminEmailCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _addAdminEmail() async {
+    final em = _adminEmailCtrl.text.trim().toLowerCase();
+    if (em.isEmpty || !em.contains('@') || !em.split('@').last.contains('.')) {
+      karaToast(context, 'لطفاً یک آدرس ایمیل معتبر وارد کنید.', error: true);
+      return;
+    }
+    setState(() => _savingAdminEmail = true);
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/admin/security/admin-emails', {'email': em});
+      if (!mounted) return;
+      final items = (res['items'] is List) ? (res['items'] as List).map((e) => '$e').toList() : <String>[];
+      setState(() {
+        _adminEmails = items;
+        _adminEmailCtrl.clear();
+        _savingAdminEmail = false;
+      });
+      karaToast(context, 'ایمیل «$em» به لیست دسترسی مدیریت اضافه شد ✓');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _savingAdminEmail = false);
+      karaToast(context, e is KaraApiException ? e.message : 'ثبت ایمیل مدیریت ناموفق بود.', error: true);
+    }
+  }
+
+  Future<void> _removeAdminEmail(String em) async {
+    setState(() => _savingAdminEmail = true);
+    try {
+      final res = await context.read<AppProvider>().api.post('/api/admin/security/admin-emails/remove', {'email': em});
+      if (!mounted) return;
+      final items = (res['items'] is List) ? (res['items'] as List).map((e) => '$e').toList() : <String>[];
+      setState(() {
+        _adminEmails = items;
+        _savingAdminEmail = false;
+      });
+      karaToast(context, 'دسترسی مدیریت ایمیل «$em» حذف شد.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _savingAdminEmail = false);
+      karaToast(context, e is KaraApiException ? e.message : 'حذف ایمیل ناموفق بود.', error: true);
+    }
   }
 
   Future<void> _load() async {
@@ -13068,10 +13190,23 @@ class _SecurityTabState extends State<_SecurityTab> {
         updJ = '${creds['updated_jalali'] ?? ''}';
         hasPw = creds['has_password'] == true;
       } catch (_) {}
+      List<String> admEmails = const ['alireza.oliaei1208@gmail.com'];
+      String defAdmEmail = 'alireza.oliaei1208@gmail.com';
+      try {
+        final er = await api.get('/api/admin/security/admin-emails');
+        if (er['items'] is List) {
+          admEmails = (er['items'] as List).map((e) => '$e').where((e) => e.isNotEmpty).toList();
+        }
+        if (er['default_email'] != null && '${er['default_email']}'.trim().isNotEmpty) {
+          defAdmEmail = '${er['default_email']}'.trim().toLowerCase();
+        }
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _sessions = _list(data['items']);
         _blocked = _list(data['blocked']);
+        _adminEmails = admEmails;
+        _defaultAdminEmail = defAdmEmail;
         _userCtrl.text = uname;
         _adminFullName = fName;
         _adminRole = role;
@@ -13575,6 +13710,160 @@ class _SecurityTabState extends State<_SecurityTab> {
                 ],
               ),
             ).animate(delay: 60.ms).fadeIn(duration: 280.ms).slideY(begin: 0.04, end: 0),
+            const SizedBox(height: 14),
+            // Smart Admin Email Access Card
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: c.card,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF10B981), size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'دسترسی مدیریت با ایمیل',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary),
+                            ),
+                            Text(
+                              'ورود مستقیم به پنل ادمین با ایمیل یا گوگل',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${faFormatInt(_adminEmails.length)} ایمیل',
+                          style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'هر کاربری که با یکی از ایمیل‌های مجاز زیر وارد شود (با ایمیل یا گوگل)، به‌صورت خودکار دسترسی مدیریت گرفته و مستقیم وارد پنل ادمین می‌شود.',
+                    style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, color: c.textSecondary, height: 1.55),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: TextField(
+                            controller: _adminEmailCtrl,
+                            keyboardType: TextInputType.emailAddress,
+                            style: TextStyle(fontFamily: 'Poppins', fontSize: 12.5, color: c.textPrimary),
+                            decoration: InputDecoration(
+                              hintText: 'admin@gmail.com',
+                              prefixIcon: const Icon(Icons.alternate_email_rounded, size: 18, color: Color(0xFF10B981)),
+                              isDense: true,
+                              filled: true,
+                              fillColor: c.surface,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF10B981), width: 1.4)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        height: 44,
+                        child: FilledButton.icon(
+                          onPressed: _savingAdminEmail ? null : _addAdminEmail,
+                          icon: _savingAdminEmail
+                              ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('افزودن', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800)),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ..._adminEmails.map((em) {
+                    final isPrimary = em.toLowerCase() == _defaultAdminEmail.toLowerCase();
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 7),
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: isPrimary ? const Color(0xFF10B981).withValues(alpha: 0.4) : c.cardBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isPrimary ? Icons.verified_user_rounded : Icons.mark_email_read_outlined,
+                            size: 17,
+                            color: const Color(0xFF10B981),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                em,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: 'Poppins', fontSize: 12, fontWeight: FontWeight.w700, color: c.textPrimary),
+                              ),
+                            ),
+                          ),
+                          if (isPrimary)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: const Text('اصلی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+                            )
+                          else
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              tooltip: 'حذف دسترسی',
+                              icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                              onPressed: _savingAdminEmail ? null : () => _removeAdminEmail(em),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ).animate(delay: 110.ms).fadeIn(duration: 280.ms).slideY(begin: 0.04, end: 0),
           ] else if (_tab == 1) ...[
             if (_loading)
               const Padding(
@@ -19868,6 +20157,130 @@ class _HomeBannerAdminCardState extends State<_HomeBannerAdminCard> with SingleT
             Text(label, style: TextStyle(fontFamily: 'Shabnam', color: color, fontSize: 11, fontWeight: FontWeight.w800)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _OnlinePulseDot extends StatefulWidget {
+  final bool isOnline;
+  final bool isBanned;
+  final Color borderColor;
+
+  const _OnlinePulseDot({
+    required this.isOnline,
+    required this.isBanned,
+    required this.borderColor,
+  });
+
+  @override
+  State<_OnlinePulseDot> createState() => _OnlinePulseDotState();
+}
+
+class _OnlinePulseDotState extends State<_OnlinePulseDot> with SingleTickerProviderStateMixin {
+  AnimationController? _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncAnim();
+  }
+
+  @override
+  void didUpdateWidget(covariant _OnlinePulseDot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isOnline != widget.isOnline || oldWidget.isBanned != widget.isBanned) {
+      _syncAnim();
+    }
+  }
+
+  void _syncAnim() {
+    final active = widget.isOnline && !widget.isBanned;
+    if (active) {
+      _ctrl ??= AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1400),
+      )..repeat();
+      if (!_ctrl!.isAnimating) _ctrl!.repeat();
+    } else {
+      _ctrl?.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.isBanned) {
+      return Container(
+        width: 13,
+        height: 13,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEF4444),
+          shape: BoxShape.circle,
+          border: Border.all(color: widget.borderColor, width: 2),
+        ),
+      );
+    }
+    if (!widget.isOnline || _ctrl == null) {
+      return Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(
+          color: const Color(0xFF64748B),
+          shape: BoxShape.circle,
+          border: Border.all(color: widget.borderColor, width: 2),
+        ),
+      );
+    }
+    const green = Color(0xFF10B981);
+    return SizedBox(
+      width: 16,
+      height: 16,
+      child: AnimatedBuilder(
+        animation: _ctrl!,
+        builder: (_, __) {
+          final t = _ctrl!.value;
+          final ringSize = 10.0 + (t * 10.0);
+          final ringOpacity = (1.0 - t).clamp(0.0, 1.0) * 0.72;
+          return Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: ringSize,
+                height: ringSize,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: green.withValues(alpha: ringOpacity * 0.55),
+                  border: Border.all(
+                    color: green.withValues(alpha: ringOpacity),
+                    width: 1.4,
+                  ),
+                ),
+              ),
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: green,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: widget.borderColor, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: green.withValues(alpha: 0.65),
+                      blurRadius: 6,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -154,6 +154,26 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
     final badgeCtrl = TextEditingController(text: '${existing?['badge'] ?? ''}');
     final deliveryCtrl = TextEditingController(text: '${existing?['delivery_time'] ?? 'تحویل آنی'}');
     final custLabelCtrl = TextEditingController(text: '${existing?['customer_field_label'] ?? ''}');
+    final List<({TextEditingController ctrl, bool required})> custFields = [];
+    final rawExistingCf = existing?['customer_fields'];
+    if (rawExistingCf is List && rawExistingCf.isNotEmpty) {
+      for (final item in rawExistingCf) {
+        if (item is Map) {
+          final lbl = '${item['label'] ?? ''}'.trim();
+          if (lbl.isNotEmpty) {
+            custFields.add((
+              ctrl: TextEditingController(text: lbl),
+              required: item['required'] == true,
+            ));
+          }
+        }
+      }
+    } else if ('${existing?['customer_field_label'] ?? ''}'.trim().isNotEmpty) {
+      custFields.add((
+        ctrl: TextEditingController(text: '${existing?['customer_field_label'] ?? ''}'.trim()),
+        required: existing?['customer_field_required'] == true,
+      ));
+    }
     final imgCtrl = TextEditingController(text: '${existing?['image_url'] ?? ''}');
     final fileUrlCtrl = TextEditingController(text: '${existing?['delivery_file_url'] ?? ''}');
     final fileNameCtrl = TextEditingController(text: '${existing?['delivery_file_name'] ?? ''}');
@@ -770,277 +790,227 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                   ),
                 ]),
 
-                // Section 3: Smart Customer Input Requirement
+                // Section 3: Multi-Field Customer Input Requirements
                 sectionCard('اطلاعات دریافتی از مشتری هنگام خرید', Icons.assignment_ind_rounded, const Color(0xFF38BDF8), [
                   Builder(builder: (_) {
                     final options = <({String key, String label, String sub, IconData icon, Color color})>[
-                      (key: '', label: 'بدون نیاز به دریافت اطلاعات', sub: 'خرید مستقیم و آنی بدون فرم اضافی', icon: Icons.flash_on_rounded, color: const Color(0xFF64748B)),
                       (key: 'آیدی تلگرام (@username)', label: 'آیدی تلگرام (@username)', sub: 'مناسب تلگرام پریمیوم و استارز', icon: Icons.send_rounded, color: const Color(0xFF0EA5E9)),
                       (key: 'ایمیل اکانت', label: 'ایمیل اکانت', sub: 'مناسب هوش مصنوعی و اشتراک‌ها', icon: Icons.alternate_email_rounded, color: const Color(0xFF8B5CF6)),
+                      (key: 'رمز عبور اکانت', label: 'رمز عبور اکانت', sub: 'مناسب فعال‌سازی روی حساب کاربر', icon: Icons.lock_outline_rounded, color: const Color(0xFF6366F1)),
                       (key: 'آیدی بازی (Player ID)', label: 'آیدی بازی (Player ID)', sub: 'مناسب جم، CP و آیتم‌های گیمینگ', icon: Icons.sports_esports_rounded, color: const Color(0xFFF97316)),
                       (key: 'شماره موبایل', label: 'شماره موبایل', sub: 'مناسب شارژ، پیامک و احراز هویت', icon: Icons.phone_iphone_rounded, color: const Color(0xFF10B981)),
                       (key: 'لینک پیج / کانال', label: 'لینک پیج / کانال', sub: 'مناسب خدمات شبکه‌های اجتماعی', icon: Icons.link_rounded, color: const Color(0xFFEC4899)),
                       (key: '__custom__', label: 'عنوان دلخواه...', sub: 'نوشتن عنوان اختصاصی برای این محصول', icon: Icons.edit_note_rounded, color: const Color(0xFFF59E0B)),
                     ];
-                    final curText = custLabelCtrl.text.trim();
-                    final matched = curText.isEmpty
-                        ? options.first
-                        : options.firstWhere(
-                            (o) => o.key == curText,
-                            orElse: () => options.last,
-                          );
+
+                    Future<void> addFieldPicker() async {
+                      final picked = await showModalBottomSheet<String>(
+                        context: ctx,
+                        backgroundColor: Colors.transparent,
+                        isScrollControlled: true,
+                        builder: (pCtx) => Container(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                          decoration: BoxDecoration(
+                            color: sheetBg,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                            border: Border(top: BorderSide(color: lineCol)),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Center(
+                                child: Container(
+                                  width: 42,
+                                  height: 4,
+                                  decoration: BoxDecoration(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Row(
+                                children: [
+                                  const Icon(Icons.add_task_rounded, color: Color(0xFF38BDF8), size: 20),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'افزودن فیلد دریافتی از مشتری',
+                                    style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 13.8, fontWeight: FontWeight.w900),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              ...options.map((o) => GestureDetector(
+                                    onTap: () => Navigator.pop(pCtx, o.key),
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: cardBg,
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(color: o.color.withValues(alpha: 0.35)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 36,
+                                            height: 36,
+                                            decoration: BoxDecoration(
+                                              color: o.color.withValues(alpha: 0.18),
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Icon(o.icon, color: o.color, size: 18),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(o.label, style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.2, fontWeight: FontWeight.w800)),
+                                                Text(o.sub, style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.8)),
+                                              ],
+                                            ),
+                                          ),
+                                          Icon(Icons.add_circle_outline_rounded, color: o.color, size: 20),
+                                        ],
+                                      ),
+                                    ),
+                                  )),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (picked != null) {
+                        setS(() {
+                          custFields.add((
+                            ctrl: TextEditingController(text: picked == '__custom__' ? '' : picked),
+                            required: true,
+                          ));
+                        });
+                      }
+                    }
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        GestureDetector(
-                          onTap: () async {
-                            final picked = await showModalBottomSheet<String>(
-                              context: ctx,
-                              backgroundColor: Colors.transparent,
-                              isScrollControlled: true,
-                              builder: (pCtx) => Container(
-                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                                decoration: BoxDecoration(
-                                  color: sheetBg,
-                                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-                                  border: Border(top: BorderSide(color: lineCol)),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    Center(
-                                      child: Container(
-                                        width: 42,
-                                        height: 4,
-                                        decoration: BoxDecoration(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(99)),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.assignment_ind_rounded, color: Color(0xFF38BDF8), size: 20),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'انتخاب نوع اطلاعات دریافتی از مشتری',
-                                          style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 13.8, fontWeight: FontWeight.w900),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    ...options.map((o) {
-                                      final isSel = o.key == matched.key;
-                                      return GestureDetector(
-                                        onTap: () => Navigator.pop(pCtx, o.key),
-                                        child: AnimatedContainer(
-                                          duration: const Duration(milliseconds: 200),
-                                          margin: const EdgeInsets.only(bottom: 8),
-                                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-                                          decoration: BoxDecoration(
-                                            color: isSel ? o.color.withValues(alpha: 0.16) : cardBg,
-                                            borderRadius: BorderRadius.circular(14),
-                                            border: Border.all(
-                                              color: isSel ? o.color.withValues(alpha: 0.85) : lineCol,
-                                              width: isSel ? 1.3 : 1,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Container(
-                                                width: 36,
-                                                height: 36,
-                                                decoration: BoxDecoration(
-                                                  color: o.color.withValues(alpha: 0.2),
-                                                  borderRadius: BorderRadius.circular(10),
-                                                ),
-                                                child: Icon(o.icon, color: o.color, size: 18),
-                                              ),
-                                              const SizedBox(width: 10),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      o.label,
-                                                      style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.2, fontWeight: isSel ? FontWeight.w900 : FontWeight.w700),
-                                                    ),
-                                                    Text(
-                                                      o.sub,
-                                                      style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.8),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              AnimatedContainer(
-                                                duration: const Duration(milliseconds: 180),
-                                                width: 22,
-                                                height: 22,
-                                                decoration: BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: isSel ? o.color : Colors.white.withValues(alpha: 0.06),
-                                                  border: Border.all(color: isSel ? Colors.white.withValues(alpha: 0.7) : Colors.white24),
-                                                ),
-                                                child: isSel ? const Icon(Icons.check_rounded, size: 13, color: Colors.white) : null,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ),
-                              ),
-                            );
-                            if (picked != null) {
-                              setS(() {
-                                if (picked == '__custom__') {
-                                  if (options.any((o) => o.key == custLabelCtrl.text.trim())) {
-                                    custLabelCtrl.clear();
-                                  }
-                                } else {
-                                  custLabelCtrl.text = picked;
-                                }
-                              });
-                            }
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        if (custFields.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                             decoration: BoxDecoration(
                               color: innerBg,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: matched.color.withValues(alpha: 0.55), width: 1.2),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(color: lineCol),
                             ),
                             child: Row(
                               children: [
-                                Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: matched.color.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(matched.icon, color: matched.color, size: 18),
-                                ),
-                                const SizedBox(width: 10),
+                                Icon(Icons.flash_on_rounded, color: subInk, size: 18),
+                                const SizedBox(width: 8),
                                 Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('نوع اطلاعات دریافتی', style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.6)),
-                                      Text(
-                                        matched.key == '__custom__' && curText.isNotEmpty ? curText : matched.label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 12.2, fontWeight: FontWeight.w800),
-                                      ),
-                                    ],
+                                  child: Text(
+                                    'بدون نیاز به دریافت اطلاعات (خرید آنی). برای دریافت یک یا چند مورد از مشتری، دکمه زیر را بزنید.',
+                                    style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 10.6, height: 1.5),
                                   ),
-                                ),
-                                Container(
-                                  width: 30,
-                                  height: 30,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.06),
-                                    borderRadius: BorderRadius.circular(9),
-                                  ),
-                                  child: Icon(Icons.keyboard_arrow_down_rounded, color: subInk, size: 20),
                                 ),
                               ],
                             ),
-                          ),
-                        ),
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          child: matched.key == ''
-                              ? const SizedBox.shrink()
-                              : Padding(
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                          )
+                        else
+                          ...custFields.asMap().entries.map((entry) {
+                            final idx = entry.key;
+                            final f = entry.value;
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 9),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: innerBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: f.required
+                                      ? const Color(0xFF0EA5E9).withValues(alpha: 0.55)
+                                      : lineCol,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
                                     children: [
-                                      _inp(custLabelCtrl, 'عنوان فیلد نمایشی برای مشتری'),
-                                      const SizedBox(height: 10),
+                                      Container(
+                                        width: 24,
+                                        height: 24,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0EA5E9).withValues(alpha: 0.16),
+                                          borderRadius: BorderRadius.circular(7),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            faFormatInt(idx + 1),
+                                            style: const TextStyle(fontFamily: 'Shabnam', color: Color(0xFF0EA5E9), fontSize: 11, fontWeight: FontWeight.w900),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'فیلد دریافتی ${faFormatInt(idx + 1)}',
+                                          style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11, fontWeight: FontWeight.w800),
+                                        ),
+                                      ),
                                       GestureDetector(
-                                        onTap: () => setS(() => custRequired = !custRequired),
-                                        child: AnimatedContainer(
-                                          duration: const Duration(milliseconds: 240),
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                                        onTap: () => setS(() {
+                                          custFields[idx] = (ctrl: f.ctrl, required: !f.required);
+                                        }),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                                           decoration: BoxDecoration(
-                                            gradient: custRequired
-                                                ? LinearGradient(
-                                                    colors: isDark ? [const Color(0xFF0C4A6E).withValues(alpha: 0.9), const Color(0xFF0B1120)] : [const Color(0xFFE0F2FE), Colors.white],
-                                                    begin: Alignment.topRight,
-                                                    end: Alignment.bottomLeft,
-                                                  )
-                                                : LinearGradient(colors: isDark ? const [Color(0xFF1E293B), Color(0xFF0B1120)] : const [Color(0xFFF1F5F9), Colors.white]),
-                                            borderRadius: BorderRadius.circular(14),
-                                            border: Border.all(
-                                              color: custRequired ? const Color(0xFF0EA5E9).withValues(alpha: 0.72) : lineCol,
-                                              width: custRequired ? 1.25 : 1,
+                                            color: (f.required ? const Color(0xFF0EA5E9) : const Color(0xFF64748B)).withValues(alpha: 0.16),
+                                            borderRadius: BorderRadius.circular(99),
+                                            border: Border.all(color: (f.required ? const Color(0xFF0EA5E9) : const Color(0xFF64748B)).withValues(alpha: 0.45)),
+                                          ),
+                                          child: Text(
+                                            f.required ? 'الزامی' : 'اختیاری',
+                                            style: TextStyle(
+                                              fontFamily: 'Shabnam',
+                                              fontSize: 9.6,
+                                              fontWeight: FontWeight.w900,
+                                              color: f.required ? const Color(0xFF38BDF8) : subInk,
                                             ),
                                           ),
-                                          child: Row(
-                                            children: [
-                                              Container(
-                                                width: 9,
-                                                height: 9,
-                                                decoration: BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: custRequired ? const Color(0xFF38BDF8) : Colors.white38,
-                                                  boxShadow: custRequired
-                                                      ? [BoxShadow(color: const Color(0xFF38BDF8).withValues(alpha: 0.8), blurRadius: 8)]
-                                                      : const [],
-                                                ),
-                                              ),
-                                              const SizedBox(width: 9),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      'تکمیل این فیلد توسط مشتری الزامی باشد',
-                                                      style: TextStyle(fontFamily: 'Shabnam', color: ink, fontSize: 11.4, fontWeight: FontWeight.w800),
-                                                    ),
-                                                    Text(
-                                                      custRequired
-                                                          ? 'مشتری بدون وارد کردن این فیلد نمی‌تواند خرید را نهایی کند'
-                                                          : 'به‌صورت اختیاری در فرم خرید نمایش داده می‌شود',
-                                                      style: TextStyle(fontFamily: 'Shabnam', color: subInk, fontSize: 9.5),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              AnimatedContainer(
-                                                duration: const Duration(milliseconds: 220),
-                                                width: 44,
-                                                height: 24,
-                                                padding: const EdgeInsets.all(2.5),
-                                                decoration: BoxDecoration(
-                                                  color: custRequired ? const Color(0xFF0EA5E9) : (isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1)),
-                                                  borderRadius: BorderRadius.circular(99),
-                                                ),
-                                                child: AnimatedAlign(
-                                                  duration: const Duration(milliseconds: 220),
-                                                  curve: Curves.easeOutBack,
-                                                  alignment: custRequired ? Alignment.centerLeft : Alignment.centerRight,
-                                                  child: Container(
-                                                    width: 19,
-                                                    height: 19,
-                                                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      GestureDetector(
+                                        onTap: () => setS(() => custFields.removeAt(idx)),
+                                        child: Container(
+                                          width: 28,
+                                          height: 28,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEF4444).withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(8),
                                           ),
+                                          child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 16),
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
+                                  const SizedBox(height: 8),
+                                  _inp(f.ctrl, 'عنوان فیلد نمایشی برای مشتری'),
+                                ],
+                              ),
+                            );
+                          }),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: addFieldPicker,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF38BDF8),
+                            side: BorderSide(color: const Color(0xFF38BDF8).withValues(alpha: 0.6)),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                          ),
+                          icon: const Icon(Icons.add_circle_rounded, size: 18),
+                          label: Text(
+                            custFields.isEmpty ? 'افزودن فیلد دریافتی از مشتری' : 'افزودن فیلد جدید (${faFormatInt(custFields.length)} ثبت‌شده)',
+                            style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.4, fontWeight: FontWeight.w900),
+                          ),
                         ),
                       ],
                     );
@@ -1507,8 +1477,16 @@ class _KaraVirtualAdminPanelState extends State<KaraVirtualAdminPanel> {
                               'old_price': _parsePrice(oldCtrl.text),
                               'badge': badgeCtrl.text.trim(),
                               'delivery_time': deliveryCtrl.text.trim(),
-                              'customer_field_label': custLabelCtrl.text.trim(),
-                              'customer_field_required': custRequired,
+                              'customer_fields': custFields
+                                  .where((f) => f.ctrl.text.trim().isNotEmpty)
+                                  .map((f) => {'label': f.ctrl.text.trim(), 'required': f.required})
+                                  .toList(),
+                              'customer_field_label': custFields.where((f) => f.ctrl.text.trim().isNotEmpty).isNotEmpty
+                                  ? custFields.firstWhere((f) => f.ctrl.text.trim().isNotEmpty).ctrl.text.trim()
+                                  : '',
+                              'customer_field_required': custFields.where((f) => f.ctrl.text.trim().isNotEmpty).isNotEmpty
+                                  ? custFields.firstWhere((f) => f.ctrl.text.trim().isNotEmpty).required
+                                  : false,
                               'image_url': imgCtrl.text.trim(),
                               'delivery_file_url': fileUrlCtrl.text.trim(),
                               'delivery_file_name': fileNameCtrl.text.trim(),
