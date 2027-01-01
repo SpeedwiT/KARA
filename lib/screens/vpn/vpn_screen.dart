@@ -2985,9 +2985,17 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
     try {
       final api = context.read<AppProvider>().api;
       final svcId = _svc['id'];
-      final path = (serverUrl != null && serverUrl.isNotEmpty)
+      final cleanExt = ext.trim().toLowerCase().replaceAll(RegExp(r'^\.+'), '');
+      final safeExt = (cleanExt == 'ovpn') ? 'ovpn' : 'conf';
+      String path = (serverUrl != null && serverUrl.isNotEmpty)
           ? serverUrl
-          : '/api/vpn/services/$svcId/config-file?index=$index&format=$ext';
+          : '/api/vpn/services/$svcId/config-file?index=$index&format=$safeExt';
+      if (safeExt == 'conf' && path.contains('format=')) {
+        path = path.replaceAll(RegExp(r'format=[^&]+'), 'format=conf');
+      } else if (!path.contains('format=')) {
+        final s0 = path.contains('?') ? '&' : '?';
+        path = '$path${s0}format=$safeExt';
+      }
       final sep = path.contains('?') ? '&' : '?';
       final tok = api.token ?? '';
       final fullUrl = '${api.baseUrl}$path${tok.isNotEmpty ? '${sep}token=${Uri.encodeComponent(tok)}' : ''}';
@@ -2995,7 +3003,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet> {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!mounted) return;
       if (ok) {
-        karaToast(context, 'دانلود فایل .$ext آغاز شد.');
+        karaToast(context, 'دانلود فایل .$safeExt آغاز شد.');
       } else {
         karaToast(context, 'امکان باز کردن لینک دانلود وجود نداشت.', error: true);
       }

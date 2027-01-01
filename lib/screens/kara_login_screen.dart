@@ -390,6 +390,11 @@ String _friendlyError(Object error) {
         }
       } catch (e) {
         final raw = e.toString();
+        final low = raw.toLowerCase();
+        if (!kIsWeb && (low.contains('sign_in_failed') || low.contains('apiexception: 10') || low.contains('developer_error') || low.contains('sha-1') || low.contains('12500') || low.contains('invalid_client'))) {
+          await _googleBrowserSignIn(app);
+          return;
+        }
         if (raw.contains('Null check') || raw.contains('gsi') || raw.contains('google.accounts')) {
           throw Exception(
             'اسکریپت ورود گوگل بارگذاری نشده است. اتصال اینترنت را بررسی کنید و یک‌بار صفحه را رفرش نمایید.',
@@ -433,6 +438,47 @@ String _friendlyError(Object error) {
             : e.toString().replaceFirst('Exception: ', '');
       });
     }
+  }
+
+  /// Fallback for Android when native GoogleSignIn hits SHA-1 / missing google-services.json:
+  /// opens the server's verified OAuth2 flow in the system browser and polls one-time state.
+  Future<void> _googleBrowserSignIn(AppProvider app) async {
+    final base = app.api.baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final rnd = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final state = 'app_${rnd}_${hashCode.abs().toRadixString(36)}';
+    final loginUrl = Uri.parse('$base/api/auth/google/login?app_state=${Uri.encodeComponent(state)}');
+    final launched = await launchUrl(loginUrl, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      throw Exception('امکان باز کردن مرورگر برای ورود با گوگل وجود ندارد.');
+    }
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = 'مرورگر برای انتخاب حساب گوگل باز شد؛ پس از تأیید، به اپ برگردید تا ورود خودکار انجام شود.';
+    });
+    for (int i = 0; i < 60; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      if (!mounted) return;
+      try {
+        final res = await app.api.get('/api/auth/google/poll?state=${Uri.encodeComponent(state)}');
+        if (res['ready'] == true) {
+          final tok = '${res['token'] ?? ''}'.trim();
+          if (tok.isNotEmpty) {
+            final phone = '${res['phone'] ?? ''}'.trim();
+            await app.setToken(tok, phone);
+            if (!mounted) return;
+            setState(() => _error = null);
+            await _routeAfterUserLogin(app);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _error = 'زمان انتظار برای تأیید گوگل به پایان رسید. دوباره تلاش کنید.';
+    });
   }
 
   Future<void> _telegramSignIn() async {
