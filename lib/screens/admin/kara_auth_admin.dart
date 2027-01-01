@@ -214,42 +214,62 @@ class _KaraAuthAdminPanelState extends State<KaraAuthAdminPanel> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Quick Copy Active Origin Pill
+                      // Quick Copy Active Origin & Redirect URI Pills (auto-generated from active domain)
                       Builder(builder: (_) {
                         final origin = context.read<AppProvider>().api.baseUrl.replaceAll(RegExp(r'/+$'), '');
-                        return GestureDetector(
-                          onTap: () {
-                            Clipboard.setData(ClipboardData(text: origin));
-                            karaToast(context, 'آدرس دامنه کپی شد.');
-                          },
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.30)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.link_rounded, size: 16, color: Color(0xFF4F46E5)),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Directionality(
-                                    textDirection: TextDirection.ltr,
-                                    child: Text(
-                                      origin,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontFamily: 'Poppins', fontSize: 10.6, fontWeight: FontWeight.w800, color: Color(0xFF4F46E5)),
-                                    ),
-                                  ),
+                        Widget copyPill(String label, String value, String toastMsg, Color accent) => GestureDetector(
+                              onTap: () {
+                                Clipboard.setData(ClipboardData(text: value));
+                                karaToast(context, toastMsg);
+                              },
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: accent.withValues(alpha: 0.30)),
                                 ),
-                                const SizedBox(width: 6),
-                                const Icon(Icons.copy_rounded, size: 14, color: Color(0xFF4F46E5)),
-                              ],
-                            ),
-                          ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Directionality(
+                                      textDirection: TextDirection.ltr,
+                                      child: Text(
+                                        label,
+                                        style: TextStyle(fontFamily: 'Poppins', fontSize: 9.2, fontWeight: FontWeight.w700, color: accent.withValues(alpha: 0.85)),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Row(
+                                      children: [
+                                        Icon(Icons.link_rounded, size: 15, color: accent),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Directionality(
+                                            textDirection: TextDirection.ltr,
+                                            child: Text(
+                                              value,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(fontFamily: 'Poppins', fontSize: 10.6, fontWeight: FontWeight.w800, color: accent),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Icon(Icons.copy_rounded, size: 14, color: accent),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            copyPill('Authorized JavaScript origins', origin, 'آدرس Origin کپی شد.', const Color(0xFF4F46E5)),
+                            copyPill('Authorized redirect URIs', origin, 'آدرس Redirect URI کپی شد.', const Color(0xFF0EA5E9)),
+                          ],
                         );
                       }),
                       for (final st in [
@@ -269,7 +289,7 @@ class _KaraAuthAdminPanelState extends State<KaraAuthAdminPanel> {
                           icon: Icons.key_rounded,
                           color: const Color(0xFFEA4335),
                           title: '۳. ساخت Web Client ID و ثبت دامنه',
-                          desc: 'در بخش Clients گزینه + Create Client → نوع Web application بسازید و دامنه HTTPS بالا را در هر دو کادر Authorized JavaScript origins و Authorized redirect URIs ثبت کنید (بدون / آخر).',
+                          desc: 'در بخش Clients گزینه + Create Client → نوع Web application بسازید و دقیقاً همان دو آدرس بالا را بدون هیچ پسوند (/callback نیاز نیست) و بدون / آخر در Authorized JavaScript origins و Authorized redirect URIs ثبت کنید.',
                         ),
                         (
                           icon: Icons.contacts_rounded,
