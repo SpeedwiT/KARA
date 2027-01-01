@@ -268,7 +268,7 @@ class _KaraAuthAdminPanelState extends State<KaraAuthAdminPanel> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             copyPill('Authorized JavaScript origins', origin, 'آدرس Origin کپی شد.', const Color(0xFF4F46E5)),
-                            copyPill('Authorized redirect URIs', origin, 'آدرس Redirect URI کپی شد.', const Color(0xFF0EA5E9)),
+                            copyPill('Authorized redirect URIs', '$origin/api/auth/google/callback', 'آدرس Redirect URI کپی شد.', const Color(0xFF0EA5E9)),
                           ],
                         );
                       }),
@@ -289,7 +289,7 @@ class _KaraAuthAdminPanelState extends State<KaraAuthAdminPanel> {
                           icon: Icons.key_rounded,
                           color: const Color(0xFFEA4335),
                           title: '۳. ساخت Web Client ID و ثبت دامنه',
-                          desc: 'در بخش Clients گزینه + Create Client → نوع Web application بسازید و دقیقاً همان دو آدرس بالا را بدون هیچ پسوند (/callback نیاز نیست) و بدون / آخر در Authorized JavaScript origins و Authorized redirect URIs ثبت کنید.',
+                          desc: 'در بخش Clients گزینه + Create Client → نوع Web application بسازید و دامنه بالا (بدون / آخر) را در Authorized JavaScript origins و آدرس دوم (با پسوند /api/auth/google/callback) را در Authorized redirect URIs ثبت کنید.',
                         ),
                         (
                           icon: Icons.contacts_rounded,
