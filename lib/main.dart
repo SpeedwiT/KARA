@@ -26,6 +26,9 @@ import 'screens/media/media_screen.dart';
 import 'screens/ads/banner_ads_screen.dart';
 import 'services/location_service.dart';
 
+/// When true, bypasses the centered 460px desktop/landscape frame so fullscreen video fills 100% of the screen.
+final ValueNotifier<bool> karaFullscreenVideo = ValueNotifier<bool>(false);
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -73,14 +76,17 @@ class KaraApp extends StatelessWidget {
       ],
       builder: (context, child) {
         final mq = MediaQuery.of(context);
-        final isWide = mq.size.width > 560;
         final appContent = Directionality(
           textDirection: TextDirection.rtl,
           child: child!,
         );
-        if (!isWide) return appContent;
-        const frameWidth = 460.0;
-        final bgOuter = isDark ? const Color(0xFF070A12) : const Color(0xFFEEF2F7);
+        return ValueListenableBuilder<bool>(
+          valueListenable: karaFullscreenVideo,
+          builder: (_, isFs, __) {
+            final isWide = !isFs && mq.size.width > 560;
+            if (!isWide) return appContent;
+            const frameWidth = 460.0;
+            final bgOuter = isDark ? const Color(0xFF070A12) : const Color(0xFFEEF2F7);
         final borderCol = isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFF0F172A).withValues(alpha: 0.10);
         return ColoredBox(
           color: bgOuter,
@@ -140,6 +146,8 @@ class KaraApp extends StatelessWidget {
               ),
             ],
           ),
+        );
+          },
         );
       },
       initialRoute: '/splash',

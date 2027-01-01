@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../main.dart' show karaFullscreenVideo;
 import '../../providers/app_provider.dart';
 import '../../theme/kara/kara_colors.dart';
 import '../../utils/fa_digits.dart';
@@ -2274,6 +2275,7 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
   void dispose() {
     _hideTimer?.cancel();
     _skipTimer?.cancel();
+    karaFullscreenVideo.value = false;
     _ctrl?.removeListener(_syncWakelock);
     _ctrl?.dispose();
     if (_wakelockOn) {
@@ -2322,8 +2324,11 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
     double? fsScrub;
     bool showFsControls = true;
     bool isLandscape = true;
+    bool fillScreen = false;
+    karaFullscreenVideo.value = true;
     showGeneralDialog<void>(
       context: context,
+      useRootNavigator: true,
       barrierDismissible: false,
       barrierLabel: 'video_fullscreen',
       barrierColor: Colors.black,
@@ -2342,10 +2347,15 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Center(
-                      child: AspectRatio(
-                        aspectRatio: val.aspectRatio > 0 ? val.aspectRatio : 16 / 9,
-                        child: RepaintBoundary(child: VideoPlayer(ctrl)),
+                    Positioned.fill(
+                      child: FittedBox(
+                        fit: fillScreen ? BoxFit.cover : BoxFit.contain,
+                        clipBehavior: Clip.hardEdge,
+                        child: SizedBox(
+                          width: (val.size.width > 0 ? val.size.width : 1280),
+                          height: (val.size.height > 0 ? val.size.height : 720),
+                          child: RepaintBoundary(child: VideoPlayer(ctrl)),
+                        ),
                       ),
                     ),
                     if (val.isBuffering && !val.isCompleted)
@@ -2415,14 +2425,37 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
                                       child: const Icon(Icons.screen_rotation_rounded, color: Colors.white, size: 17),
                                     ),
                                   ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF10B981).withValues(alpha: 0.22),
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
+                                GestureDetector(
+                                  onTap: () => setFs(() => fillScreen = !fillScreen),
+                                  child: Container(
+                                    height: 32,
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    margin: const EdgeInsets.only(left: 6),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(99),
+                                      color: fillScreen
+                                          ? const Color(0xFF10B981).withValues(alpha: 0.28)
+                                          : Colors.white.withValues(alpha: 0.14),
+                                      border: Border.all(
+                                        color: fillScreen ? const Color(0xFF10B981) : Colors.white24,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          fillScreen ? Icons.fit_screen_rounded : Icons.aspect_ratio_rounded,
+                                          color: Colors.white,
+                                          size: 15,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          fillScreen ? 'پرشده' : 'کامل',
+                                          style: const TextStyle(fontFamily: 'Shabnam', color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  child: const Text('تمام صفحه', style: TextStyle(fontFamily: 'Shabnam', color: Color(0xFF6EE7B7), fontSize: 9.2, fontWeight: FontWeight.w800)),
                                 ),
                                 const SizedBox(width: 8),
                                 GestureDetector(
@@ -2566,6 +2599,7 @@ class _InlineMediaVideoPlayerState extends State<_InlineMediaVideoPlayer> {
         ),
       ),
     ).then((_) {
+      karaFullscreenVideo.value = false;
       if (!kIsWeb) {
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
         SystemChrome.setPreferredOrientations([
