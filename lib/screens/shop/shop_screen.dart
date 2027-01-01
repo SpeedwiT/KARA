@@ -64,6 +64,194 @@ class _ShopScreenState extends State<ShopScreen> {
   final _searchCtrl = TextEditingController();
   String _deliveryCity = 'تهران';
 
+  // Digikala-style smart search filters
+  String _sortBy = 'smart'; // smart | price_asc | price_desc | discount | newest | popular
+  String _filterCategory = '';
+  String _filterBrand = '';
+  int? _filterMinPrice;
+  int? _filterMaxPrice;
+  bool _filterInStock = false;
+  bool _filterDiscounted = false;
+  bool _filterAmazing = false;
+  bool _filterFreeShipping = false;
+
+  int get _activeFilterCount {
+    int n = 0;
+    if (_sortBy != 'smart') n++;
+    if (_filterCategory.isNotEmpty) n++;
+    if (_filterBrand.isNotEmpty) n++;
+    if (_filterMinPrice != null || _filterMaxPrice != null) n++;
+    if (_filterInStock) n++;
+    if (_filterDiscounted) n++;
+    if (_filterAmazing) n++;
+    if (_filterFreeShipping) n++;
+    return n;
+  }
+
+  void _resetFilters() {
+    setState(() {
+      _sortBy = 'smart';
+      _filterCategory = '';
+      _filterBrand = '';
+      _filterMinPrice = null;
+      _filterMaxPrice = null;
+      _filterInStock = false;
+      _filterDiscounted = false;
+      _filterAmazing = false;
+      _filterFreeShipping = false;
+    });
+  }
+
+  int _prodPrice(Map<String, dynamic> p) {
+    final v = p['price'];
+    if (v is num) return v.toInt();
+    return int.tryParse('$v'.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  }
+
+  int _prodOldPrice(Map<String, dynamic> p) {
+    for (final k in const ['old_price', 'original_price', 'compare_price']) {
+      final v = p[k];
+      if (v is num && v > 0) return v.toInt();
+      final parsed = int.tryParse('${v ?? ''}'.replaceAll(RegExp(r'[^0-9]'), ''));
+      if (parsed != null && parsed > 0) return parsed;
+    }
+    return 0;
+  }
+
+  int _prodDiscountPct(Map<String, dynamic> p) {
+    final d = p['discount_percent'] ?? p['discount'];
+    if (d is num && d > 0) return d.toInt();
+    final price = _prodPrice(p);
+    final old = _prodOldPrice(p);
+    if (old > price && price > 0) return (((old - price) * 100) / old).round();
+    return 0;
+  }
+
+  bool _prodInStock(Map<String, dynamic> p) {
+    final st = p['stock'];
+    if (st is num) return st > 0;
+    if (p['in_stock'] is bool) return p['in_stock'] as bool;
+    if (p['available'] is bool) return p['available'] as bool;
+    return true;
+  }
+
+  bool _prodFreeShip(Map<String, dynamic> p) {
+    if (p['free_shipping'] == true) return true;
+    final ship = p['shipping_fee'] ?? p['shipping_price'];
+    if (ship is num && ship == 0) return true;
+    final price = _prodPrice(p);
+    return price >= 2500000;
+  }
+
+  String _prodCategory(Map<String, dynamic> p) {
+    for (final k in const ['category_title', 'category_name', 'category']) {
+      final v = '${p[k] ?? ''}'.trim();
+      if (v.isNotEmpty) return v;
+    }
+    return '';
+  }
+
+  String _prodBrand(Map<String, dynamic> p) {
+    for (final k in const ['brand', 'seller_name', 'shop_name']) {
+      final v = '${p[k] ?? ''}'.trim();
+      if (v.isNotEmpty) return v;
+    }
+    return '';
+  }
+
+  int _prodId(Map<String, dynamic> p) {
+    final v = p['id'];
+    if (v is num) return v.toInt();
+    return int.tryParse('$v') ?? 0;
+  }
+
+  List<Map<String, dynamic>> _applyFilters(
+    List<Map<String, dynamic>> source, {
+    String? query,
+    String? sortBy,
+    String? category,
+    String? brand,
+    int? minPrice,
+    int? maxPrice,
+    bool? inStock,
+    bool? discounted,
+    bool? amazing,
+    bool? freeShipping,
+  }) {
+    final q = (query ?? _searchCtrl.text).trim().toLowerCase();
+    final sort = sortBy ?? _sortBy;
+    final cat = category ?? _filterCategory;
+    final br = brand ?? _filterBrand;
+    final minP = minPrice ?? _filterMinPrice;
+    final maxP = maxPrice ?? _filterMaxPrice;
+    final stockOnly = inStock ?? _filterInStock;
+    final discOnly = discounted ?? _filterDiscounted;
+    final amzOnly = amazing ?? _filterAmazing;
+    final freeOnly = freeShipping ?? _filterFreeShipping;
+
+    final out = source.where((p) {
+      if (q.isNotEmpty) {
+        final hay = '${p['title'] ?? ''} ${p['description'] ?? ''} ${_prodCategory(p)} ${_prodBrand(p)}'.toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      if (cat.isNotEmpty && _prodCategory(p) != cat) return false;
+      if (br.isNotEmpty && _prodBrand(p) != br) return false;
+      final price = _prodPrice(p);
+      if (minP != null && price < minP) return false;
+      if (maxP != null && price > maxP) return false;
+      if (stockOnly && !_prodInStock(p)) return false;
+      if (discOnly && _prodDiscountPct(p) <= 0) return false;
+      if (amzOnly && !_amazingProductIds.contains(_prodId(p)) && p['is_amazing'] != true) return false;
+      if (freeOnly && !_prodFreeShip(p)) return false;
+      return true;
+    }).toList();
+
+    switch (sort) {
+      case 'price_asc':
+        out.sort((a, b) => _prodPrice(a).compareTo(_prodPrice(b)));
+        break;
+      case 'price_desc':
+        out.sort((a, b) => _prodPrice(b).compareTo(_prodPrice(a)));
+        break;
+      case 'discount':
+        out.sort((a, b) => _prodDiscountPct(b).compareTo(_prodDiscountPct(a)));
+        break;
+      case 'newest':
+        out.sort((a, b) => _prodId(b).compareTo(_prodId(a)));
+        break;
+      case 'popular':
+        int score(Map<String, dynamic> p) {
+          final v = p['sales_count'] ?? p['views'] ?? p['rating_count'] ?? 0;
+          return v is num ? v.toInt() : 0;
+        }
+        out.sort((a, b) => score(b).compareTo(score(a)));
+        break;
+      default:
+        break;
+    }
+    return out;
+  }
+
+  String _sortLabel(String key) => switch (key) {
+        'price_asc' => 'ارزان‌ترین',
+        'price_desc' => 'گران‌ترین',
+        'discount' => 'پرتخفیف‌ترین',
+        'newest' => 'جدیدترین',
+        'popular' => 'محبوب‌ترین',
+        _ => 'پیشنهاد هوشمند',
+      };
+
+  int? _parsePriceInput(String text) {
+    final norm = text
+        .replaceAll('۰', '0').replaceAll('۱', '1').replaceAll('۲', '2')
+        .replaceAll('۳', '3').replaceAll('۴', '4').replaceAll('۵', '5')
+        .replaceAll('۶', '6').replaceAll('۷', '7').replaceAll('۸', '8')
+        .replaceAll('۹', '9')
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    if (norm.isEmpty) return null;
+    return int.tryParse(norm);
+  }
+
   List<Map<String, dynamic>> _apiCategories = [];
   List<Map<String, dynamic>> _products = [];
   List<Map<String, dynamic>> _orders = [];
@@ -526,10 +714,9 @@ class _ShopScreenState extends State<ShopScreen> {
   // ============================================================== TAB 0: HOME
   Widget _buildHome(KaraColors c) {
     final baseUrl = context.read<AppProvider>().api.baseUrl;
-    final q = _searchCtrl.text.trim();
-    final shown = q.isEmpty
-        ? _products
-        : _products.where((p) => '${p['title'] ?? ''}'.contains(q) || '${p['description'] ?? ''}'.contains(q)).toList();
+    final shown = _applyFilters(_products);
+    final hasFilter = _activeFilterCount > 0;
+    final isFiltering = _searchCtrl.text.trim().isNotEmpty || hasFilter;
 
     final hh = _dealLeft.inHours.toString().padLeft(2, '0');
     final mm = (_dealLeft.inMinutes % 60).toString().padLeft(2, '0');
@@ -668,10 +855,10 @@ class _ShopScreenState extends State<ShopScreen> {
                     color: c.isDark ? c.surface : Colors.white,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: _searchCtrl.text.trim().isNotEmpty
+                      color: isFiltering
                           ? const Color(0xFFFF6B00).withValues(alpha: 0.55)
                           : c.cardBorder,
-                      width: _searchCtrl.text.trim().isNotEmpty ? 1.3 : 1.0,
+                      width: isFiltering ? 1.3 : 1.0,
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -723,46 +910,132 @@ class _ShopScreenState extends State<ShopScreen> {
                       ),
                       if (_searchCtrl.text.isNotEmpty)
                         IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                           onPressed: () {
                             _searchCtrl.clear();
                             setState(() {});
                           },
-                          icon: Icon(Icons.close_rounded, color: c.textSecondary, size: 19),
+                          icon: Icon(Icons.close_rounded, color: c.textSecondary, size: 18),
                         ),
+                      const SizedBox(width: 4),
+                      // Digikala-style smart filter button with live active badge
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          _openFilterSheet(c);
+                        },
+                        child: Container(
+                          height: 34,
+                          padding: EdgeInsets.symmetric(horizontal: hasFilter ? 9 : 10),
+                          decoration: BoxDecoration(
+                            gradient: hasFilter
+                                ? const LinearGradient(
+                                    colors: [Color(0xFFEF4444), Color(0xFFFF6B00)],
+                                    begin: Alignment.topRight,
+                                    end: Alignment.bottomLeft,
+                                  )
+                                : null,
+                            color: hasFilter
+                                ? null
+                                : (c.isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9)),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color: hasFilter ? Colors.transparent : c.cardBorder,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.tune_rounded,
+                                size: 16,
+                                color: hasFilter ? Colors.white : c.textPrimary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                hasFilter ? 'فیلتر (${faFormatInt(_activeFilterCount)})' : 'فیلتر',
+                                style: TextStyle(
+                                  fontFamily: 'Shabnam',
+                                  fontSize: 10.6,
+                                  fontWeight: FontWeight.w800,
+                                  color: hasFilter ? Colors.white : c.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                if (_searchCtrl.text.trim().isNotEmpty) ...[
+                if (isFiltering) ...[
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0EA5E9).withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.28)),
+                      color: const Color(0xFF0EA5E9).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF0EA5E9).withValues(alpha: 0.26)),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Icon(Icons.filter_alt_rounded, size: 15, color: Color(0xFF0284C7)),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'نتایج جستجو برای «${_searchCtrl.text.trim()}» (${faFormatInt(shown.length)})',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF0369A1)),
-                          ),
+                        Row(
+                          children: [
+                            const Icon(Icons.filter_alt_rounded, size: 15, color: Color(0xFF0284C7)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                _searchCtrl.text.trim().isNotEmpty
+                                    ? 'نتایج برای «${_searchCtrl.text.trim()}» · ${faFormatInt(shown.length)} کالا'
+                                    : 'فیلتر فعال · نمایش ${faFormatInt(shown.length)} کالا',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF0369A1)),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                _searchCtrl.clear();
+                                _resetFilters();
+                              },
+                              child: const Text(
+                                'پاک کردن همه',
+                                style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, fontWeight: FontWeight.w900, color: Color(0xFFEF4444)),
+                              ),
+                            ),
+                          ],
                         ),
-                        GestureDetector(
-                          onTap: () {
-                            _searchCtrl.clear();
-                            setState(() {});
-                          },
-                          child: const Text(
-                            'پاک کردن',
-                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFFEF4444)),
+                        if (hasFilter) ...[
+                          const SizedBox(height: 6),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                if (_sortBy != 'smart')
+                                  _activeFilterChip(_sortLabel(_sortBy), () => setState(() => _sortBy = 'smart')),
+                                if (_filterCategory.isNotEmpty)
+                                  _activeFilterChip(_filterCategory, () => setState(() => _filterCategory = '')),
+                                if (_filterBrand.isNotEmpty)
+                                  _activeFilterChip(_filterBrand, () => setState(() => _filterBrand = '')),
+                                if (_filterMinPrice != null || _filterMaxPrice != null)
+                                  _activeFilterChip(
+                                    'قیمت: ${_filterMinPrice != null ? faFormatInt(_filterMinPrice!) : '۰'} تا ${_filterMaxPrice != null ? faFormatInt(_filterMaxPrice!) : 'نامحدود'}',
+                                    () => setState(() { _filterMinPrice = null; _filterMaxPrice = null; }),
+                                  ),
+                                if (_filterInStock)
+                                  _activeFilterChip('فقط موجود', () => setState(() => _filterInStock = false)),
+                                if (_filterDiscounted)
+                                  _activeFilterChip('تخفیف‌دار', () => setState(() => _filterDiscounted = false)),
+                                if (_filterAmazing)
+                                  _activeFilterChip('شگفت‌انگیز', () => setState(() => _filterAmazing = false)),
+                                if (_filterFreeShipping)
+                                  _activeFilterChip('ارسال رایگان', () => setState(() => _filterFreeShipping = false)),
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -2477,4 +2750,485 @@ class _ShopScreenState extends State<ShopScreen> {
         trailing: Icon(Icons.chevron_left_rounded, color: c.textSecondary),
         onTap: onTap,
       );
+
+  Widget _activeFilterChip(String label, VoidCallback onRemove) => Container(
+        margin: const EdgeInsets.only(left: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFF6B00).withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, fontWeight: FontWeight.w800, color: Color(0xFFC2410C)),
+            ),
+            const SizedBox(width: 4),
+            GestureDetector(
+              onTap: onRemove,
+              child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFFEA580C)),
+            ),
+          ],
+        ),
+      );
+
+  Future<void> _openFilterSheet(KaraColors c) async {
+    String tmpSort = _sortBy;
+    String tmpCat = _filterCategory;
+    String tmpBrand = _filterBrand;
+    bool tmpStock = _filterInStock;
+    bool tmpDisc = _filterDiscounted;
+    bool tmpAmz = _filterAmazing;
+    bool tmpFree = _filterFreeShipping;
+    final minCtrl = TextEditingController(text: _filterMinPrice?.toString() ?? '');
+    final maxCtrl = TextEditingController(text: _filterMaxPrice?.toString() ?? '');
+
+    final cats = <String>{
+      for (final item in _apiCategories)
+        if ('${item['title'] ?? item['name'] ?? ''}'.trim().isNotEmpty)
+          '${item['title'] ?? item['name'] ?? ''}'.trim(),
+      for (final prod in _products)
+        if (_prodCategory(prod).isNotEmpty) _prodCategory(prod),
+    }.toList()
+      ..sort();
+
+    final brands = <String>{
+      for (final prod in _products)
+        if (_prodBrand(prod).isNotEmpty) _prodBrand(prod),
+    }.toList()
+      ..sort();
+
+    const sortOptions = <(String, String, IconData)>[
+      ('smart', 'پیشنهاد هوشمند', Icons.auto_awesome_rounded),
+      ('price_asc', 'ارزان‌ترین', Icons.arrow_downward_rounded),
+      ('price_desc', 'گران‌ترین', Icons.arrow_upward_rounded),
+      ('discount', 'پرتخفیف‌ترین', Icons.local_offer_rounded),
+      ('newest', 'جدیدترین', Icons.schedule_rounded),
+      ('popular', 'محبوب‌ترین', Icons.trending_up_rounded),
+    ];
+
+    const pricePresets = <(String, int?, int?)>[
+      ('زیر ۵۰۰ هزار', null, 500000),
+      ('۵۰۰ هزار تا ۲ م.ت', 500000, 2000000),
+      ('۲ تا ۱۰ م.ت', 2000000, 10000000),
+      ('بالای ۱۰ م.ت', 10000000, null),
+    ];
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final liveCount = _applyFilters(
+            _products,
+            sortBy: tmpSort,
+            category: tmpCat,
+            brand: tmpBrand,
+            minPrice: _parsePriceInput(minCtrl.text),
+            maxPrice: _parsePriceInput(maxCtrl.text),
+            inStock: tmpStock,
+            discounted: tmpDisc,
+            amazing: tmpAmz,
+            freeShipping: tmpFree,
+          ).length;
+
+          Widget sectionCard(String title, IconData icon, Color accent, Widget child) => Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(color: accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(9)),
+                          child: Icon(icon, size: 16, color: accent),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          title,
+                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.2, fontWeight: FontWeight.w900, color: c.textPrimary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    child,
+                  ],
+                ),
+              );
+
+          Widget toggleRow(String title, String sub, bool val, Color color, ValueChanged<bool> onChanged) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                          Text(sub, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    Switch(
+                      value: val,
+                      activeColor: color,
+                      onChanged: onChanged,
+                    ),
+                  ],
+                ),
+              );
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+              child: Container(
+                constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
+                decoration: BoxDecoration(
+                  color: c.isDark ? const Color(0xFF0F172A) : Colors.white,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: c.textSecondary.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(colors: [Color(0xFFEF4444), Color(0xFFFF6B00)]),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'فیلترهای پیشرفته کارا پی',
+                                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.8, fontWeight: FontWeight.w900, color: c.textPrimary),
+                                ),
+                                Text(
+                                  'جستجو و مرتب‌سازی هوشمند به سبک دیجی‌کالا',
+                                  style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: c.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setSheet(() {
+                                tmpSort = 'smart';
+                                tmpCat = '';
+                                tmpBrand = '';
+                                tmpStock = false;
+                                tmpDisc = false;
+                                tmpAmz = false;
+                                tmpFree = false;
+                                minCtrl.clear();
+                                maxCtrl.clear();
+                              });
+                            },
+                            child: const Text(
+                              'پاک کردن همه',
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFEF4444)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, color: c.cardBorder),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1. Sort
+                            sectionCard(
+                              'مرتب‌سازی هوشمند',
+                              Icons.sort_rounded,
+                              const Color(0xFF6366F1),
+                              Wrap(
+                                spacing: 7,
+                                runSpacing: 7,
+                                children: [
+                                  for (final opt in sortOptions)
+                                    GestureDetector(
+                                      onTap: () => setSheet(() => tmpSort = opt.$1),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                        decoration: BoxDecoration(
+                                          color: tmpSort == opt.$1 ? const Color(0xFF6366F1) : (c.isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white),
+                                          borderRadius: BorderRadius.circular(11),
+                                          border: Border.all(color: tmpSort == opt.$1 ? const Color(0xFF6366F1) : c.cardBorder),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(opt.$3, size: 14, color: tmpSort == opt.$1 ? Colors.white : c.textSecondary),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              opt.$2,
+                                              style: TextStyle(
+                                                fontFamily: 'Shabnam',
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: tmpSort == opt.$1 ? Colors.white : c.textPrimary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+
+                            // 2. Price range
+                            sectionCard(
+                              'محدوده قیمت (تومان)',
+                              Icons.payments_rounded,
+                              const Color(0xFF10B981),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextField(
+                                          controller: minCtrl,
+                                          keyboardType: TextInputType.number,
+                                          onChanged: (_) => setSheet(() {}),
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                          decoration: InputDecoration(
+                                            labelText: 'از مبلغ',
+                                            hintText: '۰',
+                                            isDense: true,
+                                            filled: true,
+                                            fillColor: c.isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
+                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: TextField(
+                                          controller: maxCtrl,
+                                          keyboardType: TextInputType.number,
+                                          onChanged: (_) => setSheet(() {}),
+                                          style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                          decoration: InputDecoration(
+                                            labelText: 'تا مبلغ',
+                                            hintText: 'نامحدود',
+                                            isDense: true,
+                                            filled: true,
+                                            fillColor: c.isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
+                                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final pr in pricePresets)
+                                        GestureDetector(
+                                          onTap: () => setSheet(() {
+                                            minCtrl.text = pr.$2?.toString() ?? '';
+                                            maxCtrl.text = pr.$3?.toString() ?? '';
+                                          }),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF10B981).withValues(alpha: 0.10),
+                                              borderRadius: BorderRadius.circular(9),
+                                              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.28)),
+                                            ),
+                                            child: Text(
+                                              pr.$1,
+                                              style: const TextStyle(fontFamily: 'Shabnam', fontSize: 10.4, fontWeight: FontWeight.w800, color: Color(0xFF047857)),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            // 3. Categories (dynamic)
+                            if (cats.isNotEmpty)
+                              sectionCard(
+                                'دسته‌بندی کالا',
+                                Icons.category_rounded,
+                                const Color(0xFF0EA5E9),
+                                Wrap(
+                                  spacing: 7,
+                                  runSpacing: 7,
+                                  children: [
+                                    for (final cat in cats)
+                                      GestureDetector(
+                                        onTap: () => setSheet(() => tmpCat = tmpCat == cat ? '' : cat),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: tmpCat == cat ? const Color(0xFF0EA5E9) : (c.isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: tmpCat == cat ? const Color(0xFF0EA5E9) : c.cardBorder),
+                                          ),
+                                          child: Text(
+                                            cat,
+                                            style: TextStyle(
+                                              fontFamily: 'Shabnam',
+                                              fontSize: 10.8,
+                                              fontWeight: FontWeight.w800,
+                                              color: tmpCat == cat ? Colors.white : c.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+
+                            // 4. Brands / Sellers (dynamic)
+                            if (brands.isNotEmpty)
+                              sectionCard(
+                                'برند و فروشنده',
+                                Icons.storefront_rounded,
+                                const Color(0xFFF59E0B),
+                                Wrap(
+                                  spacing: 7,
+                                  runSpacing: 7,
+                                  children: [
+                                    for (final br in brands)
+                                      GestureDetector(
+                                        onTap: () => setSheet(() => tmpBrand = tmpBrand == br ? '' : br),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: tmpBrand == br ? const Color(0xFFF59E0B) : (c.isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: tmpBrand == br ? const Color(0xFFF59E0B) : c.cardBorder),
+                                          ),
+                                          child: Text(
+                                            br,
+                                            style: TextStyle(
+                                              fontFamily: 'Shabnam',
+                                              fontSize: 10.8,
+                                              fontWeight: FontWeight.w800,
+                                              color: tmpBrand == br ? Colors.white : c.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+
+                            // 5. Status & perks toggles
+                            sectionCard(
+                              'وضعیت و مزایا',
+                              Icons.verified_rounded,
+                              const Color(0xFFEF4444),
+                              Column(
+                                children: [
+                                  toggleRow('فقط کالاهای موجود', 'حذف کالاهای ناموجود از نتایج', tmpStock, const Color(0xFF10B981), (v) => setSheet(() => tmpStock = v)),
+                                  Divider(height: 6, color: c.cardBorder),
+                                  toggleRow('فقط کالاهای تخفیف‌دار', 'نمایش پیشنهادهای با درصد تخفیف', tmpDisc, const Color(0xFFEF4444), (v) => setSheet(() => tmpDisc = v)),
+                                  Divider(height: 6, color: c.cardBorder),
+                                  toggleRow('پیشنهادهای شگفت‌انگیز', 'کالاهای داخل کمپین زمان‌دار', tmpAmz, const Color(0xFFFF6B00), (v) => setSheet(() => tmpAmz = v)),
+                                  Divider(height: 6, color: c.cardBorder),
+                                  toggleRow('دارای ارسال رایگان', 'سفارش‌های بدون هزینه ارسال', tmpFree, const Color(0xFF0EA5E9), (v) => setSheet(() => tmpFree = v)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Sticky Apply CTA
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                      decoration: BoxDecoration(
+                        color: c.isDark ? const Color(0xFF0F172A) : Colors.white,
+                        border: Border(top: BorderSide(color: c.cardBorder)),
+                      ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFF6B00),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            elevation: 0,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _sortBy = tmpSort;
+                              _filterCategory = tmpCat;
+                              _filterBrand = tmpBrand;
+                              _filterMinPrice = _parsePriceInput(minCtrl.text);
+                              _filterMaxPrice = _parsePriceInput(maxCtrl.text);
+                              _filterInStock = tmpStock;
+                              _filterDiscounted = tmpDisc;
+                              _filterAmazing = tmpAmz;
+                              _filterFreeShipping = tmpFree;
+                            });
+                            Navigator.of(ctx).pop();
+                          },
+                          icon: const Icon(Icons.check_rounded, size: 19),
+                          label: Text(
+                            'اعمال فیلتر · نمایش ${faFormatInt(liveCount)} کالا',
+                            style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13.2, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    minCtrl.dispose();
+    maxCtrl.dispose();
+  }
 }
