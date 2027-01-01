@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../providers/app_provider.dart';
@@ -1221,6 +1222,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: _QuickShortcutsSection(
+                    isDark: isDark,
+                    onOpenRoute: _openRoute,
+                    onGoTab: _goTab,
+                  ),
+                ),
+              ),
               if (_loading)
                 const SliverToBoxAdapter(child: SizedBox(height: 8)),
             ],
@@ -2106,6 +2117,8 @@ class _KaraDrawer extends StatelessWidget {
                       );
                     },
                   ),
+                  const SizedBox(height: 6),
+                  const _KaraSmartUpdateTile(),
                   // ---- Admin-Only Section (completely hidden from normal users) ----
                   if (app.isAdmin) ...[
                     const SizedBox(height: 10),
@@ -2178,10 +2191,11 @@ class _KaraDrawer extends StatelessWidget {
                 ),
               ),
             ),
-            // ---- Footer: Version (long-press opens admin login for server owner) ----
+            // ---- Footer: Version (tap = smart update check, long-press = admin) ----
             Divider(color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0), height: 1),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
+              onTap: () => showKaraSmartUpdateSheet(context),
               onLongPress: () => onOpenRoute('/admin'),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -2209,6 +2223,699 @@ class _KaraDrawer extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Shared smart update checker & modal sheet for KARA SuperApp.
+Future<void> showKaraSmartUpdateSheet(BuildContext context, {Map<String, dynamic>? initialInfo, String? currentVersion}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _KaraSmartUpdateSheet(initialInfo: initialInfo, initialCurrent: currentVersion),
+  );
+}
+
+class _KaraSmartUpdateTile extends StatefulWidget {
+  const _KaraSmartUpdateTile();
+
+  @override
+  State<_KaraSmartUpdateTile> createState() => _KaraSmartUpdateTileState();
+}
+
+class _KaraSmartUpdateTileState extends State<_KaraSmartUpdateTile> {
+  Map<String, dynamic>? _info;
+  String _currentVersion = '1.0.0';
+  bool _checking = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    try {
+      final data = await context.read<AppProvider>().api.checkAppVersion();
+      final cur = '${data['current_version'] ?? ''}'.trim();
+      if (!mounted) return;
+      setState(() {
+        _info = data;
+        if (cur.isNotEmpty) _currentVersion = cur;
+        _checking = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
+    final latest = '${_info?['latest_version'] ?? ''}'.trim();
+    final hasUpdate = _info?['update_available'] == true || (latest.isNotEmpty && karaIsBehind(latest, _currentVersion));
+    final accent = hasUpdate ? const Color(0xFFFF6B00) : const Color(0xFF10B981);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(15),
+          onTap: () {
+            final navCtx = context;
+            showKaraSmartUpdateSheet(navCtx, initialInfo: _info, currentVersion: _currentVersion);
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              gradient: hasUpdate
+                  ? LinearGradient(
+                      colors: [
+                        const Color(0xFFFF6B00).withValues(alpha: isDark ? 0.22 : 0.12),
+                        const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.14 : 0.08),
+                      ],
+                    )
+                  : null,
+              color: hasUpdate ? null : (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC)),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: hasUpdate
+                    ? const Color(0xFFFF6B00).withValues(alpha: 0.55)
+                    : (isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0)),
+              ),
+            ),
+            child: Row(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: hasUpdate
+                              ? const [Color(0xFFFF6B00), Color(0xFFF59E0B)]
+                              : const [Color(0xFF059669), Color(0xFF10B981)],
+                        ),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: _checking
+                          ? const Padding(
+                              padding: EdgeInsets.all(9),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : Icon(
+                              hasUpdate ? Icons.system_update_rounded : Icons.verified_rounded,
+                              color: Colors.white,
+                              size: 19,
+                            ),
+                    ),
+                    if (hasUpdate)
+                      Positioned(
+                        top: -3,
+                        right: -3,
+                        child: Container(
+                          width: 11,
+                          height: 11,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEF4444),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: isDark ? const Color(0xFF0F172A) : Colors.white, width: 1.8),
+                          ),
+                        ).animate(onPlay: (ctrl) => ctrl.repeat(reverse: true)).scale(begin: const Offset(0.85, 0.85), end: const Offset(1.2, 1.2), duration: 700.ms),
+                      ),
+                  ],
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'بروزرسانی هوشمند',
+                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.6, fontWeight: FontWeight.w900, color: c.textPrimary),
+                      ),
+                      Text(
+                        _checking
+                            ? 'در حال بررسی آخرین نسخه...'
+                            : (hasUpdate
+                                ? 'نسخه جدید ${faDigits(latest)} آماده دریافت است'
+                                : 'اپلیکیشن شما به‌روز است'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.2, color: hasUpdate ? const Color(0xFFF59E0B) : c.textSecondary, fontWeight: hasUpdate ? FontWeight.w700 : FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: hasUpdate ? 1 : 0.16),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _checking ? '...' : (hasUpdate ? 'جدید' : 'به‌روز'),
+                    style: TextStyle(
+                      fontFamily: 'Shabnam',
+                      fontSize: 9.8,
+                      fontWeight: FontWeight.w800,
+                      color: hasUpdate ? Colors.white : accent,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KaraSmartUpdateSheet extends StatefulWidget {
+  final Map<String, dynamic>? initialInfo;
+  final String? initialCurrent;
+  const _KaraSmartUpdateSheet({this.initialInfo, this.initialCurrent});
+
+  @override
+  State<_KaraSmartUpdateSheet> createState() => _KaraSmartUpdateSheetState();
+}
+
+class _KaraSmartUpdateSheetState extends State<_KaraSmartUpdateSheet> {
+  Map<String, dynamic>? _info;
+  String _current = '1.0.0';
+  bool _checking = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _info = widget.initialInfo;
+    if ((widget.initialCurrent ?? '').trim().isNotEmpty) {
+      _current = widget.initialCurrent!.trim();
+    }
+    if (_info == null) {
+      _check();
+    }
+  }
+
+  Future<void> _check() async {
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    try {
+      final data = await context.read<AppProvider>().api.checkAppVersion();
+      if (!mounted) return;
+      final cur = '${data['current_version'] ?? ''}'.trim();
+      setState(() {
+        _info = data;
+        if (cur.isNotEmpty) _current = cur;
+        _checking = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _error = 'بررسی نسخه از سرور ناموفق بود. اتصال اینترنت را بررسی کنید.';
+      });
+    }
+  }
+
+  Future<void> _download(String url) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) return;
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok) {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+    } catch (_) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('امکان باز کردن لینک دانلود وجود ندارد.')),
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
+    final latest = '${_info?['latest_version'] ?? _current}'.trim();
+    final notes = '${_info?['notes'] ?? ''}'.trim();
+    final url = '${_info?['url'] ?? ''}'.trim();
+    final hasUpdate = _info?['update_available'] == true || (latest.isNotEmpty && karaIsBehind(latest, _current));
+
+    Widget versionCard(String title, String val, Color color) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: isDark ? 0.14 : 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: color.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              children: [
+                Text(title, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(
+                  faDigits(val.isEmpty ? '1.0.0' : val),
+                  style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 17, fontWeight: FontWeight.w900, color: color),
+                ),
+              ],
+            ),
+          ),
+        );
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(context).padding.bottom + 18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border(top: BorderSide(color: c.cardBorder)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99))),
+          const SizedBox(height: 16),
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: hasUpdate
+                    ? const [Color(0xFFFF6B00), Color(0xFFF59E0B)]
+                    : const [Color(0xFF059669), Color(0xFF10B981)],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: (hasUpdate ? const Color(0xFFFF6B00) : const Color(0xFF10B981)).withValues(alpha: 0.35),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Icon(hasUpdate ? Icons.system_update_rounded : Icons.verified_rounded, color: Colors.white, size: 30),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            hasUpdate ? 'نسخه جدید کارا آماده دریافت است' : 'بروزرسانی هوشمند کارا',
+            style: TextStyle(fontFamily: 'Shabnam', fontSize: 16, fontWeight: FontWeight.w900, color: c.textPrimary),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            hasUpdate
+                ? 'با یک کلیک آخرین نسخه را مستقیم از سامانه کارا دریافت کنید.'
+                : 'در حال حاضر آخرین نسخه رسمی اپلیکیشن روی دستگاه شما نصب است.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, color: c.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              versionCard('نسخه نصب‌شده', _current, const Color(0xFF64748B)),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Icon(Icons.arrow_back_rounded, size: 20, color: Color(0xFF94A3B8)),
+              ),
+              versionCard('آخرین نسخه', latest, hasUpdate ? const Color(0xFFFF6B00) : const Color(0xFF10B981)),
+            ],
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.cardBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('تغییرات این نسخه:', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                  const SizedBox(height: 4),
+                  Text(notes, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, height: 1.6, color: c.textSecondary)),
+                ],
+              ),
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: const TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, color: Color(0xFFEF4444))),
+          ],
+          const SizedBox(height: 16),
+          if (hasUpdate && url.isNotEmpty)
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF6B00),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () => _download(url),
+                icon: const Icon(Icons.download_rounded, size: 20),
+                label: const Text('دریافت نسخه جدید از کارا', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900)),
+              ),
+            ),
+          if (hasUpdate && url.isNotEmpty) const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: c.cardBorder),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: _checking ? null : _check,
+              icon: _checking
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(Icons.refresh_rounded, size: 19, color: c.textPrimary),
+              label: Text(
+                _checking ? 'در حال بررسی...' : 'بررسی مجدد نسخه',
+                style: TextStyle(fontFamily: 'Shabnam', fontSize: 12.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickShortcutDef {
+  final String key;
+  final String label;
+  final IconData icon;
+  final Color color;
+  final String route;
+  final int? tab;
+  const _QuickShortcutDef({
+    required this.key,
+    required this.label,
+    required this.icon,
+    required this.color,
+    this.route = '',
+    this.tab,
+  });
+}
+
+const _kAllQuickShortcuts = <_QuickShortcutDef>[
+  _QuickShortcutDef(key: 'tickets', label: 'تیکت‌ها', icon: Icons.support_agent_rounded, color: Color(0xFF0EA5E9), route: '/tickets'),
+  _QuickShortcutDef(key: 'ai', label: 'پشتیبانی AI', icon: Icons.smart_toy_rounded, color: Color(0xFF8B5CF6), route: '/ai-chat'),
+  _QuickShortcutDef(key: 'tx', label: 'تراکنش‌ها', icon: Icons.receipt_long_rounded, color: Color(0xFF10B981), route: '/transactions'),
+  _QuickShortcutDef(key: 'notifs', label: 'اعلان‌ها', icon: Icons.notifications_active_rounded, color: Color(0xFFF59E0B), route: '/notifications'),
+  _QuickShortcutDef(key: 'rates', label: 'نرخ ارز', icon: Icons.currency_exchange_rounded, color: Color(0xFFEAB308), route: '/rates'),
+  _QuickShortcutDef(key: 'media', label: 'مولتی‌مدیا', icon: Icons.play_circle_fill_rounded, color: Color(0xFFF43F5E), route: '/media'),
+  _QuickShortcutDef(key: 'services', label: 'سرویس‌های من', icon: Icons.dns_rounded, color: Color(0xFF3B82F6), route: '/my-services'),
+  _QuickShortcutDef(key: 'settings', label: 'تنظیمات', icon: Icons.settings_rounded, color: Color(0xFF64748B), tab: 4),
+];
+
+const _kDefaultShortcuts = <String>['tickets', 'ai', 'tx', 'notifs'];
+const _kShortcutsPrefKey = 'kara_home_quick_shortcuts_v1';
+
+class _QuickShortcutsSection extends StatefulWidget {
+  final bool isDark;
+  final void Function(String route) onOpenRoute;
+  final void Function(int tab) onGoTab;
+  const _QuickShortcutsSection({
+    required this.isDark,
+    required this.onOpenRoute,
+    required this.onGoTab,
+  });
+
+  @override
+  State<_QuickShortcutsSection> createState() => _QuickShortcutsSectionState();
+}
+
+class _QuickShortcutsSectionState extends State<_QuickShortcutsSection> {
+  List<String> _selected = List<String>.from(_kDefaultShortcuts);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_kShortcutsPrefKey);
+      if (saved != null && saved.isNotEmpty && mounted) {
+        final valid = saved.where((k) => _kAllQuickShortcuts.any((s) => s.key == k)).take(4).toList();
+        if (valid.isNotEmpty) setState(() => _selected = valid);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _savePrefs(List<String> keys) async {
+    setState(() => _selected = keys);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_kShortcutsPrefKey, keys);
+    } catch (_) {}
+  }
+
+  void _openCustomizer() {
+    final c = KaraColors.of(context);
+    final isDark = widget.isDark;
+    final temp = List<String>.from(_selected);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Container(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).padding.bottom + 16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            border: Border(top: BorderSide(color: c.cardBorder)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99))),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(color: const Color(0xFFFF6B00).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(10)),
+                    child: const Icon(Icons.dashboard_customize_rounded, color: Color(0xFFFF6B00), size: 19),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('تنظیم میانبرهای سریع', style: TextStyle(fontFamily: 'Shabnam', fontSize: 14, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                        Text('حداکثر ۴ میانبر دلخواه انتخاب کنید (${faDigits(temp.length)}/۴)', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setS(() {
+                      temp
+                        ..clear()
+                        ..addAll(_kDefaultShortcuts);
+                    }),
+                    child: const Text('پیش‌فرض', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFFF6B00))),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _kAllQuickShortcuts.map((item) {
+                  final sel = temp.contains(item.key);
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      setS(() {
+                        if (sel) {
+                          if (temp.length > 1) temp.remove(item.key);
+                        } else if (temp.length < 4) {
+                          temp.add(item.key);
+                        }
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: sel ? item.color.withValues(alpha: 0.16) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: sel ? item.color : c.cardBorder, width: sel ? 1.4 : 1),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(item.icon, size: 17, color: sel ? item.color : c.textSecondary),
+                          const SizedBox(width: 6),
+                          Text(
+                            item.label,
+                            style: TextStyle(fontFamily: 'Shabnam', fontSize: 12, fontWeight: sel ? FontWeight.w900 : FontWeight.w600, color: sel ? c.textPrimary : c.textSecondary),
+                          ),
+                          if (sel) ...[
+                            const SizedBox(width: 5),
+                            Icon(Icons.check_circle_rounded, size: 15, color: item.color),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF6B00),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () {
+                    _savePrefs(List<String>.from(temp));
+                    Navigator.pop(ctx);
+                  },
+                  icon: const Icon(Icons.check_rounded, size: 19),
+                  label: const Text('ذخیره میانبرها', style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KaraColors.of(context);
+    final isDark = widget.isDark;
+    final items = _selected
+        .map((k) => _kAllQuickShortcuts.firstWhere((s) => s.key == k, orElse: () => _kAllQuickShortcuts.first))
+        .toList();
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white.withValues(alpha: 0.90),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.09) : const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.bolt_rounded, size: 15, color: Color(0xFFFF6B00)),
+              const SizedBox(width: 5),
+              Text(
+                'میانبرهای سریع',
+                style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, fontWeight: FontWeight.w900, color: c.textPrimary),
+              ),
+              const Spacer(),
+              InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: _openCustomizer,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF6B00).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: const Color(0xFFFF6B00).withValues(alpha: 0.28)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.tune_rounded, size: 12, color: Color(0xFFFF6B00)),
+                      SizedBox(width: 3),
+                      Text('تنظیم', style: TextStyle(fontFamily: 'Shabnam', fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFFF6B00))),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: items.map((it) {
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        if (it.tab != null) {
+                          widget.onGoTab(it.tab!);
+                        } else if (it.route.isNotEmpty) {
+                          widget.onOpenRoute(it.route);
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: it.color.withValues(alpha: 0.22)),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: it.color.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(it.icon, size: 17, color: it.color),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              it.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontFamily: 'Shabnam', fontSize: 9.6, fontWeight: FontWeight.w700, color: c.textPrimary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    ).animate(delay: 180.ms).fadeIn(duration: 240.ms).slideY(begin: 0.08, end: 0);
   }
 }
 
@@ -2349,6 +3056,8 @@ class _AboutKaraSheetState extends State<_AboutKaraSheet> {
               style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, height: 1.7, color: c.textSecondary),
             ),
             const SizedBox(height: 16),
+            _row(c, Icons.manage_accounts_rounded, 'مدیر پروژه', 'علیرضا اولیایی'),
+            _row(c, Icons.code_rounded, 'تیم برنامه‌نویسی', 'تیم اسپید آی‌تی (SpeediT)'),
             _row(c, Icons.badge_rounded, 'سازنده', creator),
             _row(c, Icons.send_rounded, 'تلگرام', telegram),
             _row(c, Icons.camera_alt_rounded, 'اینستاگرام', instagram),

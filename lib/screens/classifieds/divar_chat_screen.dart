@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
@@ -33,12 +34,14 @@ class _DivarChatScreenState extends State<DivarChatScreen> {
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
   String? _threadId;
+  int _myUserId = 0;
   String _peerName = '';
   List<Map<String, dynamic>> _messages = [];
   bool _loading = true;
   bool _sending = false;
   bool _uploading = false;
   String? _attachmentUrl;
+  Timer? _syncTimer;
 
   static const _quickReplies = [
     'سلام، موجوده؟',
@@ -53,13 +56,33 @@ class _DivarChatScreenState extends State<DivarChatScreen> {
     _threadId = widget.threadId;
     _peerName = widget.peerName;
     _initChat();
+    _syncTimer = Timer.periodic(const Duration(seconds: 3), (_) => _pollMessages());
   }
 
   @override
   void dispose() {
+    _syncTimer?.cancel();
     _ctrl.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  Future<void> _pollMessages() async {
+    if (!mounted || _loading || _sending || _threadId == null || _threadId!.isEmpty) return;
+    try {
+      final res = await context.read<AppProvider>().api.getClassifiedChatMessages(_threadId!);
+      if (!mounted) return;
+      final incoming = ((res['messages'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final uid = int.tryParse('${res['my_user_id'] ?? 0}') ?? 0;
+      if (uid > 0) _myUserId = uid;
+      if (incoming.length != _messages.length) {
+        setState(() => _messages = incoming);
+        _scrollToEnd();
+      }
+    } catch (_) {}
   }
 
   Future<void> _initChat() async {
@@ -77,7 +100,9 @@ class _DivarChatScreenState extends State<DivarChatScreen> {
       }
       if (!mounted) return;
       final th = (res['thread'] as Map?) ?? const {};
+      final uid = int.tryParse('${res['my_user_id'] ?? 0}') ?? 0;
       setState(() {
+        if (uid > 0) _myUserId = uid;
         _threadId = '${th['id'] ?? _threadId ?? ''}';
         if ('${th['peer_name'] ?? ''}'.isNotEmpty) _peerName = '${th['peer_name']}';
         _messages = ((res['messages'] as List?) ?? const [])
@@ -175,7 +200,6 @@ class _DivarChatScreenState extends State<DivarChatScreen> {
     final c = KaraColors.of(context);
     final app = context.watch<AppProvider>();
     final baseUrl = app.api.baseUrl;
-    final myId = int.tryParse('${app.phone}') ?? -1; // fallback check uses sender_id mismatch with peer
 
     final adImg = resolveAdImageUrl(baseUrl, widget.adImage);
     final peerInitial = _peerName.trim().isNotEmpty ? _peerName.trim().substring(0, 1) : 'ک';
@@ -312,10 +336,8 @@ class _DivarChatScreenState extends State<DivarChatScreen> {
                       ..._messages.asMap().entries.map((entry) {
                         final i = entry.key;
                         final m = entry.value;
-                        final isMine = (int.tryParse('${m['sender_id']}') ?? 0) != 0 &&
-                            ((myId > 0 && int.tryParse('${m['sender_id']}') == myId) ||
-                                (widget.threadId != null && widget.threadId!.contains('-') &&
-                                    int.tryParse('${m['sender_id']}') == int.tryParse(widget.threadId!.split('-').last)));
+                        final senderId = int.tryParse('${m['sender_id']}') ?? 0;
+                        final isMine = m['is_mine'] == true || (_myUserId > 0 && senderId == _myUserId);
                         final attUrl = resolveAdImageUrl(baseUrl, '${m['attachment_url'] ?? ''}');
                         final msgText = '${m['text'] ?? ''}'.trim();
 

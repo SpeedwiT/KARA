@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -27,20 +28,33 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
   bool _chatUnreadOnly = false;
   String _selectedCity = '';
   String _selectedCategory = '';
+  // Smart Divar-style filters
+  num? _minPrice;
+  num? _maxPrice;
+  String _sortMode = 'newest'; // 'newest' | 'cheapest' | 'expensive'
+  bool _onlyWithPhoto = false;
+  String _priceType = 'all'; // 'all' | 'fixed' | 'negotiable'
+  String _conditionFilter = ''; // '' | 'نو' | 'در حد نو' | 'کارکرده'
   bool _loading = true;
   List<Map<String, dynamic>> _ads = [];
   List<Map<String, dynamic>> _favorites = [];
   List<Map<String, dynamic>> _chats = [];
   List<Map<String, dynamic>> _myAds = [];
+  Timer? _chatSyncTimer;
 
   @override
   void initState() {
     super.initState();
     _loadFeed();
+    _chatSyncTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || _tab != 3) return;
+      _loadChats();
+    });
   }
 
   @override
   void dispose() {
+    _chatSyncTimer?.cancel();
     _searchCtrl.dispose();
     _chatSearchCtrl.dispose();
     super.dispose();
@@ -94,6 +108,463 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
   List<Map<String, dynamic>> _list(dynamic raw) {
     if (raw is! List) return [];
     return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  num? _parseFaNum(String raw) {
+    final cleaned = raw
+        .replaceAll(',', '')
+        .replaceAll('٬', '')
+        .replaceAll(' ', '')
+        .replaceAll('۰', '0')
+        .replaceAll('۱', '1')
+        .replaceAll('۲', '2')
+        .replaceAll('۳', '3')
+        .replaceAll('۴', '4')
+        .replaceAll('۵', '5')
+        .replaceAll('۶', '6')
+        .replaceAll('۷', '7')
+        .replaceAll('۸', '8')
+        .replaceAll('۹', '9')
+        .replaceAll('٠', '0')
+        .replaceAll('١', '1')
+        .replaceAll('٢', '2')
+        .replaceAll('٣', '3')
+        .replaceAll('٤', '4')
+        .replaceAll('٥', '5')
+        .replaceAll('٦', '6')
+        .replaceAll('٧', '7')
+        .replaceAll('٨', '8')
+        .replaceAll('٩', '9');
+    if (cleaned.isEmpty) return null;
+    return num.tryParse(cleaned);
+  }
+
+  int get _activeFilterCount {
+    var count = 0;
+    if (_minPrice != null || _maxPrice != null) count++;
+    if (_sortMode != 'newest') count++;
+    if (_onlyWithPhoto) count++;
+    if (_priceType != 'all') count++;
+    if (_conditionFilter.isNotEmpty) count++;
+    return count;
+  }
+
+  List<Map<String, dynamic>> _applyAdFilters(
+    List<Map<String, dynamic>> source, {
+    num? minPrice,
+    num? maxPrice,
+    String? sortMode,
+    bool? onlyWithPhoto,
+    String? priceType,
+    String? conditionFilter,
+  }) {
+    final minP = minPrice;
+    final maxP = maxPrice;
+    final sort = sortMode ?? _sortMode;
+    final withPhoto = onlyWithPhoto ?? _onlyWithPhoto;
+    final pType = priceType ?? _priceType;
+    final cond = conditionFilter ?? _conditionFilter;
+    final out = source.where((ad) {
+      final price = num.tryParse('${ad['price'] ?? 0}') ?? 0;
+      if (pType == 'fixed' && price <= 0) return false;
+      if (pType == 'negotiable' && price > 0) return false;
+      if (minP != null && (price <= 0 || price < minP)) return false;
+      if (maxP != null && (price <= 0 || price > maxP)) return false;
+      if (withPhoto) {
+        final imgs = ad['images'];
+        if (imgs is! List || imgs.where((e) => '$e'.trim().isNotEmpty).isEmpty) return false;
+      }
+      if (cond.isNotEmpty) {
+        final specs = ad['specs'];
+        final specCond = specs is Map ? '${specs['condition'] ?? ''}' : '';
+        final rawCond = '${ad['condition'] ?? specCond}'.trim();
+        if (!rawCond.contains(cond)) return false;
+      }
+      return true;
+    }).toList();
+    if (sort == 'cheapest') {
+      out.sort((a, b) {
+        final pa = num.tryParse('${a['price'] ?? 0}') ?? 0;
+        final pb = num.tryParse('${b['price'] ?? 0}') ?? 0;
+        if (pa <= 0 && pb > 0) return 1;
+        if (pb <= 0 && pa > 0) return -1;
+        return pa.compareTo(pb);
+      });
+    } else if (sort == 'expensive') {
+      out.sort((a, b) {
+        final pa = num.tryParse('${a['price'] ?? 0}') ?? 0;
+        final pb = num.tryParse('${b['price'] ?? 0}') ?? 0;
+        return pb.compareTo(pa);
+      });
+    }
+    return out;
+  }
+
+  void _clearAllAdFilters() {
+    setState(() {
+      _minPrice = null;
+      _maxPrice = null;
+      _sortMode = 'newest';
+      _onlyWithPhoto = false;
+      _priceType = 'all';
+      _conditionFilter = '';
+    });
+  }
+
+  void _openAdFilterSheet() {
+    final c = KaraColors.of(context);
+    final minCtrl = TextEditingController(text: _minPrice != null ? '${_minPrice!.round()}' : '');
+    final maxCtrl = TextEditingController(text: _maxPrice != null ? '${_maxPrice!.round()}' : '');
+    String localSort = _sortMode;
+    bool localPhoto = _onlyWithPhoto;
+    String localPriceType = _priceType;
+    String localCond = _conditionFilter;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final minP = _parseFaNum(minCtrl.text);
+          final maxP = _parseFaNum(maxCtrl.text);
+          final previewCount = _applyAdFilters(
+            _ads,
+            minPrice: minP,
+            maxPrice: maxP,
+            sortMode: localSort,
+            onlyWithPhoto: localPhoto,
+            priceType: localPriceType,
+            conditionFilter: localCond,
+          ).length;
+
+          Widget sectionBox(String title, IconData icon, Widget child) => Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(icon, size: 17, color: c.danger),
+                        const SizedBox(width: 7),
+                        Text(
+                          title,
+                          style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    child,
+                  ],
+                ),
+              );
+
+          Widget pill(String label, bool sel, VoidCallback onTap) => InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onTap,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: sel ? c.danger.withValues(alpha: 0.14) : c.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: sel ? c.danger : c.cardBorder, width: sel ? 1.4 : 1),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: sel ? FontWeight.w900 : FontWeight.w600, color: sel ? c.danger : c.textPrimary),
+                  ),
+                ),
+              );
+
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.84),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                border: Border(top: BorderSide(color: c.cardBorder)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99))),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(color: c.danger.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(11)),
+                          child: Icon(Icons.tune_rounded, color: c.danger, size: 18),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'فیلترهای هوشمند آگهی‌ها',
+                            style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setS(() {
+                              minCtrl.clear();
+                              maxCtrl.clear();
+                              localSort = 'newest';
+                              localPhoto = false;
+                              localPriceType = 'all';
+                              localCond = '';
+                            });
+                          },
+                          child: Text('پاک کردن همه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: c.danger)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: c.cardBorder),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                      child: Column(
+                        children: [
+                          sectionBox(
+                            'مرتب‌سازی نتایج',
+                            Icons.sort_rounded,
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                pill('جدیدترین', localSort == 'newest', () => setS(() => localSort = 'newest')),
+                                pill('ارزان‌ترین', localSort == 'cheapest', () => setS(() => localSort = 'cheapest')),
+                                pill('گران‌ترین', localSort == 'expensive', () => setS(() => localSort = 'expensive')),
+                              ],
+                            ),
+                          ),
+                          sectionBox(
+                            'محدوده قیمت (تومان)',
+                            Icons.payments_outlined,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: minCtrl,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setS(() {}),
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
+                                        decoration: InputDecoration(
+                                          labelText: 'از مبلغ',
+                                          hintText: 'مثلاً 1000000',
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: c.surface,
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.danger, width: 1.4)),
+                                        ),
+                                      ),
+                                    ),
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 8),
+                                      child: Text('تا', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w800)),
+                                    ),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: maxCtrl,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setS(() {}),
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
+                                        decoration: InputDecoration(
+                                          labelText: 'تا مبلغ',
+                                          hintText: 'مثلاً 50000000',
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: c.surface,
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.danger, width: 1.4)),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 7,
+                                  runSpacing: 7,
+                                  children: [
+                                    pill('زیر ۱ میلیون', minP == null && maxP == 1000000, () {
+                                      setS(() {
+                                        minCtrl.clear();
+                                        maxCtrl.text = '1000000';
+                                      });
+                                    }),
+                                    pill('۱ تا ۱۰ میلیون', minP == 1000000 && maxP == 10000000, () {
+                                      setS(() {
+                                        minCtrl.text = '1000000';
+                                        maxCtrl.text = '10000000';
+                                      });
+                                    }),
+                                    pill('۱۰ تا ۱۰۰ میلیون', minP == 10000000 && maxP == 100000000, () {
+                                      setS(() {
+                                        minCtrl.text = '10000000';
+                                        maxCtrl.text = '100000000';
+                                      });
+                                    }),
+                                    pill('بالای ۱۰۰ میلیون', minP == 100000000 && maxP == null, () {
+                                      setS(() {
+                                        minCtrl.text = '100000000';
+                                        maxCtrl.clear();
+                                      });
+                                    }),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          sectionBox(
+                            'نوع قیمت و وضعیت کالا',
+                            Icons.sell_outlined,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    pill('همه', localPriceType == 'all', () => setS(() => localPriceType = 'all')),
+                                    pill('فقط قیمت‌دار', localPriceType == 'fixed', () => setS(() => localPriceType = 'fixed')),
+                                    pill('فقط توافقی', localPriceType == 'negotiable', () => setS(() => localPriceType = 'negotiable')),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final it in const [('', 'همه وضعیت‌ها'), ('نو', 'نو'), ('در حد نو', 'در حد نو'), ('کارکرده', 'کارکرده')])
+                                      pill(it.$2, localCond == it.$1, () => setS(() => localCond = it.$1)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          sectionBox(
+                            'فیلترهای سریع',
+                            Icons.bolt_rounded,
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              activeColor: c.danger,
+                              title: Text('فقط آگهی‌های عکس‌دار', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                              value: localPhoto,
+                              onChanged: (v) => setS(() => localPhoto = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: c.danger,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _minPrice = _parseFaNum(minCtrl.text);
+                              _maxPrice = _parseFaNum(maxCtrl.text);
+                              _sortMode = localSort;
+                              _onlyWithPhoto = localPhoto;
+                              _priceType = localPriceType;
+                              _conditionFilter = localCond;
+                            });
+                            Navigator.pop(ctx);
+                          },
+                          icon: const Icon(Icons.check_rounded, size: 20),
+                          label: Text(
+                            'نمایش ${faFormatInt(previewCount)} آگهی',
+                            style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    ).whenComplete(() {
+      minCtrl.dispose();
+      maxCtrl.dispose();
+    });
+  }
+
+  Widget _activeAdFilterChips(KaraColors c) {
+    final chips = <Widget>[];
+    Widget chip(String label, VoidCallback onRemove) => Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: InputChip(
+            label: Text(label, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: c.danger)),
+            backgroundColor: c.danger.withValues(alpha: 0.10),
+            side: BorderSide(color: c.danger.withValues(alpha: 0.35)),
+            deleteIconColor: c.danger,
+            onDeleted: onRemove,
+            visualDensity: VisualDensity.compact,
+          ),
+        );
+    if (_sortMode == 'cheapest') chips.add(chip('ارزان‌ترین', () => setState(() => _sortMode = 'newest')));
+    if (_sortMode == 'expensive') chips.add(chip('گران‌ترین', () => setState(() => _sortMode = 'newest')));
+    if (_minPrice != null || _maxPrice != null) {
+      final fromTxt = _minPrice != null ? 'از ${faFormatInt(_minPrice!)}' : '';
+      final toTxt = _maxPrice != null ? 'تا ${faFormatInt(_maxPrice!)}' : '';
+      chips.add(chip('قیمت $fromTxt $toTxt'.trim(), () => setState(() {
+            _minPrice = null;
+            _maxPrice = null;
+          })));
+    }
+    if (_priceType == 'fixed') chips.add(chip('فقط قیمت‌دار', () => setState(() => _priceType = 'all')));
+    if (_priceType == 'negotiable') chips.add(chip('فقط توافقی', () => setState(() => _priceType = 'all')));
+    if (_conditionFilter.isNotEmpty) chips.add(chip('وضعیت: $_conditionFilter', () => setState(() => _conditionFilter = '')));
+    if (_onlyWithPhoto) chips.add(chip('فقط عکس‌دار', () => setState(() => _onlyWithPhoto = false)));
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SizedBox(
+        height: 36,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            ...chips,
+            TextButton(
+              onPressed: _clearAllAdFilters,
+              child: Text('پاک کردن همه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: c.textSecondary)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _openWizard() async {
@@ -518,12 +989,36 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
                                       )
                                     : const SizedBox.shrink(),
                               ),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(11),
+                                onTap: _openAdFilterSheet,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: _activeFilterCount > 0 ? c.danger : c.danger.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.tune_rounded, size: 15, color: _activeFilterCount > 0 ? Colors.white : c.danger),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _activeFilterCount > 0 ? 'فیلتر (${faFormatInt(_activeFilterCount)})' : 'فیلتر',
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: _activeFilterCount > 0 ? Colors.white : c.danger),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
                       ),
                     ],
                   ),
+                  _activeAdFilterChips(c),
                   const SizedBox(height: 8),
                   // Integrated Location Selector Pill
                   InkWell(
@@ -635,21 +1130,26 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
           SliverToBoxAdapter(child: Divider(height: 1, color: c.cardBorder)),
           if (_loading)
             const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
-          else if (_ads.isEmpty)
-            const SliverFillRemaining(
-              child: KaraEmpty(icon: Icons.search_off_rounded, title: 'آگهی‌ای پیدا نشد', message: 'فیلترها یا موقعیت مکانی را تغییر دهید.'),
-            )
-          else
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (ctx, i) => _DivarAdRowCard(
-                  ad: _ads[i],
-                  baseUrl: baseUrl,
-                  onTap: () => _openDetail(_ads[i]),
-                ).animate().fadeIn(delay: (i.clamp(0, 6) * 30).ms, duration: 220.ms).slideY(begin: 0.04, end: 0),
-                childCount: _ads.length,
-              ),
-            ),
+          else ...[
+            Builder(builder: (context) {
+              final visibleAds = _applyAdFilters(_ads);
+              if (visibleAds.isEmpty) {
+                return const SliverFillRemaining(
+                  child: KaraEmpty(icon: Icons.search_off_rounded, title: 'آگهی‌ای پیدا نشد', message: 'فیلترها یا موقعیت مکانی را تغییر دهید.'),
+                );
+              }
+              return SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (ctx, i) => _DivarAdRowCard(
+                    ad: visibleAds[i],
+                    baseUrl: baseUrl,
+                    onTap: () => _openDetail(visibleAds[i]),
+                  ).animate().fadeIn(delay: (i.clamp(0, 6) * 30).ms, duration: 220.ms).slideY(begin: 0.04, end: 0),
+                  childCount: visibleAds.length,
+                ),
+              );
+            }),
+          ],
         ],
       ),
     );
@@ -1067,20 +1567,200 @@ class _ClassifiedsScreenState extends State<ClassifiedsScreen> {
                       baseUrl: baseUrl,
                       showStatus: true,
                       onTap: () => _openDetail(ad),
-                      onEditRenew: () async {
-                        final ok = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(builder: (_) => DivarAdWizardScreen(existingAd: ad)),
-                        );
-                        if (ok == true && mounted) {
-                          _loadMyAds();
-                          _loadFeed();
-                        }
-                      },
+                      onEditRenew: () => _openAdManageSheet(ad),
                     );
                   },
                 ),
         ),
       ],
+    );
+  }
+
+  Future<void> _openAdManageSheet(Map<String, dynamic> ad) async {
+    final c = KaraColors.of(context);
+    final adId = int.tryParse('${ad['id'] ?? 0}') ?? 0;
+    if (adId <= 0) return;
+    final title = '${ad['title'] ?? 'آگهی'}'.trim();
+    final isPaused = '${ad['status'] ?? ''}' == 'paused';
+    bool urgent = ad['urgent'] == true;
+    bool busy = false;
+
+    Future<void> runAction(BuildContext ctx, void Function(void Function()) setS, String action) async {
+      if (busy) return;
+      setS(() => busy = true);
+      try {
+        final res = await context.read<AppProvider>().api.post('/api/classifieds/$adId/manage', {'action': action});
+        if (!mounted) return;
+        final msg = '${res['message'] ?? 'عملیات انجام شد.'}';
+        karaToast(context, msg);
+        if (action == 'toggle_urgent') {
+          setS(() => urgent = res['urgent'] == true);
+        } else {
+          if (ctx.mounted) Navigator.pop(ctx);
+        }
+        _loadMyAds();
+        _loadFeed();
+      } catch (e) {
+        if (mounted) karaToast(context, 'خطا در اجرای عملیات: $e', error: true);
+      } finally {
+        if (ctx.mounted) setS(() => busy = false);
+      }
+    }
+
+    Widget actionRow({
+      required IconData icon,
+      required String label,
+      required String subtitle,
+      required Color color,
+      required VoidCallback onTap,
+    }) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(15),
+              onTap: busy ? null : onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: c.isDark ? 0.14 : 0.08),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: color.withValues(alpha: 0.30)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(11)),
+                      child: Icon(icon, color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label, style: TextStyle(fontFamily: 'Shabnam', fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                          Text(subtitle, style: TextStyle(fontFamily: 'Shabnam', fontSize: 10.5, color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_left_rounded, color: color, size: 20),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Container(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(ctx).padding.bottom + 16),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            border: Border(top: BorderSide(color: c.cardBorder)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('استودیو مدیریت آگهی', style: TextStyle(fontFamily: 'Shabnam', fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.2, color: c.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close_rounded, color: c.textSecondary)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              actionRow(
+                icon: Icons.rocket_launch_rounded,
+                label: 'نردبان آگهی (بالای لیست)',
+                subtitle: 'انتقال فوری آگهی به صدر نتایج جستجو و شهر',
+                color: const Color(0xFFFF6B00),
+                onTap: () => runAction(ctx, setS, 'bump'),
+              ),
+              actionRow(
+                icon: Icons.local_fire_department_rounded,
+                label: urgent ? 'حذف نشان فوری' : 'افزودن نشان فوری',
+                subtitle: urgent ? 'در حال حاضر به‌صورت فوری نمایش داده می‌شود' : 'برجسته‌سازی آگهی برای فروش سریع‌تر',
+                color: const Color(0xFFEF4444),
+                onTap: () => runAction(ctx, setS, 'toggle_urgent'),
+              ),
+              actionRow(
+                icon: Icons.autorenew_rounded,
+                label: 'تمدید اعتبار آگهی (۳۰ روز)',
+                subtitle: 'تمدید و فعال‌سازی مجدد آگهی برای یک ماه',
+                color: const Color(0xFF10B981),
+                onTap: () => runAction(ctx, setS, 'renew'),
+              ),
+              actionRow(
+                icon: Icons.edit_rounded,
+                label: 'ویرایش کامل آگهی',
+                subtitle: 'تغییر عنوان، قیمت، توضیحات، تصاویر و موقعیت',
+                color: const Color(0xFF3B82F6),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final ok = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(builder: (_) => DivarAdWizardScreen(existingAd: ad)),
+                  );
+                  if (ok == true && mounted) {
+                    _loadMyAds();
+                    _loadFeed();
+                  }
+                },
+              ),
+              actionRow(
+                icon: isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                label: isPaused ? 'انتشار مجدد آگهی' : 'توقف موقت نمایش',
+                subtitle: isPaused ? 'بازگرداندن آگهی به لیست عمومی' : 'مخفی کردن موقت بدون حذف اطلاعات',
+                color: const Color(0xFFF59E0B),
+                onTap: () => runAction(ctx, setS, 'toggle_pause'),
+              ),
+              actionRow(
+                icon: Icons.delete_outline_rounded,
+                label: 'حذف کامل آگهی',
+                subtitle: 'حذف دائمی آگهی و تصاویر ثبت‌شده',
+                color: const Color(0xFF64748B),
+                onTap: () async {
+                  final confirm = await showDialog<bool>(
+                    context: ctx,
+                    builder: (dctx) => AlertDialog(
+                      title: const Text('حذف آگهی', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w900)),
+                      content: const Text('آیا از حذف دائمی این آگهی مطمئن هستید؟', style: TextStyle(fontFamily: 'Shabnam')),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('انصراف', style: TextStyle(fontFamily: 'Shabnam'))),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+                          onPressed: () => Navigator.pop(dctx, true),
+                          child: const Text('حذف شود', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirm == true && ctx.mounted) {
+                    await runAction(ctx, setS, 'delete');
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

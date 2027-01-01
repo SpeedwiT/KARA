@@ -67,9 +67,14 @@ The `android/` and `windows/` folders are intentionally not committed — they a
 | Android | Xray (`flutter_v2ray`) | VpnService (real TUN) |
 | Windows | `sing-box` (sidecar) | TUN (requires Administrator) |
 
+## 👥 Project Team
+
+- **Project Manager:** Alireza Oliaei (علیرضا اولیایی)
+- **Engineering Team:** SpeediT Team (تیم اسپید آی‌تی)
+
 ## 📣 Contact
 
-Channel & support: **[@Speedw_IT](https://t.me/Speedw_IT)** · Developer: **Speed iT**
+Channel & support: **[@Speedw_IT](https://t.me/Speedw_IT)**
 
 ## 📄 License
 

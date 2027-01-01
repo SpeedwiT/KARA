@@ -71,12 +71,17 @@ APK ریلیز به‌صورت پیش‌فرض با کلید دیباگ امضا
 | اندروید | Xray (`flutter_v2ray`) | VpnService (TUN واقعی) |
 | ویندوز | `sing-box` (sidecar) | TUN (نیازمند Administrator) |
 
+## 👥 تیم پروژه
+
+- **مدیر پروژه:** علیرضا اولیایی
+- **تیم برنامه‌نویسی:** تیم اسپید آی‌تی (**SpeediT Team**)
+
 ## 📣 ارتباط
 
-کانال و پشتیبانی: **[@Speedw_IT](https://t.me/Speedw_IT)** · سازنده: **Speed iT**
+کانال و پشتیبانی: **[@Speedw_IT](https://t.me/Speedw_IT)**
 
 ## 📄 لایسنس
 
 MIT — فایل [`LICENSE`](LICENSE).
 
-<p align="center"><sub>Made with 💙 by <a href="https://t.me/Speedw_IT">@Speedw_IT</a></sub></p>
+<p align="center"><sub>مدیر پروژه: <b>علیرضا اولیایی</b> · برنامه‌نویسی: <a href="https://t.me/Speedw_IT"><b>تیم اسپید آی‌تی (SpeediT Team)</b></a></sub></p>

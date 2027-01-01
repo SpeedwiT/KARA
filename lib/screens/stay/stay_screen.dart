@@ -33,6 +33,14 @@ class _StayScreenState extends State<StayScreen> {
   String _selectedKind = '';
   String _selectedTag = '';
   String _lastMinuteCity = '';
+  // Smart Jabama-style filters
+  num? _minPrice;
+  num? _maxPrice;
+  int _minGuests = 0;
+  String _sortMode = 'recommended'; // 'recommended' | 'cheapest' | 'expensive' | 'rating'
+  bool _onlyInstantBook = false;
+  bool _onlyDiscounted = false;
+  final Set<String> _selectedAmenities = <String>{};
   String _favFilter = 'all';
   int _bookSub = 0; // 0: bookings, 1: chats
   final _searchCtrl = TextEditingController();
@@ -87,6 +95,494 @@ class _StayScreenState extends State<StayScreen> {
   List<Map<String, dynamic>> _toList(dynamic v) {
     if (v is List) return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     return [];
+  }
+
+  num? _parseStayNum(String raw) {
+    final cleaned = raw
+        .replaceAll(',', '')
+        .replaceAll('٬', '')
+        .replaceAll(' ', '')
+        .replaceAll('۰', '0')
+        .replaceAll('۱', '1')
+        .replaceAll('۲', '2')
+        .replaceAll('۳', '3')
+        .replaceAll('۴', '4')
+        .replaceAll('۵', '5')
+        .replaceAll('۶', '6')
+        .replaceAll('۷', '7')
+        .replaceAll('۸', '8')
+        .replaceAll('۹', '9');
+    if (cleaned.isEmpty) return null;
+    return num.tryParse(cleaned);
+  }
+
+  int get _activeStayFilterCount {
+    var count = 0;
+    if (_minPrice != null || _maxPrice != null) count++;
+    if (_minGuests > 0) count++;
+    if (_sortMode != 'recommended') count++;
+    if (_onlyInstantBook) count++;
+    if (_onlyDiscounted) count++;
+    if (_selectedAmenities.isNotEmpty) count += _selectedAmenities.length;
+    return count;
+  }
+
+  List<Map<String, dynamic>> _applyStayFilters(
+    List<Map<String, dynamic>> source, {
+    num? minPrice,
+    num? maxPrice,
+    int? minGuests,
+    String? sortMode,
+    bool? onlyInstantBook,
+    bool? onlyDiscounted,
+    Set<String>? amenities,
+  }) {
+    final minP = minPrice;
+    final maxP = maxPrice;
+    final guests = minGuests ?? _minGuests;
+    final sort = sortMode ?? _sortMode;
+    final instant = onlyInstantBook ?? _onlyInstantBook;
+    final disc = onlyDiscounted ?? _onlyDiscounted;
+    final ams = amenities ?? _selectedAmenities;
+    final out = source.where((x) {
+      final price = num.tryParse('${x['price_per_night'] ?? 0}') ?? 0;
+      if (minP != null && price < minP) return false;
+      if (maxP != null && price > maxP) return false;
+      if (guests > 0) {
+        final cap = int.tryParse('${x['max_guests'] ?? x['capacity'] ?? 0}') ?? 0;
+        if (cap > 0 && cap < guests) return false;
+      }
+      if (instant && x['instant_book'] != true) return false;
+      if (disc) {
+        final hasDeal = x['last_minute'] == true || (int.tryParse('${x['discount_percent'] ?? 0}') ?? 0) > 0;
+        if (!hasDeal) return false;
+      }
+      if (ams.isNotEmpty) {
+        final rawAm = x['amenities'];
+        final amList = rawAm is List ? rawAm.map((e) => '$e'.toLowerCase()).toSet() : <String>{};
+        for (final key in ams) {
+          final hasDirect = x[key] == true;
+          final hasInList = amList.any((s) => s.contains(key));
+          if (!hasDirect && !hasInList) return false;
+        }
+      }
+      return true;
+    }).toList();
+    if (sort == 'cheapest') {
+      out.sort((a, b) => (num.tryParse('${a['price_per_night']}') ?? 0).compareTo(num.tryParse('${b['price_per_night']}') ?? 0));
+    } else if (sort == 'expensive') {
+      out.sort((a, b) => (num.tryParse('${b['price_per_night']}') ?? 0).compareTo(num.tryParse('${a['price_per_night']}') ?? 0));
+    } else if (sort == 'rating') {
+      out.sort((a, b) => (num.tryParse('${b['rating'] ?? 0}') ?? 0).compareTo(num.tryParse('${a['rating'] ?? 0}') ?? 0));
+    }
+    return out;
+  }
+
+  void _clearStayFilters() {
+    setState(() {
+      _minPrice = null;
+      _maxPrice = null;
+      _minGuests = 0;
+      _sortMode = 'recommended';
+      _onlyInstantBook = false;
+      _onlyDiscounted = false;
+      _selectedAmenities.clear();
+    });
+  }
+
+  void _openStayFilterSheet() {
+    final c = KaraColors.of(context);
+    final minCtrl = TextEditingController(text: _minPrice != null ? '${_minPrice!.round()}' : '');
+    final maxCtrl = TextEditingController(text: _maxPrice != null ? '${_maxPrice!.round()}' : '');
+    int localGuests = _minGuests;
+    String localSort = _sortMode;
+    bool localInstant = _onlyInstantBook;
+    bool localDisc = _onlyDiscounted;
+    final localAm = Set<String>.from(_selectedAmenities);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final minP = _parseStayNum(minCtrl.text);
+          final maxP = _parseStayNum(maxCtrl.text);
+          final previewCount = _applyStayFilters(
+            _items,
+            minPrice: minP,
+            maxPrice: maxP,
+            minGuests: localGuests,
+            sortMode: localSort,
+            onlyInstantBook: localInstant,
+            onlyDiscounted: localDisc,
+            amenities: localAm,
+          ).length;
+
+          Widget box(String title, IconData icon, Widget child) => Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(icon, size: 17, color: const Color(0xFFF59E0B)),
+                        const SizedBox(width: 7),
+                        Text(title, style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    child,
+                  ],
+                ),
+              );
+
+          Widget pill(String label, bool sel, VoidCallback onTap) => InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onTap,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: sel ? const Color(0xFFF59E0B).withValues(alpha: 0.18) : c.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: sel ? const Color(0xFFF59E0B) : c.cardBorder, width: sel ? 1.4 : 1),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11.5, fontWeight: sel ? FontWeight.w900 : FontWeight.w600, color: sel ? const Color(0xFFD97706) : c.textPrimary),
+                  ),
+                ),
+              );
+
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                border: Border(top: BorderSide(color: c.cardBorder)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99))),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(color: const Color(0xFFFACC15).withValues(alpha: 0.22), borderRadius: BorderRadius.circular(11)),
+                          child: const Icon(Icons.tune_rounded, color: Color(0xFFD97706), size: 18),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text('فیلترهای هوشمند اقامتگاه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setS(() {
+                              minCtrl.clear();
+                              maxCtrl.clear();
+                              localGuests = 0;
+                              localSort = 'recommended';
+                              localInstant = false;
+                              localDisc = false;
+                              localAm.clear();
+                            });
+                          },
+                          child: const Text('پاک کردن همه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFD97706))),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: c.cardBorder),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                      child: Column(
+                        children: [
+                          box(
+                            'مرتب‌سازی نتایج',
+                            Icons.sort_rounded,
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                pill('پیشنهادی', localSort == 'recommended', () => setS(() => localSort = 'recommended')),
+                                pill('ارزان‌ترین', localSort == 'cheapest', () => setS(() => localSort = 'cheapest')),
+                                pill('گران‌ترین', localSort == 'expensive', () => setS(() => localSort = 'expensive')),
+                                pill('بیشترین امتیاز', localSort == 'rating', () => setS(() => localSort = 'rating')),
+                              ],
+                            ),
+                          ),
+                          box(
+                            'قیمت هر شب (تومان)',
+                            Icons.payments_outlined,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: minCtrl,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setS(() {}),
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
+                                        decoration: InputDecoration(
+                                          labelText: 'از مبلغ',
+                                          hintText: 'مثلاً 1000000',
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: c.surface,
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                        ),
+                                      ),
+                                    ),
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 8),
+                                      child: Text('تا', style: TextStyle(fontFamily: 'Shabnam', fontWeight: FontWeight.w800)),
+                                    ),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: maxCtrl,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setS(() {}),
+                                        style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, color: c.textPrimary),
+                                        decoration: InputDecoration(
+                                          labelText: 'تا مبلغ',
+                                          hintText: 'مثلاً 5000000',
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: c.surface,
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: c.cardBorder)),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 7,
+                                  runSpacing: 7,
+                                  children: [
+                                    pill('زیر ۱.۵ میلیون', minP == null && maxP == 1500000, () {
+                                      setS(() {
+                                        minCtrl.clear();
+                                        maxCtrl.text = '1500000';
+                                      });
+                                    }),
+                                    pill('۱.۵ تا ۳ میلیون', minP == 1500000 && maxP == 3000000, () {
+                                      setS(() {
+                                        minCtrl.text = '1500000';
+                                        maxCtrl.text = '3000000';
+                                      });
+                                    }),
+                                    pill('۳ تا ۶ میلیون', minP == 3000000 && maxP == 6000000, () {
+                                      setS(() {
+                                        minCtrl.text = '3000000';
+                                        maxCtrl.text = '6000000';
+                                      });
+                                    }),
+                                    pill('بالای ۶ میلیون', minP == 6000000 && maxP == null, () {
+                                      setS(() {
+                                        minCtrl.text = '6000000';
+                                        maxCtrl.clear();
+                                      });
+                                    }),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          box(
+                            'تعداد نفرات',
+                            Icons.groups_rounded,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    localGuests == 0 ? 'مهم نیست' : 'حداقل ${stayFaNum(localGuests)} نفر',
+                                    style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 13, fontWeight: FontWeight.w800, color: c.textPrimary),
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: localGuests > 0 ? () => setS(() => localGuests--) : null,
+                                  icon: const Icon(Icons.remove_circle_outline_rounded),
+                                ),
+                                Text(stayFaNum(localGuests), style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w900, fontSize: 15)),
+                                IconButton(
+                                  onPressed: () => setS(() => localGuests++),
+                                  icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFFD97706)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          box(
+                            'امکانات محبوب',
+                            Icons.pool_rounded,
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final am in const [
+                                  ('pool', 'استخر'),
+                                  ('wifi', 'اینترنت WiFi'),
+                                  ('parking', 'پارکینگ'),
+                                  ('bbq', 'باربیکیو'),
+                                  ('jacuzzi', 'جکوزی'),
+                                ])
+                                  pill(am.$2, localAm.contains(am.$1), () {
+                                    setS(() {
+                                      if (!localAm.add(am.$1)) localAm.remove(am.$1);
+                                    });
+                                  }),
+                              ],
+                            ),
+                          ),
+                          box(
+                            'گزینه‌های ویژه رزرو',
+                            Icons.bolt_rounded,
+                            Column(
+                              children: [
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  activeColor: const Color(0xFFD97706),
+                                  title: Text('فقط رزرو فوری (تأیید آنی)', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                  value: localInstant,
+                                  onChanged: (v) => setS(() => localInstant = v),
+                                ),
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  activeColor: const Color(0xFFD97706),
+                                  title: Text('فقط تخفیف‌دار و لحظه آخری', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 12.5, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                  value: localDisc,
+                                  onChanged: (v) => setS(() => localDisc = v),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0F172A),
+                            foregroundColor: const Color(0xFFFDE047),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _minPrice = _parseStayNum(minCtrl.text);
+                              _maxPrice = _parseStayNum(maxCtrl.text);
+                              _minGuests = localGuests;
+                              _sortMode = localSort;
+                              _onlyInstantBook = localInstant;
+                              _onlyDiscounted = localDisc;
+                              _selectedAmenities
+                                ..clear()
+                                ..addAll(localAm);
+                            });
+                            Navigator.pop(ctx);
+                          },
+                          icon: const Icon(Icons.check_rounded, size: 20),
+                          label: Text(
+                            'مشاهده ${stayFaNum(previewCount)} اقامتگاه',
+                            style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 13.5, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    ).whenComplete(() {
+      minCtrl.dispose();
+      maxCtrl.dispose();
+    });
+  }
+
+  Widget _activeStayFilterChips(KaraColors c) {
+    final chips = <Widget>[];
+    Widget chip(String label, VoidCallback onRemove) => Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: InputChip(
+            label: Text(label, style: const TextStyle(fontFamily: 'Poppins', fontFamilyFallback: ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
+            backgroundColor: const Color(0xFFFACC15).withValues(alpha: 0.16),
+            side: const BorderSide(color: Color(0xFFF59E0B)),
+            deleteIconColor: const Color(0xFFB45309),
+            onDeleted: onRemove,
+            visualDensity: VisualDensity.compact,
+          ),
+        );
+    if (_sortMode == 'cheapest') chips.add(chip('ارزان‌ترین', () => setState(() => _sortMode = 'recommended')));
+    if (_sortMode == 'expensive') chips.add(chip('گران‌ترین', () => setState(() => _sortMode = 'recommended')));
+    if (_sortMode == 'rating') chips.add(chip('بیشترین امتیاز', () => setState(() => _sortMode = 'recommended')));
+    if (_minPrice != null || _maxPrice != null) {
+      final f = _minPrice != null ? 'از ${stayFaNum(_minPrice!.round())}' : '';
+      final t = _maxPrice != null ? 'تا ${stayFaNum(_maxPrice!.round())}' : '';
+      chips.add(chip('قیمت $f $t'.trim(), () => setState(() {
+            _minPrice = null;
+            _maxPrice = null;
+          })));
+    }
+    if (_minGuests > 0) chips.add(chip('حداقل ${stayFaNum(_minGuests)} نفر', () => setState(() => _minGuests = 0)));
+    if (_onlyInstantBook) chips.add(chip('رزرو فوری', () => setState(() => _onlyInstantBook = false)));
+    if (_onlyDiscounted) chips.add(chip('تخفیف‌دار', () => setState(() => _onlyDiscounted = false)));
+    const amLabels = <String, String>{
+      'pool': 'استخر',
+      'wifi': 'اینترنت WiFi',
+      'parking': 'پارکینگ',
+      'bbq': 'باربیکیو',
+      'jacuzzi': 'جکوزی',
+    };
+    for (final key in _selectedAmenities) {
+      chips.add(chip(amLabels[key] ?? key, () => setState(() => _selectedAmenities.remove(key))));
+    }
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      child: SizedBox(
+        height: 36,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            ...chips,
+            TextButton(
+              onPressed: _clearStayFilters,
+              child: Text('پاک کردن همه', style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w800, color: c.textSecondary)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -383,15 +879,18 @@ class _StayScreenState extends State<StayScreen> {
       );
 
   Widget _buildHome(KaraColors c) {
-    final premium = _items.where((x) => x['premium'] == true).toList();
-    final lastMin = _items.where((x) {
+    final filtered = _applyStayFilters(_items);
+    final premium = filtered.where((x) => x['premium'] == true).toList();
+    final lastMin = filtered.where((x) {
       final hasDeal = (x['last_minute'] == true) || ((int.tryParse('${x['discount_percent'] ?? 0}') ?? 0) > 0);
       if (!hasDeal) return false;
       if (_lastMinuteCity.isNotEmpty) return '${x['city']}' == _lastMinuteCity;
       return true;
     }).toList();
-    final special = _items.where((x) => x['special'] == true).toList();
-    final economy = [..._items]..sort((a, b) => (num.tryParse('${a['price_per_night']}') ?? 0).compareTo(num.tryParse('${b['price_per_night']}') ?? 0));
+    final special = filtered.where((x) => x['special'] == true).toList();
+    final economy = _sortMode == 'recommended'
+        ? ([...filtered]..sort((a, b) => (num.tryParse('${a['price_per_night']}') ?? 0).compareTo(num.tryParse('${b['price_per_night']}') ?? 0)))
+        : filtered;
 
     final hh = _remaining.inHours.toString().padLeft(2, '0');
     final mm = (_remaining.inMinutes % 60).toString().padLeft(2, '0');
@@ -516,8 +1015,11 @@ class _StayScreenState extends State<StayScreen> {
                           child: const Icon(Icons.search_rounded, color: Color(0xFF0F172A), size: 19),
                         ),
                       ),
-                      suffixIcon: (_city.isNotEmpty || _selectedKind.isNotEmpty || _selectedTag.isNotEmpty || _searchCtrl.text.isNotEmpty)
-                          ? IconButton(
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_city.isNotEmpty || _selectedKind.isNotEmpty || _selectedTag.isNotEmpty || _searchCtrl.text.isNotEmpty)
+                            IconButton(
                               onPressed: () {
                                 setState(() {
                                   _city = '';
@@ -527,9 +1029,37 @@ class _StayScreenState extends State<StayScreen> {
                                 });
                                 _load();
                               },
-                              icon: const Icon(Icons.close_rounded, color: Colors.black54),
-                            )
-                          : null,
+                              icon: const Icon(Icons.close_rounded, color: Colors.black54, size: 19),
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.all(6),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(99),
+                              onTap: _openStayFilterSheet,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: _activeStayFilterCount > 0 ? const Color(0xFF0F172A) : const Color(0xFFFACC15).withValues(alpha: 0.25),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.tune_rounded, size: 15, color: _activeStayFilterCount > 0 ? const Color(0xFFFDE047) : const Color(0xFF0F172A)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      _activeStayFilterCount > 0 ? 'فیلتر (${stayFaNum(_activeStayFilterCount)})' : 'فیلتر',
+                                      style: TextStyle(fontFamily: 'Poppins', fontFamilyFallback: const ['Shabnam'], fontSize: 11, fontWeight: FontWeight.w900, color: _activeStayFilterCount > 0 ? const Color(0xFFFDE047) : const Color(0xFF0F172A)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                       filled: true,
                       fillColor: Colors.white,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
@@ -541,6 +1071,7 @@ class _StayScreenState extends State<StayScreen> {
             ],
           ).animate().fadeIn(duration: 280.ms),
           const SizedBox(height: 38),
+          _activeStayFilterChips(c),
           // Category carousel
           SizedBox(
             height: 86,
@@ -749,8 +1280,8 @@ class _StayScreenState extends State<StayScreen> {
             _horizontalStayList(c, special),
           ],
           const SizedBox(height: 18),
-          _header(c, _items.isEmpty ? 'نتیجه‌ای یافت نشد' : 'همه اقامتگاه‌ها (${stayFaNum(_items.length)})'),
-          if (_items.isEmpty)
+          _header(c, filtered.isEmpty ? 'نتیجه‌ای یافت نشد' : 'همه اقامتگاه‌ها (${stayFaNum(filtered.length)})'),
+          if (filtered.isEmpty)
             Padding(
               padding: const EdgeInsets.all(28),
               child: Center(

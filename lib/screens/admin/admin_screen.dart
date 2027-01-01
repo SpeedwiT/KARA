@@ -2954,12 +2954,10 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
             child: Column(
               children: [
                 _profileRow(c, 'موجودی کیف‌پول', '${faFormatInt(num.tryParse('${u['balance'] ?? 0}') ?? 0)} تومان', valueColor: c.success),
-                if (u['username'] != null && '${u['username']}'.isNotEmpty)
-                  _profileRow(c, 'نام کاربری', '@${u['username']}'),
-                if (u['phone'] != null)
-                  _profileRow(c, 'شماره موبایل', faDigits('${u['phone']}')),
-                if (u['email'] != null)
-                  _profileRow(c, 'ایمیل', '${u['email']}'),
+                _profileRow(c, 'نام و نام خانوادگی', '${u['full_name'] ?? '—'}'.trim().isEmpty ? '—' : '${u['full_name']}'),
+                _profileRow(c, 'نام کاربری', '${u['username'] ?? ''}'.trim().isEmpty ? '—' : '@${u['username']}'),
+                _profileRow(c, 'شماره موبایل', '${u['phone'] ?? ''}'.trim().isEmpty ? '—' : faDigits('${u['phone']}')),
+                _profileRow(c, 'ایمیل', '${u['email'] ?? ''}'.trim().isEmpty ? '—' : '${u['email']}'),
                 if (u['created_jalali'] != null)
                   _profileRow(c, 'تاریخ عضویت', faDigits('${u['created_jalali']}')),
                 if (u['last_seen_jalali'] != null)
@@ -3183,6 +3181,30 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
                   icon: Icons.send_rounded,
                   color: c.primary,
                   onTap: _openQuickMessageDialog,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _userActionTile(
+                  c,
+                  label: 'ویرایش مشخصات',
+                  icon: Icons.edit_note_rounded,
+                  color: const Color(0xFF6366F1),
+                  onTap: () => _openEditUserDialog(u),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _userActionTile(
+                  c,
+                  label: 'تغییر رمز ورود',
+                  icon: Icons.lock_reset_rounded,
+                  color: const Color(0xFFEC4899),
+                  onTap: () => _openResetPasswordDialog(u),
                 ),
               ),
             ],
@@ -3957,6 +3979,369 @@ class _UserProfileSheetState extends State<_UserProfileSheet> {
         return ScaleTransition(scale: curved, child: FadeTransition(opacity: anim, child: child));
       },
     );
+  }
+
+  Future<void> _openEditUserDialog(Map<String, dynamic> u) async {
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
+    final pd = (_detail?['profile_details'] as Map?) ?? const {};
+    final nameCtrl = TextEditingController(text: '${u['full_name'] ?? ''}'.trim());
+    final userCtrl = TextEditingController(text: '${u['username'] ?? ''}'.trim());
+    final phoneCtrl = TextEditingController(text: '${u['phone'] ?? ''}'.trim());
+    final emailCtrl = TextEditingController(text: '${u['email'] ?? ''}'.trim());
+    final provCtrl = TextEditingController(text: '${pd['province'] ?? ''}'.trim());
+    final cityCtrl = TextEditingController(text: '${pd['city'] ?? ''}'.trim());
+    final natCtrl = TextEditingController(text: '${pd['national_code'] ?? ''}'.trim());
+    final birthCtrl = TextEditingController(text: '${pd['birth_date'] ?? ''}'.trim());
+    bool saving = false;
+
+    Widget field(String label, TextEditingController ctrl, IconData icon, {bool ltr = false, TextInputType? kb}) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Directionality(
+            textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+            child: TextField(
+              controller: ctrl,
+              keyboardType: kb,
+              style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary, fontSize: 12.5, fontWeight: FontWeight.w700),
+              decoration: InputDecoration(
+                labelText: label,
+                labelStyle: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 11.5),
+                prefixIcon: Icon(icon, color: const Color(0xFF6366F1), size: 18),
+                isDense: true,
+                filled: true,
+                fillColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: BorderSide(color: c.cardBorder),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.4),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.86),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+              border: Border(top: BorderSide(color: c.cardBorder)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99))),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF6366F1)]),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 21),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('ویرایش کامل مشخصات کاربر', style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.w900)),
+                          Text('شناسه کاربر: ${u['kara_id'] ?? 'K-${u['id']}'}', style: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 10.5)),
+                        ],
+                      ),
+                    ),
+                    IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close_rounded, color: c.textSecondary)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Divider(height: 1, color: c.cardBorder),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        field('نام و نام خانوادگی', nameCtrl, Icons.person_outline_rounded),
+                        field('نام کاربری (بدون @)', userCtrl, Icons.alternate_email_rounded, ltr: true),
+                        field('شماره تلفن / موبایل', phoneCtrl, Icons.phone_android_rounded, ltr: true, kb: TextInputType.phone),
+                        field('ایمیل', emailCtrl, Icons.email_outlined, ltr: true, kb: TextInputType.emailAddress),
+                        Row(
+                          children: [
+                            Expanded(child: field('استان', provCtrl, Icons.map_outlined)),
+                            const SizedBox(width: 8),
+                            Expanded(child: field('شهر', cityCtrl, Icons.location_city_rounded)),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            Expanded(child: field('کد ملی', natCtrl, Icons.badge_outlined, ltr: true, kb: TextInputType.number)),
+                            const SizedBox(width: 8),
+                            Expanded(child: field('تاریخ تولد', birthCtrl, Icons.cake_outlined, ltr: true)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4F46E5),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: saving
+                        ? null
+                        : () async {
+                            setS(() => saving = true);
+                            try {
+                              await context.read<AppProvider>().api.post('/api/admin/users/${widget.userId}/update', {
+                                'full_name': nameCtrl.text.trim(),
+                                'username': userCtrl.text.trim().replaceAll('@', ''),
+                                'phone': phoneCtrl.text.trim(),
+                                'email': emailCtrl.text.trim(),
+                                'province': provCtrl.text.trim(),
+                                'city': cityCtrl.text.trim(),
+                                'national_code': natCtrl.text.trim(),
+                                'birth_date': birthCtrl.text.trim(),
+                              });
+                              if (!mounted) return;
+                              Navigator.pop(ctx);
+                              karaToast(context, 'مشخصات کاربر با موفقیت ذخیره شد ✓');
+                              await _load();
+                              widget.onStatusChanged();
+                            } catch (e) {
+                              if (mounted) karaToast(context, 'خطا در ذخیره: $e', error: true);
+                            } finally {
+                              if (ctx.mounted) setS(() => saving = false);
+                            }
+                          },
+                    icon: saving
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.save_rounded, size: 19),
+                    label: Text(saving ? 'در حال ذخیره...' : 'ذخیره تغییرات', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(() {
+      nameCtrl.dispose();
+      userCtrl.dispose();
+      phoneCtrl.dispose();
+      emailCtrl.dispose();
+      provCtrl.dispose();
+      cityCtrl.dispose();
+      natCtrl.dispose();
+      birthCtrl.dispose();
+    });
+  }
+
+  Future<void> _openResetPasswordDialog(Map<String, dynamic> u) async {
+    final c = KaraColors.of(context);
+    final isDark = c.isDark;
+    final pwCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    bool obscure = true;
+    bool saving = false;
+
+    String makePass() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#';
+      var seed = DateTime.now().microsecondsSinceEpoch;
+      final buf = StringBuffer();
+      for (var i = 0; i < 10; i++) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        buf.write(chars[seed % chars.length]);
+      }
+      return buf.toString();
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+              border: Border(top: BorderSide(color: c.cardBorder)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: c.cardBorder, borderRadius: BorderRadius.circular(99)))),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFBE185D), Color(0xFFEC4899)]),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(Icons.lock_reset_rounded, color: Colors.white, size: 21),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('تغییر رمز ورود کاربر', style: TextStyle(fontFamily: 'Shabnam', color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.w900)),
+                          Text('${u['full_name'] ?? u['username'] ?? ''}', style: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 10.5)),
+                        ],
+                      ),
+                    ),
+                    IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close_rounded, color: c.textSecondary)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: TextField(
+                    controller: pwCtrl,
+                    obscureText: obscure,
+                    style: TextStyle(fontFamily: 'Poppins', color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.w700),
+                    decoration: InputDecoration(
+                      labelText: 'رمز عبور جدید (حداقل ۶ کاراکتر)',
+                      labelStyle: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 11.5),
+                      prefixIcon: const Icon(Icons.lock_outline_rounded, color: Color(0xFFEC4899), size: 19),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'نمایش/مخفی',
+                            icon: Icon(obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 18, color: c.textSecondary),
+                            onPressed: () => setS(() => obscure = !obscure),
+                          ),
+                          IconButton(
+                            tooltip: 'کپی رمز',
+                            icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFFEC4899)),
+                            onPressed: () {
+                              if (pwCtrl.text.trim().isNotEmpty) {
+                                Clipboard.setData(ClipboardData(text: pwCtrl.text.trim()));
+                                karaToast(context, 'رمز عبور کپی شد.');
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFEC4899), width: 1.4)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: TextField(
+                    controller: confirmCtrl,
+                    obscureText: obscure,
+                    style: TextStyle(fontFamily: 'Poppins', color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.w700),
+                    decoration: InputDecoration(
+                      labelText: 'تکرار رمز عبور جدید',
+                      labelStyle: TextStyle(fontFamily: 'Shabnam', color: c.textSecondary, fontSize: 11.5),
+                      prefixIcon: const Icon(Icons.verified_user_outlined, color: Color(0xFFEC4899), size: 19),
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: c.cardBorder)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFEC4899), width: 1.4)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      final gp = makePass();
+                      setS(() {
+                        pwCtrl.text = gp;
+                        confirmCtrl.text = gp;
+                        obscure = false;
+                      });
+                    },
+                    icon: const Icon(Icons.auto_fix_high_rounded, size: 17, color: Color(0xFFEC4899)),
+                    label: const Text('تولید رمز تصادفی امن', style: TextStyle(fontFamily: 'Shabnam', fontSize: 11.8, fontWeight: FontWeight.w800, color: Color(0xFFEC4899))),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEC4899),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: saving
+                        ? null
+                        : () async {
+                            final p1 = pwCtrl.text;
+                            final p2 = confirmCtrl.text;
+                            if (p1.length < 6) {
+                              karaToast(context, 'رمز عبور باید حداقل ۶ کاراکتر باشد.', error: true);
+                              return;
+                            }
+                            if (p1 != p2) {
+                              karaToast(context, 'رمز عبور و تکرار آن یکسان نیستند.', error: true);
+                              return;
+                            }
+                            setS(() => saving = true);
+                            try {
+                              await context.read<AppProvider>().api.post('/api/admin/users/${widget.userId}/password', {'password': p1});
+                              if (!mounted) return;
+                              Navigator.pop(ctx);
+                              karaToast(context, 'رمز ورود کاربر با موفقیت تغییر یافت ✓');
+                            } catch (e) {
+                              if (mounted) karaToast(context, 'خطا در تغییر رمز: $e', error: true);
+                            } finally {
+                              if (ctx.mounted) setS(() => saving = false);
+                            }
+                          },
+                    icon: saving
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.check_rounded, size: 20),
+                    label: Text(saving ? 'در حال ثبت...' : 'ثبت رمز عبور جدید', style: const TextStyle(fontFamily: 'Shabnam', fontSize: 13.5, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(() {
+      pwCtrl.dispose();
+      confirmCtrl.dispose();
+    });
   }
 
   Future<void> _openQuickMessageDialog() async {
@@ -18031,6 +18416,7 @@ const _hbIconChoices = <({String key, String label, IconData icon})>[
 
 const _hbTargets = <({String key, String label, String type, String target, IconData icon})>[
   (key: 'none', label: 'بدون مقصد (فقط نمایشی)', type: 'none', target: '', icon: Icons.visibility_rounded),
+  (key: 'url', label: 'لینک دلخواه (سایت / تلگرام / اینستاگرام)', type: 'url', target: '', icon: Icons.link_rounded),
   (key: 'vpn', label: 'قندشکن', type: 'tab', target: '1', icon: Icons.shield_rounded),
   (key: 'wallet', label: 'کیف پول', type: 'tab', target: '2', icon: Icons.account_balance_wallet_rounded),
   (key: 'ads', label: 'آگهی‌ها', type: 'tab', target: '3', icon: Icons.storefront_rounded),
@@ -18493,6 +18879,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
   late final TextEditingController _badgeCtrl;
   late final TextEditingController _ctaCtrl;
   late final TextEditingController _durationCtrl;
+  late final TextEditingController _customUrlCtrl;
   late final AnimationController _animCtrl;
 
   late String _c1;
@@ -18538,8 +18925,14 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
     _iconKey = '${b?['icon'] ?? 'rocket'}';
     final aType = '${b?['action_type'] ?? 'none'}';
     final aTarget = '${b?['action_target'] ?? ''}';
-    final matched = _hbTargets.where((t) => t.type == aType && t.target == aTarget);
-    _targetKey = matched.isNotEmpty ? matched.first.key : 'none';
+    final isUrlTarget = aType == 'url' || aType == 'external';
+    _customUrlCtrl = TextEditingController(text: isUrlTarget ? aTarget : '');
+    if (isUrlTarget) {
+      _targetKey = 'url';
+    } else {
+      final matched = _hbTargets.where((t) => t.type == aType && t.target == aTarget);
+      _targetKey = matched.isNotEmpty ? matched.first.key : 'none';
+    }
     _active = b?['active'] != false;
     _mediaUrl = '${b?['media_url'] ?? ''}'.trim();
     _mediaType = '${b?['media_type'] ?? 'none'}'.trim();
@@ -18639,6 +19032,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
     _badgeCtrl.dispose();
     _ctaCtrl.dispose();
     _durationCtrl.dispose();
+    _customUrlCtrl.dispose();
     super.dispose();
   }
 
@@ -18656,6 +19050,32 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
       return;
     }
     final tgt = _hbTargets.firstWhere((t) => t.key == _targetKey, orElse: () => _hbTargets.first);
+    var actionTarget = tgt.target;
+    if (_targetKey == 'url') {
+      final rawUrl = _customUrlCtrl.text.trim();
+      if (rawUrl.isEmpty) {
+        karaToast(context, 'لطفاً آدرس لینک دلخواه را وارد کنید.', error: true);
+        setState(() => _openDest = true);
+        return;
+      }
+      if (rawUrl.contains(' ')) {
+        karaToast(context, 'آدرس لینک نباید شامل فاصله باشد.', error: true);
+        setState(() => _openDest = true);
+        return;
+      }
+      final lower = rawUrl.toLowerCase();
+      if (rawUrl.startsWith('@')) {
+        actionTarget = 'https://t.me/${rawUrl.substring(1).trim()}';
+      } else if (!lower.startsWith('http://') &&
+          !lower.startsWith('https://') &&
+          !lower.startsWith('tg://') &&
+          !lower.startsWith('tel:') &&
+          !lower.startsWith('mailto:')) {
+        actionTarget = 'https://$rawUrl';
+      } else {
+        actionTarget = rawUrl;
+      }
+    }
     final wasExpired = widget.initial?['expired'] == true ||
         (_existingExpiresAt != null && !DateTime.now().toUtc().isBefore(_existingExpiresAt!));
     final shouldReset = _resetTimer || (wasExpired && _durationMode != 'none' && _active);
@@ -18672,7 +19092,7 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
         'style': _style,
         'icon': _iconKey,
         'action_type': tgt.type,
-        'action_target': tgt.target,
+        'action_target': actionTarget,
         'media_url': _mediaUrl,
         'media_type': _mediaType,
         'media_fit': _mediaFit,
@@ -19410,29 +19830,85 @@ class _HomeBannerEditorSheetState extends State<_HomeBannerEditorSheet> with Sin
                   // 4. Destination Modal Picker (replaces cramped native dropdown)
                   _accordion(
                     title: 'مقصد کلیک روی بنر',
-                    subtitle: selTarget.label,
+                    subtitle: _targetKey == 'url' && _customUrlCtrl.text.trim().isNotEmpty
+                        ? _customUrlCtrl.text.trim()
+                        : selTarget.label,
                     icon: Icons.alt_route_rounded,
                     accent: const Color(0xFF10B981),
                     isOpen: _openDest,
                     onTap: () => setState(() => _openDest = !_openDest),
-                    child: _pickerTrigger(
-                      label: 'مقصد بازشونده هنگام لمس بنر',
-                      value: selTarget.label,
-                      accent: const Color(0xFF10B981),
-                      onTap: _pickDestination,
-                      leading: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: (selTarget.key == 'none' ? Colors.white38 : const Color(0xFF10B981)).withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _pickerTrigger(
+                          label: 'مقصد بازشونده هنگام لمس بنر',
+                          value: selTarget.label,
+                          accent: const Color(0xFF10B981),
+                          onTap: _pickDestination,
+                          leading: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: (selTarget.key == 'none' ? Colors.white38 : const Color(0xFF10B981)).withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              selTarget.icon,
+                              size: 16,
+                              color: selTarget.key == 'none' ? Colors.white70 : const Color(0xFF34D399),
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          selTarget.icon,
-                          size: 16,
-                          color: selTarget.key == 'none' ? Colors.white70 : const Color(0xFF34D399),
-                        ),
-                      ),
+                        if (_targetKey == 'url') ...[
+                          const SizedBox(height: 12),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4, bottom: 6),
+                            child: Text(
+                              'آدرس لینک دلخواه (وب‌سایت، تلگرام، اینستاگرام یا @آیدی)',
+                              style: TextStyle(
+                                fontFamily: 'Shabnam',
+                                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: TextField(
+                              controller: _customUrlCtrl,
+                              keyboardType: TextInputType.url,
+                              onChanged: (_) => setState(() {}),
+                              style: TextStyle(
+                                fontFamily: 'Shabnam',
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'https://t.me/channel یا https://example.com',
+                                hintStyle: TextStyle(
+                                  fontFamily: 'Shabnam',
+                                  color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                                  fontSize: 11.5,
+                                ),
+                                prefixIcon: const Icon(Icons.link_rounded, color: Color(0xFF10B981), size: 19),
+                                filled: true,
+                                fillColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFE2E8F0)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(color: Color(0xFF10B981), width: 1.4),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
 
@@ -20035,7 +20511,9 @@ class _HomeBannerAdminCardState extends State<_HomeBannerAdminCard> with SingleT
     final styleMeta = _hbStyles.firstWhere((s) => s.key == styleKey, orElse: () => _hbStyles.first);
     final aType = '${b['action_type'] ?? 'none'}';
     final aTarget = '${b['action_target'] ?? ''}';
-    final destMeta = _hbTargets.firstWhere((t) => t.type == aType && t.target == aTarget, orElse: () => _hbTargets.first);
+    final destMeta = (aType == 'url' || aType == 'external')
+        ? _hbTargets.firstWhere((t) => t.key == 'url', orElse: () => _hbTargets.first)
+        : _hbTargets.firstWhere((t) => t.type == aType && t.target == aTarget, orElse: () => _hbTargets.first);
     final badge = '${b['badge'] ?? ''}'.trim();
     final title = '${b['title'] ?? ''}'.trim();
     final subtitle = '${b['subtitle'] ?? ''}'.trim();
