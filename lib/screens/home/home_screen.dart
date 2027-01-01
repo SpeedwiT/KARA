@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
@@ -2430,12 +2431,18 @@ class _KaraSmartUpdateSheetState extends State<_KaraSmartUpdateSheet> {
       _error = null;
     });
     try {
+      String installed = _current;
+      try {
+        final pkg = await PackageInfo.fromPlatform();
+        if (pkg.version.trim().isNotEmpty) {
+          installed = pkg.version.trim();
+        }
+      } catch (_) {}
       final data = await context.read<AppProvider>().api.checkAppVersion();
       if (!mounted) return;
-      final cur = '${data['current_version'] ?? ''}'.trim();
       setState(() {
         _info = data;
-        if (cur.isNotEmpty) _current = cur;
+        _current = installed;
         _checking = false;
       });
     } catch (_) {
@@ -2472,7 +2479,8 @@ class _KaraSmartUpdateSheetState extends State<_KaraSmartUpdateSheet> {
   Widget build(BuildContext context) {
     final c = KaraColors.of(context);
     final isDark = c.isDark;
-    final latest = '${_info?['latest_version'] ?? _current}'.trim();
+    final rawLatest = '${_info?['latest_version'] ?? ''}'.trim();
+    final latest = rawLatest.isNotEmpty ? rawLatest : _current;
     final notes = '${_info?['notes'] ?? ''}'.trim();
     final url = '${_info?['url'] ?? ''}'.trim();
     final hasUpdate = _info?['update_available'] == true || (latest.isNotEmpty && karaIsBehind(latest, _current));
